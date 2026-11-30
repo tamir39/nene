@@ -1000,6 +1000,21 @@ class _FaceStepState extends State<_FaceStep> {
       );
       final result = await widget.liveness.check(pose, photo.bytes);
       if (!mounted) return;
+      if (result == LivenessResult.failed) {
+        // The on-device detector could not run on this phone. Do what the
+        // web preview does: send photo 1 without the device checks. The
+        // server's face comparison still decides; the flags are advisory.
+        if (pose == LivenessPose.straight) {
+          _selfie = photo;
+          _blink = false;
+        } else {
+          _blink = true;
+        }
+        _turn = false;
+        _key = newIdempotencyKey();
+        await _send();
+        return;
+      }
       if (result != LivenessResult.passed) {
         setState(() => _message = _livenessMessage(result, pose));
         return;

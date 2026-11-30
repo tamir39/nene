@@ -192,8 +192,8 @@ class _SecurityScreenState extends State<SecurityScreen>
         tone: SecurityTone.positive,
         title: 'Authenticator ready',
         body: _smartOn
-            ? 'Each payment and transfer asks for a code. On this phone, Smart OTP fills it after your fingerprint or screen lock. Save recovery codes in case you lose the phone.'
-            : 'Each payment and transfer now asks for a code from this app. Save recovery codes in case you lose it.',
+            ? 'Each payment and transfer asks for a code. On this phone, Smart OTP fills it after your fingerprint or screen lock. Keep this phone safe: the Smart OTP key stays on it.'
+            : 'Each payment and transfer now asks for a code from this app. Keep it safe, and save recovery codes where they are offered.',
       );
     }
     if (_state == 'not_set_up') {
@@ -475,7 +475,7 @@ class _ManageTile extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Replace your authenticator, use a recovery code or create new codes.',
+                      'Replace the authenticator or manage recovery codes, where this server offers them.',
                       style: TextStyle(color: NeneColors.muted, fontSize: 13),
                     ),
                   ],

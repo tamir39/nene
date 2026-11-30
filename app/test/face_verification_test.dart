@@ -463,6 +463,26 @@ void main() {
     expect(backend.confirmations.single['faceCheckId'], _faceCheckId);
   });
 
+  // Found on a phone with 1.0.5: the ML Kit detector errored for every photo,
+  // so nothing was uploaded. A detector error now falls back to the server.
+  testWidgets('a device detector error sends photo 1 for the server check', (
+    tester,
+  ) async {
+    final backend = Backend();
+    final liveness = FakeLiveness()..results.add(LivenessResult.failed);
+    await mount(tester, backend, liveness: liveness);
+    await review(tester);
+    await fixture.tap(tester, 'Take photo 1');
+    expect(liveness.poses, [LivenessPose.straight]);
+    expect(find.textContaining('could not be checked'), findsNothing);
+    expect(jsonDecode(backend.uploads.single.field('liveness')!), {
+      'blink': false,
+      'turn': false,
+    });
+    await confirmWithCode(tester, 'Confirm and send demo funds');
+    expect(backend.confirmations.single['faceCheckId'], _faceCheckId);
+  });
+
   testWidgets(
     '409 FACE_CHECK_REQUIRED keeps the session and asks for a face check',
     (tester) async {
