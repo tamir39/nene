@@ -22,6 +22,12 @@ export interface Environment {
   assistantAi?: { apiKey: string; model?: string };
   /** Cosine-similarity threshold for high-value transfer face checks; see docs/LOCAL_TRANSFERS.md. */
   faceMatchThreshold?: number;
+  /**
+   * Whether Supabase Auth issues MFA recovery codes. Off by default on the
+   * hosted sandbox, whose Auth project does not enable them; see
+   * docs/AUTHENTICATOR_MANAGEMENT.md.
+   */
+  recoveryCodesEnabled?: boolean;
   database: PoolConfig;
 }
 
@@ -217,6 +223,18 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
       );
     assistantAi = model ? { apiKey, model } : { apiKey };
   }
+  const recoveryText = env.MFA_RECOVERY_CODES_ENABLED?.trim();
+  if (
+    recoveryText !== undefined &&
+    recoveryText !== '' &&
+    !['true', 'false'].includes(recoveryText)
+  )
+    throw new Error(
+      'MFA_RECOVERY_CODES_ENABLED must be true or false when set.',
+    );
+  const recoveryCodesEnabled = recoveryText
+    ? recoveryText === 'true'
+    : !hostedSandbox;
   const thresholdText = env.FACE_MATCH_THRESHOLD?.trim() || '0.40';
   if (!/^0\.\d{1,3}$/.test(thresholdText) || Number(thresholdText) <= 0)
     throw new Error(
@@ -243,6 +261,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     ...(vnpaySandbox ? { vnpaySandbox } : {}),
     ...(assistantAi ? { assistantAi } : {}),
     faceMatchThreshold: Number(thresholdText),
+    recoveryCodesEnabled,
     supabaseUrl: supabaseUrl.toString().replace(/\/$/, ''),
     supabasePublishableKey: required(env, 'SUPABASE_PUBLISHABLE_KEY'),
     ...(env.SUPABASE_SECRET_KEY?.trim()

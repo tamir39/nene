@@ -163,7 +163,7 @@ class _SecurityScreenState extends State<SecurityScreen>
       builder: (context) => AlertDialog(
         title: const Text('Turn off Smart OTP?'),
         content: const Text(
-          'This removes the key from this phone. Do this only if the same key is also in an authenticator app. Otherwise you will need a recovery code to replace your authenticator before your next payment.',
+          'This removes the key from this phone. Do this only if the same key is also in an authenticator app. Otherwise this account can no longer confirm payments, unless replacing the authenticator is available in Manage authenticator and recovery.',
         ),
         actions: [
           TextButton(
@@ -370,7 +370,7 @@ class _SecurityScreenState extends State<SecurityScreen>
                     : Icons.phonelink_lock_rounded,
                 _smartOn
                     ? 'Smart OTP is on for this phone.'
-                    : 'Smart OTP is off on this phone. To use it, open Manage authenticator and recovery, choose Replace authenticator, then Use Smart OTP on this phone.',
+                    : 'Smart OTP is off on this phone. It can be chosen when an authenticator is first set up, or by replacing the authenticator where Manage authenticator and recovery offers it.',
               ),
               if (_smartOn) ...[
                 const SizedBox(height: 8),

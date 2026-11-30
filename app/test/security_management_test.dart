@@ -129,6 +129,21 @@ void main() {
     },
   );
   testWidgets(
+    'a server without recovery codes offers no change that would need them',
+    (tester) async {
+      await showScreen(
+        tester,
+        (_) async =>
+            json({'remaining': 0, 'recoveryCodes': false, 'management': null}),
+      );
+      expect(find.text('Not available here'), findsOneWidget);
+      expect(find.text('Replace authenticator'), findsNothing);
+      expect(find.text('Use a recovery code'), findsNothing);
+      expect(find.text('Create / replace recovery codes'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
     'code issuance requires consent, hides on background and finishes only after save',
     (tester) async {
       var step = 'verified', finished = false, issued = 0;

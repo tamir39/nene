@@ -394,6 +394,32 @@ void describe('environment boundaries', () => {
     DATABASE_SSL_MODE: 'verify-full',
   };
 
+  void it('turns recovery codes off by default on the hosted sandbox only, with an explicit override', () => {
+    assert.equal(readEnvironment(localEnvironment).recoveryCodesEnabled, true);
+    assert.equal(readEnvironment(hostedSandbox).recoveryCodesEnabled, false);
+    assert.equal(
+      readEnvironment({ ...hostedSandbox, MFA_RECOVERY_CODES_ENABLED: 'true' })
+        .recoveryCodesEnabled,
+      true,
+    );
+    assert.equal(
+      readEnvironment({
+        ...localEnvironment,
+        MFA_RECOVERY_CODES_ENABLED: 'false',
+      }).recoveryCodesEnabled,
+      false,
+    );
+    for (const value of ['yes', '1', 'TRUE'])
+      assert.throws(
+        () =>
+          readEnvironment({
+            ...localEnvironment,
+            MFA_RECOVERY_CODES_ENABLED: value,
+          }),
+        /MFA_RECOVERY_CODES_ENABLED/,
+      );
+  });
+
   void it('enables synthetic money movement and VNPay sandbox only on an explicit hosted sandbox', () => {
     const vnpay = {
       VNPAY_TMN_CODE: 'TEST1234',

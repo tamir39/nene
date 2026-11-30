@@ -16,7 +16,7 @@ function request(role = 'customer', timestamp = Date.now() / 1000) {
     },
   } as AuthenticatedRequest;
 }
-function fixture() {
+function fixture(env?: Partial<Environment>) {
   let queries = 0,
     providerCalls = 0;
   const db = {
@@ -31,7 +31,11 @@ function fixture() {
     throw new Error('Unexpected provider call');
   };
   return {
-    service: new SecurityManagementService(db, security),
+    service: new SecurityManagementService(
+      db,
+      security,
+      env as Environment | undefined,
+    ),
     calls: () => queries + providerCalls,
   };
 }
@@ -60,6 +64,19 @@ void it('refresh-time or stale/future password evidence cannot start management'
     await assert.rejects(
       service.start(request('customer', time), { purpose: 'replace' }),
     );
+  assert.equal(calls(), 0);
+});
+void it('without provider recovery codes, no management purpose starts and nothing changes', async () => {
+  const { service, calls } = fixture({ recoveryCodesEnabled: false });
+  for (const purpose of ['replace', 'recover', 'codes'])
+    await assert.rejects(service.start(request(), { purpose }), (e) => {
+      const error = e as { getStatus(): number; getResponse(): unknown };
+      return (
+        error.getStatus() === 409 &&
+        (error.getResponse() as { code?: string }).code ===
+          'RECOVERY_CODES_UNAVAILABLE'
+      );
+    });
   assert.equal(calls(), 0);
 });
 void it('caller-selected factors, revisions and invalid purposes cannot start management', async () => {
