@@ -2,11 +2,15 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedRequest } from '../auth/auth.types.js';
+import { ENVIRONMENT } from '../config/config.module.js';
+import type { Environment } from '../config/environment.js';
 import { DatabaseService } from '../database/database.service.js';
 import { uuid } from '../customers/customer.validation.js';
 import { SecurityService } from './security.service.js';
@@ -50,12 +54,29 @@ function proof(value: unknown, recovery = false) {
     throw new BadRequestException('Enter the requested security code.');
   return recovery ? value.replaceAll('-', '').toUpperCase() : value;
 }
+/**
+ * Every management purpose ends by issuing provider recovery codes (and
+ * "recover" consumes one), so all of them need the provider feature. Refusing
+ * up front leaves the active authenticator untouched.
+ */
+export const recoveryCodesUnavailableError = () =>
+  new ConflictException({
+    statusCode: 409,
+    code: 'RECOVERY_CODES_UNAVAILABLE',
+    message:
+      'Recovery codes and authenticator replacement are not available on this server. Your current authenticator stays active.',
+  });
+
 @Injectable()
 export class SecurityManagementService {
   constructor(
     private readonly db: DatabaseService,
     private readonly security: SecurityService,
+    @Optional() @Inject(ENVIRONMENT) private readonly env?: Environment,
   ) {}
+  private get recoveryCodes() {
+    return this.env?.recoveryCodesEnabled !== false;
+  }
   private fresh(identity: ReturnType<SecurityService['identity']>) {
     const now = Date.now() / 1000;
     if (
@@ -201,7 +222,8 @@ export class SecurityManagementService {
       identity.token,
     );
     const remaining = typeof codes.remaining === 'number' ? codes.remaining : 0;
-    if (!row) return { remaining, management: null };
+    const recoveryCodes = this.recoveryCodes;
+    if (!row) return { remaining, recoveryCodes, management: null };
     const factors = await this.inventory(identity.token, req.user.id);
     this.known(factors, row);
     const newVerified =
@@ -216,6 +238,7 @@ export class SecurityManagementService {
       (row.step === 'verifying' && newVerified);
     return {
       remaining,
+      recoveryCodes,
       management: {
         requestId: row.id,
         revision: row.revision,
@@ -239,6 +262,7 @@ export class SecurityManagementService {
     const data = input(body, ['purpose']);
     if (!['replace', 'recover', 'codes'].includes(String(data.purpose)))
       throw new BadRequestException();
+    if (!this.recoveryCodes) throw recoveryCodesUnavailableError();
     const factors = await this.inventory(identity.token, req.user.id);
     return this.db.transaction(async (client) => {
       const found = await client.query<{
@@ -466,6 +490,12 @@ export class SecurityManagementService {
     const factor =
       row.purpose === 'codes' ? row.old_factor_id : row.new_factor_id;
     if (!factor) throw new ConflictException();
+    // A change started before recovery codes were turned off must not reach
+    // the step that deletes the old authenticator.
+    if (!this.recoveryCodes) {
+      await this.change(row, 'issuing', 'verified');
+      throw recoveryCodesUnavailableError();
+    }
     try {
       await reserveSecurityProof(
         this.db,

@@ -2,6 +2,20 @@
 
 Implemented 3 November 2026 as **BR-04 support** after [first enrollment](AUTHENTICATOR_SETUP.md). PDF page 2, Business 2 requires transaction 2FA; the PDF does not prescribe this recovery mechanism. Provider-native backup codes and the limits below are Nene engineering decisions. AWS remains undecided. No payment, financial authorization, identity match, password reset or officer MFA reset is added.
 
+## Hosted sandbox: recovery codes unavailable
+
+Added 30 November 2026. Every management purpose ends by issuing Supabase Auth recovery codes, and **recover** consumes one. Local Auth enables them with `GOTRUE_MFA_RECOVERY_CODES_ENROLL_ENABLED`/`..._VERIFY_ENABLED` (see below). The hosted Supabase project does not: `GET /factors/recovery-codes` answers `404 mfa_factor_not_found`, and no hosted setting for the feature was found. The hosted demo had never created a recovery-code set.
+
+**Incident.** On 30 November a phone test replaced An's authenticator with Smart OTP. The replacement was verified, then **Create new recovery codes** reached the uncertain issuance step: the old factor had already been deleted when recovery-code creation failed, leaving the change at `issuing` (not resumable) with transactions restricted. With the user's double written confirmation, An's rows were completed in one guarded transaction, matching what `finish` writes: `authenticator_setup` points to the verified new factor, state `ready`, revision 3 and a new `security_not_before`; `security_management` is `completed`. A dry run was rolled back first. An has no recovery codes.
+
+**Guard.** `MFA_RECOVERY_CODES_ENABLED` (`true`/`false`) states whether Auth issues recovery codes. It defaults to `false` with `DEMO_DEPLOYMENT=hosted-sandbox` and `true` otherwise. When false:
+
+- `GET /me/security/management` returns `recoveryCodes: false`, and the app hides **Create / replace recovery codes**, **Replace authenticator** and **Use a recovery code**, with a warning to keep the phone that holds the authenticator.
+- `POST /management/start` answers `409 {code: "RECOVERY_CODES_UNAVAILABLE"}` before any provider call or database change.
+- `POST /management/issue-codes` for a change started earlier returns the row to `verified` and answers the same 409 **before** the old factor is deleted.
+
+On the hosted demo, an authenticator (including [Smart OTP](SMART_OTP.md)) can therefore only be chosen at first setup. Losing it leaves the account unable to confirm payments; no officer or password reset exists.
+
 ## Customer flow
 
 Open **My profile → Transaction security → Manage authenticator and recovery** within five minutes of password sign-in. An existing registered, verified authenticator is required.

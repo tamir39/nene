@@ -36,6 +36,9 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
 
   /// Smart OTP can be used on this phone / is taking over the new key.
   bool _smartAvailable = false, _smartAdopting = false;
+
+  /// Whether the server can issue recovery codes, which every change needs.
+  bool _recoveryCodes = true;
   @override
   void initState() {
     super.initState();
@@ -107,6 +110,8 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
       }
       _management = next;
       _remaining = data['remaining'] as int;
+      // Older servers do not send the flag; they support recovery codes.
+      _recoveryCodes = data['recoveryCodes'] != false;
       _loaded = true;
       _expiry?.cancel();
       if (next != null) {
@@ -382,7 +387,13 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
           SecurityNotice(_message!, live: true),
         ],
         const SizedBox(height: 12),
-        if (_loaded && m == null) ...[
+        if (_loaded && m == null && !_recoveryCodes) ...[
+          const SecurityNotice(
+            'Recovery codes and replacing the authenticator are not available on this demo server. Keep the phone that holds your authenticator or Smart OTP: if you lose it, this account can no longer confirm payments.',
+            tone: SecurityTone.warning,
+            title: 'Not available here',
+          ),
+        ] else if (_loaded && m == null) ...[
           _RecoveryCodeCount(_remaining),
           const SizedBox(height: 12),
           const SecurityNotice(
