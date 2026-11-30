@@ -581,6 +581,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                   api: widget.api.security,
                   enabled: !_busy && !_hidden,
                   onCode: (code) {
+                    if (!mounted) return;
                     _code.text = code;
                     unawaited(_confirm());
                   },

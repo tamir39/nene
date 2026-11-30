@@ -258,18 +258,21 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
         ),
       ),
     );
-    if (recovery || !smart) return field;
+    if (recovery || !smart) return _hidden ? const SizedBox.shrink() : field;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        field,
+        if (!_hidden) field,
+        // Stays mounted while the fingerprint prompt hides the code field.
         SmartOtpButton(
           // A new state per step: the saved key can change between steps.
           key: ValueKey('smart-$label-${_management?['step']}'),
           api: widget.api,
           enabled: !_busy && !_hidden,
           label: 'Fill with Smart OTP',
-          onCode: (code) => setState(() => _code.text = code),
+          onCode: (code) {
+            if (mounted) setState(() => _code.text = code);
+          },
         ),
       ],
     );
@@ -436,7 +439,7 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
               body:
                   'Sign in again with your password, then prove access to continue. If a recovery code was consumed before a reply was lost, use another unused code. A verified replacement requires its new authenticator code. Lost backup-code displays require deliberate regeneration.',
               children: [
-                if (!_hidden) _input(proofLabel),
+                _input(proofLabel),
                 _button('Resume with fresh proof', () => _proof('resume')),
               ],
             )
@@ -448,7 +451,7 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
                   ? 'Use one previously saved recovery code to replace your lost authenticator.'
                   : 'Enter a fresh code from the authenticator you are replacing.',
               children: [
-                if (!_hidden) _input(proofLabel),
+                _input(proofLabel),
                 _button('Verify access', () => _proof('prove')),
               ],
             )
@@ -522,12 +525,11 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
                       ? null
                       : (value) => setState(() => _rotate = value ?? false),
                 ),
-                if (!_hidden)
-                  _input(
-                    m['purpose'] == 'codes'
-                        ? 'Current authenticator code'
-                        : 'New authenticator code',
-                  ),
+                _input(
+                  m['purpose'] == 'codes'
+                      ? 'Current authenticator code'
+                      : 'New authenticator code',
+                ),
                 _button(
                   'Create new recovery codes',
                   () => _proof('issue-codes'),

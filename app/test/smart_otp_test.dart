@@ -32,8 +32,11 @@ class MemoryKeys implements SmartOtpKeys {
 
 /// Smart OTP with in-memory keys, a controllable clock and unlock answer.
 class Harness {
-  Harness({this.allow = true, this.supported = true});
+  Harness({this.allow = true, this.supported = true, this.prompt = false});
   bool allow, supported;
+
+  /// Behave like the Android prompt: the app is inactive while it is shown.
+  final bool prompt;
   final keys = MemoryKeys();
   var now = DateTime.utc(2026, 11, 26, 5, 0, 10);
   final waits = <Duration>[];
@@ -43,6 +46,12 @@ class Harness {
     supported: () async => supported,
     unlock: (reason) async {
       reasons.add(reason);
+      if (prompt) {
+        final binding = WidgetsBinding.instance;
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      }
       return allow;
     },
     clock: () => now,
@@ -458,6 +467,91 @@ void main() {
       expect(sent, ['123456']);
       expect(h.keys.values, isEmpty);
       expect(find.text('Fill with Smart OTP'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    /// Taps [label] and lets a simulated fingerprint prompt open and close.
+    Future<void> tapThroughPrompt(WidgetTester tester, String label) async {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    // Regression for 1.0.3 on a phone: the prompt makes the app inactive,
+    // the screen hid the code field with its Smart OTP button, and the
+    // generated code was dropped.
+    testWidgets('replacement: Fill with Smart OTP survives the prompt', (
+      tester,
+    ) async {
+      final h = Harness(prompt: true);
+      final sent = <String>[];
+      await management.showScreen(
+        tester,
+        replacement(sent, verifyStatus: 200),
+        smartOtp: h.smart,
+      );
+      await management.tap(tester, 'Set up replacement');
+      await tapThroughPrompt(tester, 'Use Smart OTP on this phone');
+      expect(sent, hasLength(1));
+      await tapThroughPrompt(tester, 'Fill with Smart OTP');
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, h.expected(rfcSecret));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('transfer: Confirm with Smart OTP survives the prompt', (
+      tester,
+    ) async {
+      final h = Harness(prompt: true);
+      h.keys.values['nene.smart_otp.customer'] = rfcSecret;
+      String? sentCode;
+      await confirmation.showScreen(
+        tester,
+        (req) async {
+          if (req.url.path.endsWith('/configuration')) {
+            return confirmation.json({'enabled': true});
+          }
+          if (req.url.path.endsWith('/transfers/')) {
+            return confirmation.json({'transfers': <Map<String, dynamic>>[]});
+          }
+          if (req.url.path.endsWith('/security')) {
+            return confirmation.json({'state': 'ready'});
+          }
+          if (req.url.path.endsWith('/review')) {
+            return confirmation.json({
+              ...confirmation.review(),
+              'sufficientFunds': true,
+              'executionAvailable': true,
+            });
+          }
+          sentCode = jsonDecode(req.body)['code'] as String;
+          return confirmation.json({
+            'requestId': 'request',
+            'revision': 2,
+            'purpose': 'same-bank-transfer',
+            'accessToken': 'test',
+            'refreshToken': 'test',
+            'state': 'posted',
+            'sent': true,
+            'executionAvailable': true,
+            'replay': false,
+          });
+        },
+        sendMoney: true,
+        smartOtp: h.smart,
+      );
+      await confirmation.prepare(tester);
+      await tapThroughPrompt(tester, 'Confirm with Smart OTP');
+      expect(sentCode, h.expected(rfcSecret));
+      expect(find.textContaining('Demo transfer sent.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
   });

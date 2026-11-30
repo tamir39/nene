@@ -43,19 +43,37 @@ class _SmartOtpButtonState extends State<SmartOtpButton> {
   Future<void> _use() async {
     final userId = widget.api.userId;
     if (userId == null || _busy) return;
+    // The fingerprint prompt makes the app briefly inactive, and screens hide
+    // their code fields then. Keep the callback so the code still arrives if
+    // this button is rebuilt meanwhile.
+    final onCode = widget.onCode;
     setState(() {
       _busy = true;
       _note = null;
     });
     final code = await widget.api.smartOtp.code(userId);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _note = code == null
-          ? 'Smart OTP was cancelled. Try again, or type a code from an authenticator app.'
-          : null;
-    });
-    if (code != null) widget.onCode(code);
+    final resumed = code != null && await _resumed();
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _note = code == null
+            ? 'Smart OTP was cancelled. Try again, or type a code from an authenticator app.'
+            : resumed
+            ? null
+            : 'Nene was in the background, so the code was not used. Try again.';
+      });
+    }
+    if (resumed) onCode(code);
+  }
+
+  /// Waits briefly for the app to return to the foreground after the prompt.
+  static Future<bool> _resumed() async {
+    for (var i = 0; i < 60; i++) {
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state == null || state == AppLifecycleState.resumed) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    return false;
   }
 
   @override

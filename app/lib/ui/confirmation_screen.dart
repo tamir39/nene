@@ -909,15 +909,17 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
             fillColor: NeneColors.pale,
           ),
         ),
-        SmartOtpButton(
-          api: widget.api.security,
-          enabled: !_busy,
-          onCode: (code) {
-            _code.text = code;
-            unawaited(_confirm());
-          },
-        ),
       ],
+      // Stays mounted while the fingerprint prompt hides the code field.
+      SmartOtpButton(
+        api: widget.api.security,
+        enabled: !_busy && !_hidden,
+        onCode: (code) {
+          if (!mounted) return;
+          _code.text = code;
+          unawaited(_confirm());
+        },
+      ),
     ],
   );
 }
