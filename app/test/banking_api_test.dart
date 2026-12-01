@@ -30,7 +30,6 @@ const creationDraft = CustomerDraft(
   displayName: 'New Customer',
   phone: null,
   address: null,
-  initialPassword: 'synthetic-demo-password',
 );
 
 void main() {
@@ -117,7 +116,10 @@ void main() {
           '11111111-1111-4111-8111-111111111111',
         );
         expect(jsonDecode(request.body), creationDraft.toJson());
-        return http.Response(jsonEncode(customerJson()), 201);
+        return http.Response(
+          jsonEncode({...customerJson(), 'activationCodeSent': true}),
+          201,
+        );
       });
       final result = await api(client).createCustomer(
         'token',
@@ -125,6 +127,7 @@ void main() {
         '11111111-1111-4111-8111-111111111111',
       );
       expect(result.accounts.single.balanceLabel, '0 VND');
+      expect(result.activationCodeSent, isTrue);
     },
   );
 

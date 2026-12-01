@@ -69,22 +69,29 @@ public signup API. Session authentication is not eKYC or transaction-bound 2FA.
 
 ## Provisioning and retry behavior
 
-Creation requires a UUID `Idempotency-Key` and the same original payload on retry,
-including the initial password. The server commits a request row with reserved
+Creation requires a UUID `Idempotency-Key` and the same original customer details
+on retry. The server commits a request row with reserved
 customer/account UUIDs before contacting Auth. A salted scrypt fingerprint checks
 payload equality without persisting plaintext credentials. A bounded row lock
 serializes a request; Auth lookup reconciles the reserved identity after a crash or
 timeout. Profile, initial account and request completion commit together. An
 uncertain result never causes automatic deletion or a replacement identity.
 
-The initial password is supplied for the synthetic demo, not sent by email or
-returned in the API response. Existing unrelated sign-in identities are never
-adopted. The local adapter explicitly confirms the email for demo activation; this
-does not establish email ownership or eKYC. Creation returns 503 without a backend
-secret, in production, or with a non-loopback Auth URL. Hosted activation and
-password recovery remain separate work. A caller must retain the request key and
-original payload to recover a pending creation; plaintext passwords are held only
-in request memory. There is no background creation worker or request-expiry cleanup.
+The backend creates an unconfirmed Auth identity with a random bootstrap password
+and sends a one-time activation code after committing the profile/account. The
+customer verifies that code and sets their own password in the app. Existing
+unrelated sign-in identities are never adopted. Local Supabase email remains in
+the local inbox; this does not establish completed eKYC. Creation returns 503
+without a backend secret or when the demo configuration is unavailable. Hosted
+email delivery must be configured and verified separately. A caller must retain
+the request key and original customer details to recover a pending creation. There
+is no background creation worker or request-expiry cleanup.
+
+Password recovery uses Supabase's one-time email code and changes only the
+password; it does not remove TOTP or authorize financial operations. Signed-in
+password change reauthenticates with the current password and requires a fresh
+TOTP challenge when a verified TOTP factor exists. Auth sessions remain in memory
+in the app, which signs out after a password change.
 
 ## Configuration and data boundary
 

@@ -1,10 +1,13 @@
 import {
   ConflictException,
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import {
   createClient,
   type SupabaseClient,
@@ -69,7 +72,7 @@ export class SupabaseAdminService {
     }
   }
 
-  async ensureUser(id: string, email: string, password: string): Promise<void> {
+  async ensureUser(id: string, email: string): Promise<void> {
     this.assertAvailable();
     const existing = await this.find(id);
     if (existing) {
@@ -79,12 +82,12 @@ export class SupabaseAdminService {
     let duplicate = false;
     let invalidInput = false;
     try {
-      // Local synthetic demo activation only; not eKYC or proof of email ownership.
+      const bootstrapPassword = randomBytes(48).toString('base64url');
       const { data, error } = await this.client!.auth.admin.createUser({
         id,
         email,
-        password,
-        email_confirm: true,
+        password: bootstrapPassword,
+        email_confirm: false,
       });
       if (!error && data.user) {
         this.matching(data.user, id, email);
@@ -113,10 +116,51 @@ export class SupabaseAdminService {
       });
     if (invalidInput)
       throw new BadRequestException(
-        'The sign-in email or initial password was not accepted. Check the details and start a new request.',
+        'The sign-in email was not accepted. Check the address and start a new request.',
       );
     throw new ServiceUnavailableException(
       'Customer sign-in setup is temporarily unavailable. Retry the same request.',
     );
+  }
+  async sendActivationCode(id: string, email: string): Promise<boolean> {
+    this.assertAvailable();
+    const user = await this.find(id);
+    if (!user) {
+      throw new ServiceUnavailableException(
+        'Customer activation is temporarily unavailable.',
+      );
+    }
+    this.matching(user, id, email);
+    if (user.email_confirmed_at) return false;
+
+    try {
+      const { error } = await this.client!.auth.resend({
+        type: 'signup',
+        email,
+      });
+      if (error?.status === 429) {
+        throw new HttpException(
+          'Please wait before requesting another activation email.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      if (error) {
+        throw new ServiceUnavailableException(
+          'The activation email could not be sent. The customer can request another code in the app.',
+        );
+      }
+      return true;
+    } catch (error) {
+      if (
+        (error instanceof HttpException &&
+          error.getStatus() === HttpStatus.TOO_MANY_REQUESTS) ||
+        error instanceof ServiceUnavailableException
+      ) {
+        throw error;
+      }
+      throw new ServiceUnavailableException(
+        'The activation email could not be sent. The customer can request another code in the app.',
+      );
+    }
   }
 }

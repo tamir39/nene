@@ -19,6 +19,7 @@ import type {
   ContactInput,
   CreateCustomerInput,
   Customer,
+  CustomerCreationResult,
   CustomerDetail,
   EditCustomerInput,
 } from './customer.types.js';
@@ -159,7 +160,7 @@ export class CustomersService {
     user: CurrentUser,
     key: string,
     input: CreateCustomerInput,
-  ): Promise<CustomerDetail> {
+  ): Promise<CustomerCreationResult> {
     this.officer(user);
     this.admin.assertAvailable();
     const canonical = JSON.stringify([
@@ -167,7 +168,6 @@ export class CustomersService {
       input.displayName,
       input.phone,
       input.address,
-      input.initialPassword,
     ]);
     const salt = randomBytes(16).toString('hex');
     const fingerprint = (
@@ -181,7 +181,7 @@ export class CustomersService {
        VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (officer_id, idempotency_key) DO NOTHING`,
       [user.id, key, randomUUID(), randomUUID(), salt, fingerprint],
     );
-    return this.database.transaction(async (client) => {
+    const result = await this.database.transaction(async (client) => {
       const selected = await client.query<CreationRow>(
         `SELECT customer_id, account_id, fingerprint_salt, payload_fingerprint, completed_at
          FROM bank.customer_creation_requests WHERE officer_id = $1 AND idempotency_key = $2 FOR UPDATE`,
@@ -192,6 +192,7 @@ export class CustomersService {
         throw new ConflictException(
           'The customer request could not be reserved.',
         );
+      const shouldSendActivationCode = !reservation.completed_at;
       const actual = (await derive(
         canonical,
         reservation.fingerprint_salt,
@@ -208,11 +209,7 @@ export class CustomersService {
         );
       }
       if (!reservation.completed_at) {
-        await this.admin.ensureUser(
-          reservation.customer_id,
-          input.email,
-          input.initialPassword,
-        );
+        await this.admin.ensureUser(reservation.customer_id, input.email);
         await client.query(
           `INSERT INTO bank.user_profiles (id, email, display_name, phone, address)
            VALUES ($1, $2, $3, $4, $5)`,
@@ -240,7 +237,14 @@ export class CustomersService {
           [user.id, key],
         );
       }
-      return this.readDetail(client, reservation.customer_id);
+      return {
+        customer: await this.readDetail(client, reservation.customer_id),
+        shouldSendActivationCode,
+      };
     });
+    const activationCodeSent = result.shouldSendActivationCode
+      ? await this.admin.sendActivationCode(result.customer.id, input.email)
+      : false;
+    return { ...result.customer, activationCodeSent };
   }
 }

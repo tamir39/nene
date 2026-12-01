@@ -33,7 +33,6 @@ const input: CreateCustomerInput = {
   displayName: 'Demo Customer',
   phone: '+84 900 123 456',
   address: 'Demo address 1',
-  initialPassword: 'Synthetic-long-password',
 };
 
 interface Reservation {
@@ -52,6 +51,7 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
   let accounts: Map<string, Record<string, unknown>>;
   let calls: { sql: string; values: unknown[] }[];
   let authCreates: number;
+  let activationSends: number;
   let authFailsAfterCreation: boolean;
   let failAccountInsert: boolean;
   let adminAvailable: boolean;
@@ -64,6 +64,7 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
     accounts = new Map();
     calls = [];
     authCreates = 0;
+    activationSends = 0;
     authFailsAfterCreation = false;
     failAccountInsert = false;
     adminAvailable = true;
@@ -182,27 +183,31 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
         if (authFailsAfterCreation)
           throw new ServiceUnavailableException('Uncertain Auth outcome.');
       },
+      sendActivationCode: async (id: string, email: string) => {
+        assert.ok(identities.has(id));
+        assert.equal(identities.get(id), email);
+        activationSends++;
+        return true;
+      },
     } as unknown as SupabaseAdminService;
     service = new CustomersService(database, admin);
   });
 
-  void it('creates one zero-balance checking account and replays the same IDs', async () => {
+  void it('creates one zero-balance checking account and sends activation once', async () => {
     const first = await service.create(officer, key, input);
     const replay = await service.create(officer, key, input);
-    assert.deepEqual(replay, first);
+    assert.equal(first.activationCodeSent, true);
+    assert.equal(replay.activationCodeSent, false);
+    assert.equal(replay.id, first.id);
+    assert.deepEqual(replay.accounts, first.accounts);
     assert.equal(first.email, input.email);
     assert.equal(first.accounts.length, 1);
     assert.equal(first.accounts[0]?.balanceMinor, '0');
     assert.equal(first.accounts[0]?.currency, 'VND');
     assert.equal(first.accounts[0]?.type, 'checking');
     assert.equal(authCreates, 1);
-    assert.equal(
-      JSON.stringify([...reservations.values()]).includes(
-        input.initialPassword,
-      ),
-      false,
-    );
-    assert.equal(JSON.stringify(calls).includes(input.initialPassword), false);
+    assert.equal(activationSends, 1);
+    assert.equal(JSON.stringify(calls).includes(input.email), true);
   });
 
   void it('serializes simultaneous retries into one identity and account', async () => {
@@ -210,16 +215,21 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
       service.create(officer, key, input),
       service.create(officer, key, input),
     ]);
-    assert.deepEqual(results[0], results[1]);
+    assert.deepEqual(
+      results.map((result) => result.activationCodeSent).sort(),
+      [false, true],
+    );
+    assert.equal(results[0]?.id, results[1]?.id);
     assert.equal(authCreates, 1);
     assert.equal(profiles.size, 1);
     assert.equal(accounts.size, 1);
+    assert.equal(activationSends, 1);
   });
 
-  void it('rejects changes to the original password or business payload on replay', async () => {
+  void it('rejects changes to the original customer details on replay', async () => {
     await service.create(officer, key, input);
     for (const changed of [
-      { ...input, initialPassword: 'Different-long-password' },
+      { ...input, displayName: 'Different customer name' },
       { ...input, phone: null },
     ]) {
       await assert.rejects(

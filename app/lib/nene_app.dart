@@ -10,11 +10,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'data/banking_repository.dart';
+import 'data/account_access_repository.dart';
 import 'data/face_check.dart';
 import 'data/identity_repository.dart';
 import 'data/reference_photo_source.dart';
 import 'session_controller.dart';
 import 'ui/customer_workspace.dart';
+import 'ui/account_access_screen.dart';
 import 'ui/nene_brand.dart';
 
 class NeneApp extends StatefulWidget {
@@ -31,6 +33,7 @@ class NeneApp extends StatefulWidget {
     this.history,
     this.branches,
     this.assistant,
+    this.accountAccess,
     this.onDispose,
   }) : assert((controller == null) == (banking == null));
 
@@ -45,6 +48,7 @@ class NeneApp extends StatefulWidget {
   final AccountHistoryApi? history;
   final BranchesApi? branches;
   final AssistantApi? assistant;
+  final AccountAccessRepository? accountAccess;
   final VoidCallback? onDispose;
 
   @override
@@ -87,7 +91,10 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
           : ListenableBuilder(
               listenable: controller,
               builder: (context, _) => switch (controller.status) {
-                SessionStatus.signedOut => SignInScreen(controller: controller),
+                SessionStatus.signedOut => SignInScreen(
+                  controller: controller,
+                  accountAccess: widget.accountAccess,
+                ),
                 SessionStatus.loading => const _SessionLoading(),
                 SessionStatus.ready => CustomerWorkspace(
                   key: ValueKey(controller.generation),
@@ -102,6 +109,7 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
                   history: widget.history,
                   branches: widget.branches,
                   assistant: widget.assistant,
+                  accountAccess: widget.accountAccess,
                 ),
                 SessionStatus.unavailable => _ProfileUnavailable(
                   controller: controller,
@@ -171,8 +179,13 @@ class _SessionLoading extends StatelessWidget {
 }
 
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.controller});
+  const SignInScreen({
+    super.key,
+    required this.controller,
+    this.accountAccess,
+  });
   final SessionController controller;
+  final AccountAccessRepository? accountAccess;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -282,6 +295,37 @@ class _SignInScreenState extends State<SignInScreen> {
                         onPressed: _submit,
                         child: const Text('Sign in'),
                       ),
+                      if (widget.accountAccess != null) ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.center,
+                          child: TextButton(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => AccountAccessScreen(
+                                  repository: widget.accountAccess!,
+                                  mode: AccountAccessMode.recovery,
+                                ),
+                              ),
+                            ),
+                            child: const Text('Forgot password?'),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.center,
+                          child: TextButton(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => AccountAccessScreen(
+                                  repository: widget.accountAccess!,
+                                  mode: AccountAccessMode.activation,
+                                ),
+                              ),
+                            ),
+                            child: const Text('Activate account'),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 28),
                       const Row(
                         children: [

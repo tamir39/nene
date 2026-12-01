@@ -89,7 +89,7 @@ Account type and creation date remain unknown. For personal accounts created aft
 
 ## Component boundaries
 
-The following is the target component arrangement. Flutter/Auth, customer/profile/account access, local officer provisioning, PostgreSQL and backend-authorized private reference-file transfer are implemented. Financial operations, hosted activation and external-provider arrows remain future work. The mobile app has no direct table access.
+The following is the target component arrangement. Flutter/Auth, customer/profile/account access, local officer provisioning and password access flows, PostgreSQL and backend-authorized private reference-file transfer are implemented. Financial operations and external-provider arrows remain in progress. Hosted email delivery remains unverified. The mobile app has no direct table access.
 
 ```mermaid
 flowchart LR
@@ -112,7 +112,7 @@ NestJS verifies the Supabase access token and loads the active role from server-
 
 Keep banking tables out of client-accessible Supabase data APIs using schema exposure and database grants/policies appropriate to the final configuration. Do not rely on the Flutter UI to enforce this boundary. Use minimal database privileges for NestJS; privileged SDK/database connections still require explicit application authorization, including where they bypass row-level security.
 
-Supabase Auth handles login/session management; it does not automatically satisfy eKYC, officer-assisted verification, or transaction-bound 2FA. Implemented local customer provisioning uses backend-only administrative access after the authenticated officer's permissions are checked. Hosted activation remains to design. Keep database credentials and Supabase secret/service credentials out of Flutter and source control.
+Supabase Auth handles login/session management; it does not automatically satisfy eKYC, officer-assisted verification, or transaction-bound 2FA. Implemented local customer provisioning uses backend-only administrative access after the authenticated officer's permissions are checked. Local first-password activation and recovery use one-time email codes; hosted email delivery remains to configure and verify. Keep database credentials and Supabase secret/service credentials out of Flutter and source control.
 
 Private reference upload/preview now passes through NestJS after ownership/role checks. PostgreSQL retains case, immutable evidence/name revisions, review decisions and retry metadata; direct client Storage access stays denied. Actual face comparison remains unimplemented. [docs/REFERENCE_FLOW.md](docs/REFERENCE_FLOW.md) records the implemented boundary supporting BR-03; this adds no document-management product or client-controlled verification outcome.
 

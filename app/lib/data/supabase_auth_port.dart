@@ -5,9 +5,10 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'account_access_repository.dart';
 import 'session_owner.dart';
 
-class SupabaseAuthPort implements AuthPort {
+class SupabaseAuthPort implements AuthPort, AccountAccessRepository {
   SupabaseAuthPort({
     required Uri authOrigin,
     required http.Client client,
@@ -157,5 +158,218 @@ class SupabaseAuthPort implements AuthPort {
       method: 'POST',
       accessToken: session.pair.accessToken,
     );
+  }
+
+  @override
+  Future<void> requestActivationCode(String email) async {
+    try {
+      await _request(
+        '/resend',
+        method: 'POST',
+        body: {'type': 'signup', 'email': email.trim().toLowerCase()},
+      );
+    } catch (_) {
+      throw const AccountAccessException();
+    }
+  }
+
+  @override
+  Future<void> requestPasswordResetCode(String email) async {
+    try {
+      await _request(
+        '/recover',
+        method: 'POST',
+        body: {'email': email.trim().toLowerCase()},
+      );
+    } catch (_) {
+      throw const AccountAccessException();
+    }
+  }
+
+  @override
+  Future<bool> activateWithCode({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) => _setPasswordFromCode(
+    email: email,
+    code: code,
+    newPassword: newPassword,
+    type: 'signup',
+  );
+
+  @override
+  Future<bool> resetPasswordWithCode({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) => _setPasswordFromCode(
+    email: email,
+    code: code,
+    newPassword: newPassword,
+    type: 'recovery',
+  );
+
+  Future<bool> _setPasswordFromCode({
+    required String email,
+    required String code,
+    required String newPassword,
+    required String type,
+  }) async {
+    AuthPair? pair;
+    try {
+      final verified = await _request(
+        '/verify',
+        method: 'POST',
+        body: {
+          'email': email.trim().toLowerCase(),
+          'token': code,
+          'type': type,
+        },
+      );
+      pair = _pair(verified);
+      final user = verified['user'];
+      if (user is! Map<String, dynamic> ||
+          user['email'] is! String ||
+          (user['email'] as String).toLowerCase() !=
+              email.trim().toLowerCase()) {
+        throw const AccountAccessException();
+      }
+      await _request(
+        '/user',
+        method: 'PUT',
+        accessToken: pair.accessToken,
+        body: {'password': newPassword},
+      );
+    } catch (_) {
+      if (pair != null) {
+        await _revoke(pair, 'local');
+      }
+      throw const AccountAccessException();
+    }
+    return _revoke(pair, 'global');
+  }
+
+  @override
+  Future<bool> changePassword({
+    required String email,
+    required String currentPassword,
+    required String newPassword,
+    String? authenticatorCode,
+  }) async {
+    AuthPair? pair;
+    AuthPair? elevatedPair;
+    var changed = false;
+    try {
+      pair = await signIn(email.trim().toLowerCase(), currentPassword);
+      final user = await _request('/user', accessToken: pair.accessToken);
+      if ((user['email'] as String?)?.toLowerCase() !=
+          email.trim().toLowerCase()) {
+        throw const AccountAccessException();
+      }
+
+      final factors = user['factors'];
+      if (factors != null && factors is! List) {
+        throw const AccountAccessException();
+      }
+      Map<String, dynamic>? verifiedTotp;
+      for (final factor in (factors as List?) ?? const []) {
+        if (factor is! Map<String, dynamic>) {
+          throw const AccountAccessException();
+        }
+        if (factor['factor_type'] == 'totp' &&
+            factor['status'] == 'verified') {
+          if (verifiedTotp != null) {
+            throw const AccountAccessException();
+          }
+          verifiedTotp = factor;
+        }
+      }
+
+      var updateToken = pair.accessToken;
+      if (verifiedTotp != null) {
+        final factorId = verifiedTotp['id'];
+        if (factorId is! String ||
+            !RegExp(
+              r'^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$',
+              caseSensitive: false,
+            ).hasMatch(factorId)) {
+          throw const AccountAccessException();
+        }
+        if (authenticatorCode == null ||
+            !RegExp(r'^\d{6}$').hasMatch(authenticatorCode)) {
+          if (!await _revoke(pair, 'local')) {
+            throw const AccountAccessException();
+          }
+          throw const AccountAccessTotpRequired();
+        }
+        final challenge = await _request(
+          '/factors/$factorId/challenge',
+          method: 'POST',
+          accessToken: pair.accessToken,
+        );
+        final challengeId = challenge['id'];
+        if (challengeId is! String ||
+            !RegExp(
+              r'^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$',
+              caseSensitive: false,
+            ).hasMatch(challengeId)) {
+          throw const AccountAccessException();
+        }
+        elevatedPair = _pair(
+          await _request(
+            '/factors/$factorId/verify',
+            method: 'POST',
+            accessToken: pair.accessToken,
+            body: {'challenge_id': challengeId, 'code': authenticatorCode},
+          ),
+        );
+        updateToken = elevatedPair.accessToken;
+      }
+
+      try {
+        await _request(
+          '/user',
+          method: 'PUT',
+          accessToken: updateToken,
+          body: {'password': newPassword},
+        );
+      } catch (_) {
+        throw const AccountAccessChangeUncertain();
+      }
+      changed = true;
+      return await _revoke(elevatedPair ?? pair, 'global');
+    } on AccountAccessTotpRequired {
+      rethrow;
+    } on AccountAccessChangeUncertain {
+      if (elevatedPair != null) {
+        await _revoke(elevatedPair, 'local');
+      } else if (pair != null) {
+        await _revoke(pair, 'local');
+      }
+      rethrow;
+    } catch (_) {
+      if (!changed) {
+        if (elevatedPair != null) {
+          await _revoke(elevatedPair, 'local');
+        } else if (pair != null) {
+          await _revoke(pair, 'local');
+        }
+      }
+      throw const AccountAccessException();
+    }
+  }
+
+  Future<bool> _revoke(AuthPair pair, String scope) async {
+    try {
+      await _request(
+        '/logout?scope=$scope',
+        method: 'POST',
+        accessToken: pair.accessToken,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }

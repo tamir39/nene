@@ -131,42 +131,48 @@ class CustomerDetail extends CustomerSummary {
     super.phone,
     super.address,
     required this.accounts,
+    this.activationCodeSent = false,
   });
 
-  factory CustomerDetail.fromJson(Map<String, dynamic> json) => CustomerDetail(
-    id: requiredText(json, 'id'),
-    email: optionalText(json, 'email'),
-    displayName: requiredText(json, 'displayName'),
-    phone: optionalText(json, 'phone'),
-    address: optionalText(json, 'address'),
-    accounts: parseAccounts(json['accounts']),
-  );
+  factory CustomerDetail.fromJson(Map<String, dynamic> json) {
+    final activationCodeSent = json['activationCodeSent'];
+    if (activationCodeSent != null && activationCodeSent is! bool) {
+      throw const FormatException('Invalid activation status.');
+    }
+    return CustomerDetail(
+      id: requiredText(json, 'id'),
+      email: optionalText(json, 'email'),
+      displayName: requiredText(json, 'displayName'),
+      phone: optionalText(json, 'phone'),
+      address: optionalText(json, 'address'),
+      accounts: parseAccounts(json['accounts']),
+      activationCodeSent: activationCodeSent == true,
+    );
+  }
 
   final List<BankAccount> accounts;
+  final bool activationCodeSent;
 }
 
-/// Held only for a pending creation request; never persist or log this object.
+/// Customer details held only for a pending creation request.
 class CustomerDraft {
   const CustomerDraft({
     required this.email,
     required this.displayName,
     required this.phone,
     required this.address,
-    required this.initialPassword,
   });
 
   final String email;
   final String displayName;
   final String? phone;
   final String? address;
-  final String initialPassword;
 
   Map<String, Object?> toJson() => {
     'email': email,
     'displayName': displayName,
     'phone': phone,
     'address': address,
-    'initialPassword': initialPassword,
   };
 }
 

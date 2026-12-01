@@ -1,6 +1,6 @@
 # Local development
 
-The project uses one Flutter app, one NestJS API, and a local Supabase stack. The first flow supports officer customer creation, initial checking accounts and permitted customer/officer profile edits alongside sign-in. It does not implement money movements, saving/mortgage flows, eKYC, transaction 2FA or external integrations.
+The project uses one Flutter app, one NestJS API, and a local Supabase stack. The customer access flow supports officer provisioning, customer-set first passwords, email-code password recovery, and signed-in password changes; local Supabase emails remain inside the development inbox. Hosted email delivery and secure persistent sessions are not verified here.
 
 ## Prerequisites
 
@@ -61,7 +61,7 @@ This workstation's initial setup used the ignored `.cache/pub/` package cache. T
 
 The app's configuration validator accepts HTTP only for explicitly allowed local hosts in debug mode; release/profile configuration requires HTTPS. Android's native network policy also rejects release cleartext traffic, while Dart HTTP relies on the app's configuration guard. A physical device needs suitable secure service URLs or an explicit development networking setup; it cannot use the emulator's `10.0.2.2` alias. iOS simulator/device builds require macOS and Xcode and have not been validated on this Windows host.
 
-There is no public signup or automatic persistent demo user in the tracked setup. Bootstrap an initial synthetic **officer** through local Studio's Auth administration, then insert its Auth UUID, synthetic display name and `officer` role into `bank.user_profiles` using the local SQL editor. That trusted setup is separate from the app: sign in as the officer and use **Create customer** to exercise actual customer/account provisioning. Existing foundation demo customers may have no account and correctly show an empty state. Do not use real personal data or commit development credentials.
+There is no public signup or automatic persistent demo user in the tracked setup. Bootstrap an initial synthetic **officer** through local Studio's Auth administration, then insert its Auth UUID, synthetic display name and `officer` role into `bank.user_profiles` using the local SQL editor. That trusted setup is separate from the app: sign in as the officer and use **Create customer** to provision a customer and trigger a one-time activation code in the local inbox at `http://127.0.0.1:54324`. The customer uses **Activate account** on the sign-in screen to set a password. **Forgot password?** sends a separate recovery code; signed-in password change is in Security. Existing foundation demo customers may have no account and correctly show an empty state. Do not use real personal data or commit development credentials.
 
 Sessions currently remain in memory; restarting the app requires signing in again. Secure persistent sessions can be added deliberately later. The app does not store refresh tokens in plaintext preferences.
 
@@ -102,6 +102,12 @@ Preview setup verified on 20 October 2026: the Flutter web SDK was installed loc
 
 ## Checks
 
+## Password access flow verification (1 December 2026)
+
+- Backend lint/build and all **226 tests** passed, including customer provisioning with an unconfirmed Auth user, activation-code dispatch, idempotent retry behavior, and server request validation.
+- Flutter analysis completed without errors (the SDK reports informational deprecation notices for the existing Material import pattern); all **392 tests** passed, including activation/recovery UI, distinct signup/recovery code types, TOTP-gated password change, uncertain update handling, and the existing customer workspace tests.
+- `npm run check:customer-flow` stopped at its local-configuration stage before creating fixtures. Real local Supabase email delivery and the full activation journey therefore remain unverified on this run. No cloud services or real customer data were used.
+
 From the repository root:
 
 ```powershell
@@ -115,7 +121,7 @@ npm run check:customer-flow
 - Backend checks: lint, TypeScript build, and 48 tests for session/role boundaries, provisioning reconciliation, field validation, scoped queries, failures and connection/TLS settings.
 - Database checks: 56 pgTAP assertions for column grants, RLS, profile/account constraints, request identity immutability, edit audit protection and private storage access. The runner executes inside the named local Docker container and rolls back its synthetic fixtures. It avoids a Windows connection failure observed with the CLI's `test db` command.
 - Integration check: starts its own temporary API process, signs into local Supabase, and verifies real PostgreSQL-backed customer/officer profiles, metadata isolation, missing/disabled profiles, and invalid-session rejection. Connections are pinned to local services; its temporary identity/profile are removed afterward. Docker and local Supabase must already be running.
-- Customer-flow integration: creates a temporary synthetic officer, races two initial creation requests, checks replay/changed-payload/duplicate-email behavior, signs in the new customer, verifies own accounts/contact edits and denied access, makes an officer-requested edit, then restarts the API and checks persistence. It removes its test accounts, requests, audits, profiles and Auth identities afterward. It does not reset the database or modify persistent manual-demo users.
+- Customer-flow integration: creates a temporary synthetic officer, races two initial creation requests, checks replay/changed-payload/duplicate-email behavior, reads activation codes from the local inbox and sets customer passwords, verifies own accounts/contact edits and denied access, makes an officer-requested edit, then restarts the API and checks persistence. It removes its test accounts, requests, audits, profiles and Auth identities afterward. It does not reset the database or modify persistent manual-demo users.
 
 From `app/`:
 

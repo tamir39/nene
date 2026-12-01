@@ -1,14 +1,25 @@
 import 'package:flutter/material.dart';
 import '../data/security_api.dart';
 import '../data/session_owner.dart';
+import '../data/account_access_repository.dart';
 import 'customer_workspace.dart' show WorkspaceContent;
 import 'nene_brand.dart';
 import 'nene_components.dart';
 import 'security_management_screen.dart';
+import 'change_password_screen.dart';
 
 class SecurityScreen extends StatefulWidget {
-  const SecurityScreen({super.key, required this.api});
+  const SecurityScreen({
+    super.key,
+    required this.api,
+    this.accountAccess,
+    this.email,
+    this.onPasswordChanged,
+  });
   final SecurityApi api;
+  final AccountAccessRepository? accountAccess;
+  final String? email;
+  final ValueChanged<String>? onPasswordChanged;
   @override
   State<SecurityScreen> createState() => _SecurityScreenState();
 }
@@ -20,6 +31,7 @@ class _SecurityScreenState extends State<SecurityScreen>
   int _revision = 1;
   bool _busy = false, _hidden = false;
   bool _manage = false;
+  bool _changePassword = false;
 
   /// Smart OTP can be used on this phone / is holding this person's key.
   bool _smartAvailable = false, _smartOn = false;
@@ -239,6 +251,14 @@ class _SecurityScreenState extends State<SecurityScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (_changePassword) {
+      return ChangePasswordScreen(
+        repository: widget.accountAccess!,
+        email: widget.email!,
+        onBack: () => setState(() => _changePassword = false),
+        onPasswordChanged: widget.onPasswordChanged!,
+      );
+    }
     if (_manage) {
       return SecurityManagementScreen(
         api: widget.api,
@@ -392,6 +412,15 @@ class _SecurityScreenState extends State<SecurityScreen>
             onTap: _busy ? null : () => setState(() => _manage = true),
           ),
         ],
+        if (widget.accountAccess != null &&
+            widget.email != null &&
+            widget.onPasswordChanged != null) ...[
+          const SizedBox(height: 20),
+          const SectionTitle('Account password'),
+          _ChangePasswordTile(
+            onTap: _busy ? null : () => setState(() => _changePassword = true),
+          ),
+        ],
         const SizedBox(height: 16),
         Center(
           child: TextButton.icon(
@@ -483,6 +512,58 @@ class _ManageTile extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               const Icon(Icons.chevron_right, color: NeneColors.muted),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _ChangePasswordTile extends StatelessWidget {
+  const _ChangePasswordTile({required this.onTap});
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: onTap != null,
+    child: Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: NeneColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: const Padding(
+          padding: EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Icon(Icons.password_rounded, color: NeneColors.action),
+              SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Change password',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Confirm your current password and authenticator when enabled.',
+                      style: TextStyle(color: NeneColors.muted, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: 8),
+              Icon(Icons.chevron_right, color: NeneColors.muted),
             ],
           ),
         ),

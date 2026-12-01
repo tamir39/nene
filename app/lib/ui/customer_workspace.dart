@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 
 import '../customer_flow_controller.dart';
 import '../data/banking_repository.dart';
+import '../data/account_access_repository.dart';
 import '../data/face_check.dart';
 import '../data/identity_repository.dart';
 import '../data/reference_photo_source.dart';
@@ -66,6 +67,7 @@ class CustomerWorkspace extends StatefulWidget {
     this.history,
     this.branches,
     this.assistant,
+    this.accountAccess,
   });
 
   final SessionController session;
@@ -79,6 +81,7 @@ class CustomerWorkspace extends StatefulWidget {
   final AccountHistoryApi? history;
   final BranchesApi? branches;
   final AssistantApi? assistant;
+  final AccountAccessRepository? accountAccess;
 
   @override
   State<CustomerWorkspace> createState() => _CustomerWorkspaceState();
@@ -310,10 +313,9 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
                 _customerId = customer.id;
                 _go(
                   _Page.detail,
-                  notice:
-                      'Customer created. Share the sign-in email and the initial '
-                      'password you entered through a private channel. The password '
-                      'is no longer shown or retained by this form.',
+                  notice: customer.activationCodeSent
+                      ? 'Customer created. An activation code was sent to the sign-in email.'
+                      : 'Customer record already exists. The customer can request a new activation code from the sign-in screen.',
                 );
               },
             ),
@@ -351,7 +353,15 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
               session: widget.session,
               api: widget.savingsPolicy!,
             ),
-            _Page.security => SecurityScreen(api: widget.security!),
+            _Page.security => SecurityScreen(
+              api: widget.security!,
+              accountAccess: widget.accountAccess,
+              email: profile.email,
+              onPasswordChanged: (message) =>
+                  widget.session.signOut(
+                    signedOutMessage: message,
+                  ),
+            ),
             _Page.identity => IdentityReferenceScreen(
               key: ValueKey(_customerId ?? profile.id),
               session: widget.session,
@@ -1090,9 +1100,7 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
   final _email = TextEditingController();
   final _phone = TextEditingController();
   final _address = TextEditingController();
-  final _password = TextEditingController();
   CustomerDraft? _review;
-  bool _hidePassword = true;
 
   void _prepareReview() {
     if (!_form.currentState!.validate()) return;
@@ -1103,7 +1111,6 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
         displayName: _name.text.trim(),
         phone: _nullable(_phone.text),
         address: _nullable(_address.text),
-        initialPassword: _password.text,
       );
     });
   }
@@ -1111,7 +1118,6 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
   Future<void> _create() async {
     if (widget.flow.creating) return;
     final pendingDraft = _review;
-    _password.clear();
     final result = await widget.flow.createCustomer(pendingDraft);
     if (!mounted) return;
     if (result != null) {
@@ -1135,7 +1141,7 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
   @override
   void dispose() {
     _review = null;
-    for (final field in [_name, _email, _phone, _address, _password]) {
+    for (final field in [_name, _email, _phone, _address]) {
       field.clear();
       field.dispose();
     }
@@ -1185,8 +1191,6 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
                     'Address',
                     _nullable(_address.text) ?? 'Not provided',
                   ),
-                  const Divider(),
-                  const _SummaryRow('Initial password', 'Set · hidden'),
                 ],
               ),
             ),
@@ -1194,9 +1198,8 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
           const SizedBox(height: 16),
           const _Note(
             Icons.privacy_tip_outlined,
-            'Use synthetic details for this project demo. Share the access '
-            'details privately with the customer. There is no invitation email '
-            'or password-reset flow in this slice.',
+            'Use synthetic details for this project demo. The customer sets '
+            'their password with a one-time email code after creation.',
           ),
           if (widget.flow.creationError != null) ...[
             const SizedBox(height: 16),
@@ -1270,44 +1273,6 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
                   children: [_ContactFields(phone: _phone, address: _address)],
                 ),
                 const SizedBox(height: 16),
-                _FormCard(
-                  title: 'Sign-in',
-                  children: [
-                    TextFormField(
-                      controller: _password,
-                      obscureText: _hidePassword,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      keyboardType: TextInputType.visiblePassword,
-                      textInputAction: TextInputAction.done,
-                      maxLength: 128,
-                      decoration: InputDecoration(
-                        labelText: 'Initial password',
-                        helperText: 'Use 12–128 characters.',
-                        prefixIcon: const Icon(Icons.lock_outline_rounded),
-                        suffixIcon: IconButton(
-                          tooltip: _hidePassword
-                              ? 'Show password'
-                              : 'Hide password',
-                          onPressed: () =>
-                              setState(() => _hidePassword = !_hidePassword),
-                          icon: Icon(
-                            _hidePassword
-                                ? Icons.visibility
-                                : Icons.visibility_off,
-                          ),
-                        ),
-                      ),
-                      validator: (value) =>
-                          value != null &&
-                              value.length >= 12 &&
-                              value.length <= 128 &&
-                              !_hasControl(value)
-                          ? null
-                          : 'Enter 12–128 characters without control characters.',
-                    ),
-                  ],
-                ),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: _prepareReview,

@@ -10,6 +10,7 @@ import path from 'node:path';
 // finally. Never prints passwords, tokens, provider bodies or database values.
 const root = fileURLToPath(new URL('../', import.meta.url));
 const origin = 'http://127.0.0.1:54321';
+const inbox = 'http://127.0.0.1:54324/api/v1';
 const officerId = randomUUID();
 const officerEmail = `flow-officer-${officerId}@example.invalid`;
 const officerPassword = randomBytes(24).toString('base64url');
@@ -45,6 +46,60 @@ async function signIn(email, password) {
   assert.equal(response.status, 200);
   const session = await response.json();
   assert.equal(typeof session.access_token, 'string');
+  return session.access_token;
+}
+
+async function setFirstPassword(email, password) {
+  const deadline = Date.now() + 60_000;
+  let code;
+  while (Date.now() < deadline && !code) {
+    const listing = await request(`${inbox}/messages?limit=50`);
+    if (listing.ok) {
+      const listingData = await listing.json();
+      const messages = listingData.messages ?? listingData.Messages ?? [];
+      for (const message of messages ?? []) {
+        const recipients = message.To ?? message.to ?? [];
+        if (
+          !recipients.some(
+            (recipient) =>
+              (recipient.Address ?? recipient.address ?? '').toLowerCase() ===
+              email.toLowerCase(),
+          )
+        ) {
+          continue;
+        }
+        const id = message.ID ?? message.id;
+        if (typeof id !== 'string') continue;
+        const detailResponse = await request(`${inbox}/message/${id}`);
+        if (!detailResponse.ok) continue;
+        const detail = await detailResponse.json();
+        const content = [detail.Text, detail.HTML, detail.text, detail.html]
+          .filter((part) => typeof part === 'string')
+          .join('\n');
+        code = /\b\d{6}\b/.exec(content)?.[0];
+        if (code) break;
+      }
+    }
+    if (!code) await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  assert.ok(code, 'The local activation email did not arrive.');
+  const verified = await request(`${origin}/auth/v1/verify`, {
+    method: 'POST',
+    headers: { apikey: publicKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'signup', email, token: code }),
+  });
+  assert.equal(verified.status, 200);
+  const session = await verified.json();
+  const changed = await request(`${origin}/auth/v1/user`, {
+    method: 'PUT',
+    headers: {
+      apikey: publicKey,
+      Authorization: `Bearer ${session.access_token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ password }),
+  });
+  assert.equal(changed.status, 200);
   return session.access_token;
 }
 
@@ -135,8 +190,8 @@ try {
     displayName: 'Synthetic flow customer',
     phone: '+84 900 123 456',
     address: 'Demo address 1',
-    initialPassword: randomBytes(24).toString('base64url'),
   };
+  const customerPassword = randomBytes(24).toString('base64url');
   const key = randomUUID();
   const idempotency = { 'Idempotency-Key': key };
   const create = () => call('/officer/customers', officerToken, 'POST', payload, idempotency);
@@ -149,6 +204,7 @@ try {
   const concurrentCustomer = await concurrentCreate.json();
   assert.equal(concurrentCustomer.id, customer.id);
   assert.equal(concurrentCustomer.accounts[0].id, customer.accounts[0].id);
+  assert.ok(customer.activationCodeSent || concurrentCustomer.activationCodeSent);
   fixtureIds.add(customer.id);
   assert.equal(customer.email, payload.email);
   assert.equal(customer.displayName, payload.displayName);
@@ -156,7 +212,6 @@ try {
   assert.equal(customer.accounts[0].type, 'checking');
   assert.equal(customer.accounts[0].currency, 'VND');
   assert.equal(customer.accounts[0].balanceMinor, '0');
-  assert.equal(JSON.stringify(customer).includes(payload.initialPassword), false);
   stage = 'concurrent replay and changed-payload rejection';
   for (const replay of await Promise.all([create(), create()])) {
     assert.ok(replay.status === 200 || replay.status === 201);
@@ -166,7 +221,7 @@ try {
   }
   for (const altered of [
     { ...payload, displayName: 'Different requested name' },
-    { ...payload, initialPassword: `${payload.initialPassword}x` },
+    { ...payload, phone: '+84 900 111 222' },
   ]) {
     assert.equal((await call('/officer/customers', officerToken, 'POST', altered, idempotency)).status, 409);
   }
@@ -174,7 +229,7 @@ try {
   assert.equal((await call('/officer/customers', officerToken, 'POST', payload,
     { 'Idempotency-Key': randomUUID() })).status, 409);
   stage = 'customer sign-in, ownership and edit permissions';
-  const customerToken = await signIn(payload.email, payload.initialPassword);
+  const customerToken = await setFirstPassword(payload.email, customerPassword);
   const me = await call('/me', customerToken);
   assert.equal(me.status, 200);
   assert.equal((await me.json()).role, 'customer');
@@ -207,11 +262,12 @@ try {
   assert.equal((await officerUpdated.json()).displayName, officerChange.displayName);
   stage = 'ownership with a separate customer';
   const otherPayload = { ...payload, email: `flow-other-${randomUUID()}@example.invalid`, displayName: 'Other synthetic customer' };
+  const otherPassword = randomBytes(24).toString('base64url');
   const otherResponse = await call('/officer/customers', officerToken, 'POST', otherPayload, { 'Idempotency-Key': randomUUID() });
   assert.equal(otherResponse.status, 201);
   const other = await otherResponse.json();
   fixtureIds.add(other.id);
-  const otherToken = await signIn(otherPayload.email, otherPayload.initialPassword);
+  const otherToken = await setFirstPassword(otherPayload.email, otherPassword);
   const otherAccounts = (await (await call('/me/accounts', otherToken)).json()).accounts;
   assert.equal(otherAccounts.length, 1);
   assert.notEqual(otherAccounts[0].id, customer.accounts[0].id);

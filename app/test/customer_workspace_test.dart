@@ -38,7 +38,6 @@ Future<void> fillCreation(WidgetTester tester) async {
   await tester.enterText(fields.at(1), 'new@example.test');
   await tester.enterText(fields.at(2), '+84 12345');
   await tester.enterText(fields.at(3), 'Demo address');
-  await tester.enterText(fields.at(4), 'synthetic-demo-password');
 }
 
 void main() {
@@ -110,14 +109,7 @@ void main() {
       expect(repository.accountsCalls, 0);
       await tapText(tester, 'Create customer');
       await fillCreation(tester);
-      final password = tester.widget<TextFormField>(
-        find.byType(TextFormField).at(4),
-      );
-      expect(password.controller?.text, 'synthetic-demo-password');
-      expect(
-        tester.widget<EditableText>(find.byType(EditableText).last).obscureText,
-        isTrue,
-      );
+      expect(find.byType(TextFormField), findsNWidgets(4));
       await tapText(tester, 'Review customer');
       expect(repository.createCalls, 0);
       expect(find.text('synthetic-demo-password'), findsNothing);

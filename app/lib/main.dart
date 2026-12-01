@@ -26,12 +26,13 @@ Future<void> main() async {
     final photos = DeviceReferencePhotoSource();
     await photos.discardLostCapture();
     final config = AppConfig.fromEnvironment();
+    final authPort = SupabaseAuthPort(
+      authOrigin: config.supabaseUrl,
+      client: authClient,
+      publishableKey: config.supabasePublishableKey,
+    );
     final owner = SessionOwner(
-      SupabaseAuthPort(
-        authOrigin: config.supabaseUrl,
-        client: authClient,
-        publishableKey: config.supabasePublishableKey,
-      ),
+      authPort,
     );
     final auth = OwnedAuthRepository(owner);
     final httpClient = http.Client();
@@ -42,6 +43,7 @@ Future<void> main() async {
     runApp(
       NeneApp(
         controller: controller,
+        accountAccess: authPort,
         assistant: AssistantApi(baseUrl: config.apiBaseUrl, client: httpClient),
         branches: BranchesApi(baseUrl: config.apiBaseUrl, client: httpClient),
         history: AccountHistoryApi(

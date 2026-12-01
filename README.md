@@ -50,7 +50,7 @@ The brief requires Android, permits on-device SQLite, and prefers a cloud databa
 - `infrastructure/`: local Supabase configuration, restricted database privileges, profile/account/request/audit migrations, private identity bucket and access tests.
 - `scripts/`: local configuration, an explicit local migration fallback, and API/Auth/database checks that remove their synthetic fixtures afterward.
 
-This demonstrates a local BR-01/BR-02 customer flow and partial BR-03/BR-05/TR-03 support. There are no money movements, saving/mortgage flows, eKYC checks, transaction 2FA, external integrations, maps or chatbot yet. Customer creation uses local-only synthetic activation; hosted onboarding remains open. No cloud resources or store release have been provisioned. The private identity bucket now supports backend-authorized reference upload/preview and officer review. AWS and the later comparison provider remain undecided.
+This demonstrates a local BR-01/BR-02 customer flow and partial BR-03/BR-05/TR-03 support. Local customer activation, email-code password recovery and signed-in password change are implemented; hosted email delivery and secure persistent sessions remain unverified. Saving/mortgage flows, full eKYC, transaction coverage, remaining external integrations, maps and chatbot acceptance still have open work. No cloud resources or store release have been provisioned. The private identity bucket supports backend-authorized reference upload/preview and officer review. AWS and the later comparison provider remain undecided.
 
 Start Docker, then use the commands in [the setup guide](docs/SETUP.md). Local configuration and SDK files are ignored by Git. Never put database or Supabase administrative credentials in the app.
 

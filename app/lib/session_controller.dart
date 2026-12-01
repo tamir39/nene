@@ -222,7 +222,7 @@ class SessionController extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> signOut() async {
+  Future<void> signOut({String? signedOutMessage}) async {
     if (_signingOut) return;
     _signingOut = true;
     _locallySignedOut = true;
@@ -239,6 +239,7 @@ class SessionController extends ChangeNotifier {
     } finally {
       _signingOut = false;
       status = SessionStatus.signedOut;
+      message = signedOutMessage;
       _notify();
     }
   }

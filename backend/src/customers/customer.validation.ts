@@ -64,31 +64,14 @@ export function contactInput(body: unknown): ContactInput {
 }
 
 export function createInput(body: unknown): CreateCustomerInput {
-  const value = object(body, [
-    'email',
-    'displayName',
-    'phone',
-    'address',
-    'initialPassword',
-  ]);
+  const value = object(body, ['email', 'displayName', 'phone', 'address']);
   const email = text(value.email, 'Email', 254).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     throw new BadRequestException('Email must be valid.');
-  if (
-    typeof value.initialPassword !== 'string' ||
-    value.initialPassword.length < 12 ||
-    value.initialPassword.length > 128 ||
-    /\p{Cc}/u.test(value.initialPassword)
-  ) {
-    throw new BadRequestException(
-      'Initial password must contain 12 to 128 characters without control characters.',
-    );
-  }
   return {
     email,
     displayName: text(value.displayName, 'Display name', 120),
     ...contact(value),
-    initialPassword: value.initialPassword,
   };
 }
 
