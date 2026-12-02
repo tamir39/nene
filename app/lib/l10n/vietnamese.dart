@@ -163,6 +163,7 @@ const vietnamese = <String, String>{
   'Search by name or sign-in email.': 'Tìm theo tên hoặc email đăng nhập.',
   'Name or email': 'Tên hoặc email',
   'Clear search': 'Xóa nội dung tìm kiếm',
+  'Clear text': 'Xóa nội dung',
   'Customer directory': 'Danh bạ khách hàng',
   'Customer list': 'Danh sách khách hàng',
   'Search results': 'Kết quả tìm kiếm',

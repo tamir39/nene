@@ -267,6 +267,13 @@ void main() {
       expect(find.text('Transaction reference'), findsNothing);
       await tester.ensureVisible(find.byType(TextField));
       await tester.enterText(find.byType(TextField), '2026-13');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Clear text'));
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
       final previous = calls;
       await tap(tester, 'Show month');
       expect(calls, previous);

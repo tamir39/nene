@@ -21,6 +21,16 @@ Unchanged everywhere: synthetic data only, sandbox provider only, transaction-bo
 
 Android app → `https://<render-service>.onrender.com/api/v1` (NestJS on Render) → Supabase cloud (Auth, PostgreSQL through the session pooler, private Storage). VNPay sandbox calls back to the same Render host. Supabase's Data API is disabled; banking tables are reachable only through NestJS.
 
+## Oregon API for Android build 10
+
+Build `1.0.9+10` uses `https://nene-api-oregon.onrender.com/api/v1`. Its NestJS service runs on Render Oregon and uses the existing Singapore Supabase project for Auth, PostgreSQL and private Storage. The region change requires no database migration. Build `1.0.8+9` has the Singapore Render URL compiled in, so the Singapore service remains available for that version during the rollout.
+
+The sandbox terminal accepted the Singapore return address and rejected checkout with the Oregon address. During the rollout, `VNPAY_RETURN_URL` on Oregon uses `https://nene-43ej.onrender.com/api/v1/payments/vnpay/return`. Oregon creates the checkout and reads its status. Singapore verifies the signed browser return and records the result in the shared database. The scheduled demo health check continues to keep Singapore available for that callback. When VNPay accepts the Oregon return address, verify the signed Oregon return before moving the callback and scheduled check there. Provider-originated IPN delivery remains unverified.
+
+Check sign-in and roles, account history, transaction-bound authentication and money posting, Gemini through the Oregon API, and the signed VNPay sandbox return before distributing the Android build. The public `/api/v1/health` endpoint checks process liveness.
+
+On 3 December 2026, Oregon passed Auth, role and account ownership, private reference storage, synthetic officer provisioning, authenticator enrollment, Gemini, deposit, same-bank transfer and withdrawal checks. VNPay accepted its published test card for a checkout started on Oregon. Singapore recorded the signed browser return and Oregon read the same order as paid with no fulfillment.
+
 ## Setup checklist
 
 Never paste passwords or keys into chat, commits or screenshots.

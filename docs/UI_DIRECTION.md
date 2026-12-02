@@ -2,6 +2,10 @@
 
 The current Flutter direction uses teal-and-apricot Open Pocket branding with neutral forms and detail pages. The layout references and HTML study below document earlier iterations. The HTML study uses fictional identities, references, dates, amounts and rates. [Current brand palette](BRANDING.md)
 
+## Build 10 styling, 3 December 2026
+
+Profile uses the Services row layout and spacing for contact details and settings. The account identity sits on a white card. At large text sizes, the identity text takes priority over the decorative avatar. Payments, activity, transfer, security, identity, assistant and branch screens share more of the same typography, panel surfaces and spacing. Text fields offer a clear action when they contain text, including both sign-in fields. The password visibility toggle remains beside the clear action. On Android, the status inset uses the white header surface with dark system icons.
+
 ## Open Pocket branding, 1 December 2026
 
 Home puts the available balance on a compact deep-teal card with an outline of the Open Pocket mark. Transfer, History and Bills appear below it when available. The checking-account row opens account details and has its own copy control. Services highlights Transfer in pale teal and groups the remaining actions into regular-weight rows. The active tab uses deep teal. Most controls use ink, and enabled final transfer, cash and checkout buttons use transaction teal. This pass applies the hierarchy to screens supporting BR-01–BR-13 and TR-06.

@@ -6,7 +6,8 @@ import '../data/user_profile.dart';
 import '../session_controller.dart';
 import 'customer_workspace.dart' show WorkspaceContent;
 import 'nene_brand.dart';
-import 'nene_components.dart' show NenePageIntro, NeneSurface, NeneSurfaceTone;
+import 'nene_components.dart'
+    show NeneClearTextButton, NenePageIntro, NeneSurface, NeneSurfaceTone;
 
 const _savedMessage = 'Savings rate saved. Estimates update on refresh.';
 
@@ -197,6 +198,10 @@ class _SavingsPolicyScreenState extends State<SavingsPolicyScreen> {
                 style: const TextStyle(fontFeatures: neneTabularFigures),
                 decoration: InputDecoration(
                   labelText: context.tr('New annual rate (%)'),
+                  suffixIcon: NeneClearTextButton(
+                    controller: _rate,
+                    enabled: !_busy && policy != null,
+                  ),
                   helperText: context.tr('0–20%, up to two decimals'),
                   helperMaxLines: 3,
                 ),
@@ -208,6 +213,10 @@ class _SavingsPolicyScreenState extends State<SavingsPolicyScreen> {
                 maxLength: 500,
                 decoration: InputDecoration(
                   labelText: context.tr('Reason for the change'),
+                  suffixIcon: NeneClearTextButton(
+                    controller: _reason,
+                    enabled: !_busy && policy != null,
+                  ),
                 ),
               ),
             ],

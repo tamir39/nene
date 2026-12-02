@@ -5,6 +5,35 @@ import 'package:flutter/material.dart';
 import '../data/banking_repository.dart';
 import 'nene_brand.dart';
 
+/// Field suffix that clears the whole value while preserving other controls.
+class NeneClearTextButton extends StatelessWidget {
+  const NeneClearTextButton({
+    super.key,
+    required this.controller,
+    this.enabled = true,
+    this.onCleared,
+  });
+
+  final TextEditingController controller;
+  final bool enabled;
+  final VoidCallback? onCleared;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<TextEditingValue>(
+    valueListenable: controller,
+    builder: (context, value, child) => !enabled || value.text.isEmpty
+        ? const SizedBox.shrink()
+        : IconButton(
+            tooltip: context.tr('Clear text'),
+            icon: const Icon(Icons.close_rounded, size: 20),
+            onPressed: () {
+              controller.clear();
+              onCleared?.call();
+            },
+          ),
+  );
+}
+
 class NenePageIntro extends StatelessWidget {
   const NenePageIntro({super.key, required this.title, this.description});
 

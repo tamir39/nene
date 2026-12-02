@@ -19,7 +19,7 @@ import 'session_controller.dart';
 import 'ui/customer_workspace.dart';
 import 'ui/language_dialog.dart';
 import 'ui/nene_brand.dart';
-import 'ui/nene_components.dart' show NeneSurface;
+import 'ui/nene_components.dart' show NeneClearTextButton, NeneSurface;
 import 'ui/sign_out_dialog.dart';
 
 class NeneApp extends StatefulWidget {
@@ -271,6 +271,7 @@ class _SignInScreenState extends State<SignInScreen> {
               labelText: context.tr('Email'),
               floatingLabelBehavior: FloatingLabelBehavior.always,
               prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+              suffixIcon: NeneClearTextButton(controller: _email),
             ),
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
@@ -295,17 +296,24 @@ class _SignInScreenState extends State<SignInScreen> {
               labelText: context.tr('Password'),
               floatingLabelBehavior: FloatingLabelBehavior.always,
               prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
-              suffixIcon: IconButton(
-                tooltip: _hidePassword
-                    ? context.tr('Show password')
-                    : context.tr('Hide password'),
-                iconSize: 20,
-                icon: Icon(
-                  _hidePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
-                onPressed: () => setState(() => _hidePassword = !_hidePassword),
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  NeneClearTextButton(controller: _password),
+                  IconButton(
+                    tooltip: _hidePassword
+                        ? context.tr('Show password')
+                        : context.tr('Hide password'),
+                    iconSize: 20,
+                    icon: Icon(
+                      _hidePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                    onPressed: () =>
+                        setState(() => _hidePassword = !_hidePassword),
+                  ),
+                ],
               ),
             ),
             validator: (value) => value != null && value.isNotEmpty

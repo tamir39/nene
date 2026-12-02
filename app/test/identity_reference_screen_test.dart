@@ -334,6 +334,26 @@ void main() {
       addTearDown(tester.view.resetViewInsets);
       await tester.ensureVisible(reason);
       await tester.enterText(reason, 'Please provide a clearer photo.');
+      await tester.pump();
+      final clear = find.byTooltip('Clear text');
+      await tester.ensureVisible(clear);
+      await tester.tap(clear);
+      await tester.pump();
+      expect(tester.widget<TextField>(reason).controller!.text, isEmpty);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.ancestor(
+                of: find.text('Request correction'),
+                matching: find.byWidgetPredicate(
+                  (widget) => widget is OutlinedButton,
+                ),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.enterText(reason, 'Please provide a clearer photo.');
       await tester.ensureVisible(find.text('Request correction'));
       await tester.pump();
       await capture(tester, 'officer-review-actions-390-text200-keyboard');

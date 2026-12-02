@@ -362,12 +362,17 @@ class _SecurityScreenState extends State<SecurityScreen>
                     ? null
                     : TextField(
                         controller: _code,
+                        enabled: !_busy,
                         keyboardType: TextInputType.number,
                         maxLength: 6,
                         textAlign: TextAlign.center,
                         style: securityCodeStyle(),
                         decoration: securityCodeDecoration(
                           context.tr('Authenticator code'),
+                          suffixIcon: NeneClearTextButton(
+                            controller: _code,
+                            enabled: !_busy,
+                          ),
                         ),
                       ),
               ),
@@ -447,64 +452,13 @@ class _ManageTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    enabled: onTap != null,
-    child: Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: NeneColors.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: onTap == null
-                      ? NeneColors.line
-                      : NeneColors.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  Icons.manage_accounts_outlined,
-                  color: onTap == null ? NeneColors.muted : NeneColors.ink,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.tr('Manage transaction codes'),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      context.tr('Switch devices or manage your backup codes.'),
-                      style: TextStyle(color: NeneColors.muted, fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-              if (onTap != null) ...[
-                const SizedBox(width: 8),
-                const Icon(Icons.chevron_right, color: NeneColors.muted),
-              ],
-            ],
-          ),
-        ),
-      ),
+  Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: ActionTile(
+      icon: Icons.manage_accounts_outlined,
+      title: context.tr('Manage transaction codes'),
+      body: context.tr('Switch devices or manage your backup codes.'),
+      onTap: onTap,
     ),
   );
 }
