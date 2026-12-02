@@ -182,7 +182,7 @@ void main() {
     },
   );
   testWidgets(
-    'mortgage validates date and renders at narrow width and large text',
+    'mortgage chooses its cycle and uses no manually entered due date',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -215,27 +215,26 @@ void main() {
         ),
       );
       await tapVisible(tester, find.text('Mortgage').last);
+      expect(find.text('First due date (YYYY-MM-DD)'), findsNothing);
+      expect(find.byType(TextField), findsNWidgets(3));
+      await tapVisible(tester, find.text('Every 2 weeks'));
       final fields = find.byType(TextField);
       for (final (index, value) in [
         (0, '1000000'),
         (1, '3'),
-        (2, '2026-02-30'),
-        (3, 'Sample loan view'),
+        (2, 'Sample loan view'),
       ]) {
         await tester.ensureVisible(fields.at(index));
         await tester.enterText(fields.at(index), value);
       }
       await tapVisible(tester, find.byType(CheckboxListTile));
       await tapVisible(tester, find.text('Create account'));
-      expect(requests, isEmpty);
-      await tester.ensureVisible(fields.at(2));
-      await tester.enterText(fields.at(2), '2026-12-01');
-      await tapVisible(tester, find.text('Create account'));
       expect(requests.length, 1);
       final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
       expect(body['principalMinor'], '1000000');
       expect(body['termMonths'], 3);
-      expect(body['firstDueOn'], '2026-12-01');
+      expect(body['repaymentFrequency'], 'biweekly');
+      expect(body.containsKey('firstDueOn'), false);
       expect(
         find.textContaining('This account could not be added'),
         findsOneWidget,

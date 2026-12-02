@@ -15,6 +15,8 @@ class BankAccount {
     this.monthlyDueMinor,
     this.biweeklyDueMinor,
     this.nextDueOn,
+    this.termMonths,
+    this.repaymentFrequency,
   });
 
   factory BankAccount.fromJson(Map<String, dynamic> json) {
@@ -42,6 +44,8 @@ class BankAccount {
       // Backend-derived two-week equivalent; older responses omit it.
       biweeklyDueMinor: _amount(json['biweeklyDueMinor']),
       nextDueOn: optionalText(json, 'nextDueOn'),
+      termMonths: _termMonths(json['termMonths']),
+      repaymentFrequency: _repaymentFrequency(json['repaymentFrequency']),
     );
   }
 
@@ -58,6 +62,8 @@ class BankAccount {
       monthlyDueMinor,
       biweeklyDueMinor,
       nextDueOn;
+  final int? termMonths;
+  final String? repaymentFrequency;
   static int? _rate(Object? value) {
     if (value == null) return null;
     if (value is! int || value < 0 || value > 2000) {
@@ -70,6 +76,22 @@ class BankAccount {
     if (value == null) return null;
     if (value is! String || !RegExp(r'^\d+$').hasMatch(value)) {
       throw const FormatException('Invalid amount.');
+    }
+    return value;
+  }
+
+  static int? _termMonths(Object? value) {
+    if (value == null) return null;
+    if (value is! int || value < 1 || value > 360) {
+      throw const FormatException('Invalid mortgage term.');
+    }
+    return value;
+  }
+
+  static String? _repaymentFrequency(Object? value) {
+    if (value == null) return null;
+    if (value is! String || !['monthly', 'biweekly'].contains(value)) {
+      throw const FormatException('Invalid repayment frequency.');
     }
     return value;
   }

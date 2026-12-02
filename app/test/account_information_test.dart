@@ -31,12 +31,6 @@ Future<void> _pumpCard(
   await tester.pumpAndSettle();
 }
 
-Future<void> _choose(WidgetTester tester, String option) async {
-  await tester.ensureVisible(find.text(option));
-  await tester.tap(find.text(option));
-  await tester.pumpAndSettle();
-}
-
 void main() {
   final base = <String, dynamic>{
     'id': 'test',
@@ -54,9 +48,13 @@ void main() {
     'biweeklyDueMinor': '1961539',
     'principalRemainingMinor': '51000000',
     'nextDueOn': '2026-12-01',
+    'termMonths': 12,
+    'repaymentFrequency': 'biweekly',
     'isDemo': true,
   };
-  final older = Map<String, dynamic>.of(mortgage)..remove('biweeklyDueMinor');
+  final older = Map<String, dynamic>.of(mortgage)
+    ..remove('biweeklyDueMinor')
+    ..remove('repaymentFrequency');
   final toggle = find.byType(SegmentedButton<bool>);
 
   test('two-week amount is optional and validated like other amounts', () {
@@ -64,53 +62,40 @@ void main() {
     final account = BankAccount.fromJson(older);
     expect(account.biweeklyDueMinor, isNull);
     expect(account.monthlyDueMinor, '4250000');
+    expect(account.repaymentFrequency, isNull);
     for (final value in [1961539, '1.5', '-1']) {
       expect(
         () => BankAccount.fromJson({...mortgage, 'biweeklyDueMinor': value}),
         throwsFormatException,
       );
     }
+    expect(
+      () => BankAccount.fromJson({...mortgage, 'repaymentFrequency': 'weekly'}),
+      throwsFormatException,
+    );
   });
 
-  testWidgets('mortgage card defaults to monthly and toggles to two weeks', (
+  testWidgets('mortgage card shows the saved cycle without a customer toggle', (
     tester,
   ) async {
     await _pumpCard(tester, BankAccount.fromJson(mortgage));
-    expect(tester.widget<SegmentedButton<bool>>(toggle).selected, {false});
-    expect(find.text('Monthly repayment'), findsOneWidget);
-    expect(find.text('4,250,000 VND'), findsOneWidget);
-    expect(find.text('Repayment every 2 weeks'), findsNothing);
-    expect(find.text('1,961,539 VND'), findsNothing);
-    expect(find.textContaining('26 payments'), findsNothing);
-
-    await _choose(tester, 'Every 2 weeks');
-    expect(tester.widget<SegmentedButton<bool>>(toggle).selected, {true});
     expect(find.text('Repayment every 2 weeks'), findsOneWidget);
     expect(find.text('1,961,539 VND'), findsOneWidget);
-    expect(find.text('Monthly repayment'), findsNothing);
-    expect(find.text('4,250,000 VND'), findsNothing);
-    expect(
-      find.text(
-        'Equivalent of the monthly schedule: the same yearly total '
-        'over 26 payments, rounded up.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Monthly'), findsNothing);
+    expect(toggle, findsNothing);
     expect(find.text('Next due: 2026-12-01'), findsOneWidget);
+    expect(find.text('Term: 12 months'), findsOneWidget);
     expect(
       find.text('Sample mortgage schedule · 0% · no loan issued'),
       findsOneWidget,
     );
-
-    await _choose(tester, 'Monthly');
-    expect(find.text('Monthly repayment'), findsOneWidget);
-    expect(find.text('4,250,000 VND'), findsOneWidget);
-    expect(find.textContaining('26 payments'), findsNothing);
+    expect(
+      find.text('No payments are collected automatically.'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('older responses and missing schedules show no toggle', (
-    tester,
-  ) async {
+  testWidgets('legacy and missing schedules fall back safely', (tester) async {
     await _pumpCard(tester, BankAccount.fromJson(older));
     expect(toggle, findsNothing);
     expect(find.text('Monthly repayment'), findsOneWidget);
@@ -129,7 +114,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('toggle fits a 320 px screen at 200 percent text', (
+  testWidgets('saved cycle fits a 320 px screen at 200 percent text', (
     tester,
   ) async {
     await _pumpCard(
@@ -139,17 +124,13 @@ void main() {
       textScale: 2,
     );
     expect(tester.takeException(), isNull);
-    expect(find.text('4,250,000 VND'), findsOneWidget);
-    await _choose(tester, 'Every 2 weeks');
-    expect(tester.takeException(), isNull);
     expect(find.text('Repayment every 2 weeks'), findsOneWidget);
     expect(find.text('1,961,539 VND'), findsOneWidget);
-    await _choose(tester, 'Monthly');
-    expect(tester.takeException(), isNull);
-    expect(find.text('4,250,000 VND'), findsOneWidget);
+    expect(find.text('Next due: 2026-12-01'), findsOneWidget);
+    expect(find.text('Term: 12 months'), findsOneWidget);
   });
 
-  testWidgets('officer customer details offer the same two-week view', (
+  testWidgets('officer customer details show the saved two-week cycle', (
     tester,
   ) async {
     final auth = FakeAuth();
@@ -165,10 +146,11 @@ void main() {
     await tester.enterText(find.byType(TextField), 'new@example.test');
     await tapText(tester, 'Search customers');
     await tapText(tester, 'View customer');
-    expect(find.text('4,250,000 VND'), findsOneWidget);
-    await _choose(tester, 'Every 2 weeks');
     expect(find.text('Repayment every 2 weeks'), findsOneWidget);
     expect(find.text('1,961,539 VND'), findsOneWidget);
+    expect(find.text('Next due: 2026-12-01'), findsOneWidget);
+    expect(find.text('Term: 12 months'), findsOneWidget);
+    expect(toggle, findsNothing);
     await tester.pumpWidget(const SizedBox());
     await auth.events.close();
   });
@@ -212,6 +194,7 @@ void main() {
           'type': 'mortgage',
           'balanceMinor': '0',
           'monthlyDueMinor': '500000',
+          'termMonths': 10,
           'principalRemainingMinor': '5000000',
           'nextDueOn': '2026-12-01',
           'isDemo': true,
@@ -243,6 +226,7 @@ void main() {
             findsOneWidget,
           );
           expect(find.text('Next due: 2026-12-01'), findsOneWidget);
+          expect(find.text('Term: 10 months'), findsOneWidget);
         }
       }
     },

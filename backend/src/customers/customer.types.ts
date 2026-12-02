@@ -13,6 +13,8 @@ export interface Account {
   monthlyDueMinor?: string | null;
   biweeklyDueMinor?: string | null;
   nextDueOn?: string | null;
+  termMonths?: number | null;
+  repaymentFrequency?: 'monthly' | 'biweekly' | null;
 }
 
 export interface Customer {

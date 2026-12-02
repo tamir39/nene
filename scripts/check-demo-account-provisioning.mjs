@@ -12,6 +12,13 @@ const require = createRequire(
 require("reflect-metadata");
 const { Pool } = require("pg");
 let stage = "fixture";
+function nextMonthlyDue(createdOn) {
+  const [year, month, day] = createdOn.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month, 1));
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  next.setUTCDate(Math.min(day, lastDay));
+  return next.toISOString().slice(0, 10);
+}
 try {
   await withIsolatedAuthFixture(async (f) => {
     const admin = new Pool({ connectionString: f.databaseUrl });
@@ -31,6 +38,7 @@ try {
         "20261020000100_customer_accounts.sql",
         "20261103000200_account_information.sql",
         "20261103000300_demo_account_provisioning.sql",
+        "20261202000100_mortgage_repayment_frequency.sql",
       ])
         await admin.query(
           readFileSync(
@@ -46,8 +54,15 @@ try {
       const officer = { id: randomUUID(), role: "officer" },
         customer = { id: randomUUID(), role: "customer" },
         other = { id: randomUUID(), role: "customer" },
-        outside = { id: randomUUID(), role: "customer" };
-      for (const user of [officer, customer, other, outside]) {
+        outside = { id: randomUUID(), role: "customer" },
+        rollbackCustomer = { id: randomUUID(), role: "customer" };
+      for (const user of [
+        officer,
+        customer,
+        other,
+        outside,
+        rollbackCustomer,
+      ]) {
         await admin.query("insert into auth.users(id) values($1)", [user.id]);
         await admin.query(
           "insert into bank.user_profiles(id,display_name,role,email) values($1,'Synthetic fixture',$2,$3)",
@@ -77,7 +92,7 @@ try {
         type: "mortgage",
         principalMinor: "1000000",
         termMonths: 3,
-        firstDueOn: "2026-12-01",
+        repaymentFrequency: "biweekly",
       };
       stage = "saving and replay";
       const key = randomUUID(),
@@ -118,6 +133,20 @@ try {
         controller.create(req, other.id, same, saving),
       ]);
       assert.deepEqual(pair[0], pair[1]);
+      stage = "monthly due date";
+      const monthlyMortgage = { ...mortgage, repaymentFrequency: "monthly" };
+      await controller.create(req, other.id, randomUUID(), monthlyMortgage);
+      const monthlyLoan = (
+        await new CustomersService(db, {}).ownAccounts(other)
+      ).accounts.find((x) => x.type === "mortgage");
+      assert.equal(monthlyLoan.repaymentFrequency, "monthly");
+      const monthlyCreatedOn = (
+        await admin.query(
+          "select (created_at at time zone 'Asia/Ho_Chi_Minh')::date::text as created_on from bank.demo_account_requests where account_id=$1",
+          [monthlyLoan.id],
+        )
+      ).rows[0].created_on;
+      assert.equal(monthlyLoan.nextDueOn, nextMonthlyDue(monthlyCreatedOn));
       stage = "synthetic boundary";
       await assert.rejects(
         controller.create(req, outside.id, randomUUID(), saving),
@@ -148,9 +177,20 @@ try {
       );
       const loan = result.accounts.find((x) => x.type === "mortgage");
       assert.equal(loan.monthlyDueMinor, "333333");
+      assert.equal(loan.biweeklyDueMinor, "153846");
+      assert.equal(loan.repaymentFrequency, "biweekly");
+      assert.equal(loan.termMonths, 3);
       assert.equal(loan.principalRemainingMinor, "1000000");
-      assert.equal(loan.nextDueOn, "2026-12-01");
-      assert.equal((await service.ownAccounts(other)).accounts.length, 1);
+      const createdOn = (
+        await admin.query(
+          "select (created_at at time zone 'Asia/Ho_Chi_Minh')::date::text as created_on from bank.demo_account_requests where account_id=$1",
+          [loan.id],
+        )
+      ).rows[0].created_on;
+      const expectedDue = new Date(`${createdOn}T00:00:00Z`);
+      expectedDue.setUTCDate(expectedDue.getUTCDate() + 14);
+      assert.equal(loan.nextDueOn, expectedDue.toISOString().slice(0, 10));
+      assert.equal((await service.ownAccounts(other)).accounts.length, 2);
       assert.equal(
         (await service.detail(officer, customer.id)).accounts.length,
         2,
@@ -161,13 +201,13 @@ try {
       );
       const rollbackKey = randomUUID();
       await assert.rejects(
-        controller.create(req, other.id, rollbackKey, mortgage),
+        controller.create(req, rollbackCustomer.id, rollbackKey, mortgage),
       );
       assert.equal(
         (
           await admin.query(
             "select count(*)::int n from bank.banking_accounts where owner_id=$1 and type='mortgage'",
-            [other.id],
+            [rollbackCustomer.id],
           )
         ).rows[0].n,
         0,
@@ -178,12 +218,12 @@ try {
             "select count(*)::int n from bank.mortgage_schedule",
           )
         ).rows[0].n,
-        1,
+        2,
       );
       await admin.query(
         "drop trigger fixture_failure on bank.demo_account_requests;drop function bank.reject_fixture_request()",
       );
-      await controller.create(req, other.id, rollbackKey, mortgage);
+      await controller.create(req, rollbackCustomer.id, rollbackKey, mortgage);
       stage = "least privilege";
       await assert.rejects(
         db.query("update bank.banking_accounts set balance_minor=1", []),
@@ -221,7 +261,7 @@ try {
             "select count(*)::int n from bank.demo_account_requests",
           )
         ).rows[0].n,
-        4,
+        5,
       );
       console.log(
         JSON.stringify({

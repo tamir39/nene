@@ -34,6 +34,18 @@ try {
           "utf8",
         ),
       );
+      await admin.query(
+        "alter table bank.mortgage_schedule add column term_months integer check(term_months between 1 and 360)",
+      );
+      await admin.query(
+        readFileSync(
+          new URL(
+            "../infrastructure/supabase/migrations/20261202000100_mortgage_repayment_frequency.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
       const customer = { id: randomUUID(), role: "customer" },
         officer = { id: randomUUID(), role: "officer" },
         other = { id: randomUUID(), role: "customer" };
@@ -55,7 +67,7 @@ try {
           ],
         );
       await admin.query(
-        "insert into bank.mortgage_schedule values($1,5000000,500000,'2026-12-01')",
+        "insert into bank.mortgage_schedule(account_id,principal_remaining_minor,monthly_due_minor,next_due_on,term_months,repayment_frequency) values($1,5000000,500000,'2026-12-01',10,'monthly')",
         [accountIds[2]],
       );
       const url = new URL(f.databaseUrl);
@@ -87,6 +99,14 @@ try {
       assert.equal(
         result.accounts.find((a) => a.type === "mortgage").monthlyDueMinor,
         "500000",
+      );
+      assert.equal(
+        result.accounts.find((a) => a.type === "mortgage").repaymentFrequency,
+        "monthly",
+      );
+      assert.equal(
+        result.accounts.find((a) => a.type === "mortgage").termMonths,
+        10,
       );
       assert.equal((await accounts.ownAccounts(other)).accounts.length, 0);
       stage = "concurrent policy edits";
