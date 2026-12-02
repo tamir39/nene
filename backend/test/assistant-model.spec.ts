@@ -22,6 +22,8 @@ import { readEnvironment } from '../src/config/environment.js';
 
 // Synthetic placeholder; no real key or network is used by these tests.
 const apiKey = 'test-only-placeholder-key-0123456789';
+const openAiKey = 'sk-test-only-openai-key-0123456789';
+const openAiEndpoint = 'https://api.openai.com/v1/responses';
 const baseEnvironment = {
   NODE_ENV: 'test',
   SUPABASE_URL: 'http://127.0.0.1:54321',
@@ -34,6 +36,16 @@ const enabled = readEnvironment({
   ASSISTANT_AI_ENABLED: 'true',
   GEMINI_API_KEY: apiKey,
 });
+const enabledWithOpenAi = readEnvironment({
+  ...baseEnvironment,
+  ASSISTANT_AI_ENABLED: 'true',
+  GEMINI_API_KEY: apiKey,
+  OPENAI_API_KEY: openAiKey,
+});
+const geminiEndpoints = [
+  assistantModelEndpoint,
+  modelEndpoint(assistantBackupModel),
+];
 const now = new Date('2026-10-31T17:05:00Z'); // 1 November in UTC+07.
 const customer = { user: { role: 'customer' } } as AuthenticatedRequest;
 // Not understood by the rule-based interpreter, so eligible for the fallback.
@@ -74,6 +86,21 @@ function modelMessage(
 function geminiError(code: number, status: string, message = status) {
   return Response.json({ error: { code, message, status } }, { status: code });
 }
+function openAiResponse(
+  content: Array<Record<string, unknown>>,
+  overrides: Record<string, unknown> = {},
+) {
+  return Response.json({
+    status: 'completed',
+    output: [
+      { type: 'message', role: 'assistant', status: 'completed', content },
+    ],
+    ...overrides,
+  });
+}
+function openAiMessage(output: unknown) {
+  return openAiResponse([{ type: 'output_text', text: text(output) }]);
+}
 /** Replaces the global network boundary; every request is recorded, none leaves the process. */
 function mockModel(t: TestContext, reply: () => Response | Promise<Response>) {
   const sent: SentRequest[] = [];
@@ -110,7 +137,7 @@ function systemText(request: SentRequest) {
     .parts[0]!.text;
 }
 
-void describe('assistant AI fallback (Gemini API mocked, no network or key)', () => {
+void describe('assistant AI fallback (providers mocked, no network or key)', () => {
   void it('maps an unrecognised message to an allowlisted action and sends only the message and month', async (t) => {
     const answer = {
       reply:
@@ -426,6 +453,212 @@ void describe('assistant AI fallback (Gemini API mocked, no network or key)', ()
       null,
     );
     assert.equal(sent.length, 2);
+  });
+
+  void it('tries OpenAI once after both Gemini models fail and returns its answer in the same request', async (t) => {
+    const answer = {
+      reply: 'I can open your history for October 2026.',
+      actions: [{ type: 'history', month: '2026-10' }],
+    };
+    let calls = 0;
+    const { sent } = mockModel(t, () =>
+      ++calls < 3 ? geminiError(503, 'UNAVAILABLE') : openAiMessage(answer),
+    );
+    assert.deepEqual(
+      await new AssistantModelService(enabledWithOpenAi).interpret(
+        unrecognised,
+        now,
+      ),
+      { ...answer, context: null },
+    );
+    assert.deepEqual(
+      sent.map(({ url }) => url),
+      [...geminiEndpoints, openAiEndpoint],
+    );
+    const request = sent[2]!;
+    assert.equal(request.init.method, 'POST');
+    assert.equal(request.init.redirect, 'error');
+    assert.ok(request.init.signal instanceof AbortSignal);
+    assert.equal(request.headers.get('authorization'), `Bearer ${openAiKey}`);
+    assert.equal(request.headers.get('x-goog-api-key'), null);
+    for (const gemini of sent.slice(0, 2)) {
+      assert.equal(gemini.headers.get('x-goog-api-key'), apiKey);
+      assert.equal(gemini.headers.get('authorization'), null);
+    }
+    for (const { url, body } of sent) {
+      assert.equal(new URL(url).search, '');
+      assert.ok(!JSON.stringify(body).includes(apiKey));
+      assert.ok(!JSON.stringify(body).includes(openAiKey));
+    }
+    assert.equal(request.body.model, 'gpt-6-luna');
+    assert.equal(request.body.store, false);
+    assert.deepEqual(request.body.reasoning, { effort: 'none' });
+    const format = (
+      request.body.text as {
+        format: { type: string; strict: boolean; schema: unknown };
+      }
+    ).format;
+    assert.equal(format.type, 'json_schema');
+    assert.equal(format.strict, true);
+    assert.deepEqual(
+      format.schema,
+      (
+        sent[0]!.body.generationConfig as {
+          responseFormat: { text: { schema: unknown } };
+        }
+      ).responseFormat.text.schema,
+    );
+    assert.ok(JSON.stringify(request.body.input).includes(unrecognised));
+  });
+
+  void it('keeps the Gemini backup ahead of OpenAI', async (t) => {
+    const answer = { reply: 'Nene is a banking demo.', actions: [] };
+    let calls = 0;
+    const { sent } = mockModel(t, () =>
+      ++calls === 1
+        ? geminiError(429, 'RESOURCE_EXHAUSTED')
+        : modelMessage(answer),
+    );
+    assert.deepEqual(await ask(unrecognised, enabledWithOpenAi), {
+      ...answer,
+      context: null,
+    });
+    assert.deepEqual(
+      sent.map(({ url }) => url),
+      geminiEndpoints,
+    );
+  });
+
+  void it('goes directly to OpenAI for a recognized shared Gemini key or location rejection', async (t) => {
+    const answer = { reply: 'Nene is a banking demo.', actions: [] };
+    const sharedFailures = [
+      () =>
+        geminiError(
+          400,
+          'FAILED_PRECONDITION',
+          'User location is not supported for the API use.',
+        ),
+      () =>
+        Response.json(
+          {
+            error: {
+              status: 'INVALID_ARGUMENT',
+              details: [
+                {
+                  '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+                  reason: 'API_KEY_INVALID',
+                },
+              ],
+            },
+          },
+          { status: 400 },
+        ),
+    ];
+    for (const failure of sharedFailures) {
+      let calls = 0;
+      const { sent, fetchMock } = mockModel(t, () =>
+        ++calls === 1 ? failure() : openAiMessage(answer),
+      );
+      assert.deepEqual(await ask(unrecognised, enabledWithOpenAi), {
+        ...answer,
+        context: null,
+      });
+      assert.deepEqual(
+        sent.map(({ url }) => url),
+        [assistantModelEndpoint, openAiEndpoint],
+      );
+      fetchMock.mock.restore();
+    }
+  });
+
+  void it('keeps Gemini safety blocks, malformed requests, and invalid output off the provider fallback path', async (t) => {
+    for (const failure of [
+      () => geminiError(400, 'INVALID_ARGUMENT'),
+      () => Response.json({ promptFeedback: { blockReason: 'SAFETY' } }),
+      () => modelMessage({ reply: 'text', actions: [{ type: 'pay' }] }),
+    ]) {
+      const { sent, fetchMock } = mockModel(t, failure);
+      assert.deepEqual(await ask(unrecognised, enabledWithOpenAi), unsupported);
+      assert.deepEqual(
+        sent.map(({ url }) => url),
+        [assistantModelEndpoint],
+      );
+      fetchMock.mock.restore();
+    }
+  });
+
+  void it('uses the built-in reply after an OpenAI error, refusal, incomplete answer, or disallowed action', async (t) => {
+    const warnings: string[] = [];
+    t.mock.method(Logger.prototype, 'warn', (message: string) => {
+      warnings.push(message);
+    });
+    const privateText = `Provider echoed ${openAiKey} and ${unrecognised}`;
+    for (const failure of [
+      () => Response.json({ error: { message: privateText } }, { status: 503 }),
+      () => openAiResponse([{ type: 'refusal', refusal: privateText }]),
+      () => openAiResponse([], { status: 'incomplete' }),
+      () => openAiMessage({ reply: 'text', actions: [{ type: 'pay' }] }),
+    ]) {
+      let calls = 0;
+      const { sent, fetchMock } = mockModel(t, () =>
+        ++calls < 3 ? geminiError(503, 'UNAVAILABLE') : failure(),
+      );
+      assert.deepEqual(await ask(unrecognised, enabledWithOpenAi), unsupported);
+      assert.deepEqual(
+        sent.map(({ url }) => url),
+        [...geminiEndpoints, openAiEndpoint],
+      );
+      fetchMock.mock.restore();
+    }
+    assert.ok(warnings.length > 0);
+    assert.ok(
+      warnings.every(
+        (message) =>
+          !message.includes(apiKey) &&
+          !message.includes(openAiKey) &&
+          !message.includes(unrecognised),
+      ),
+    );
+  });
+
+  void it('reserves time for OpenAI when both Gemini models hang and stops at the overall deadline', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const signals: AbortSignal[] = [];
+    const urls: string[] = [];
+    const onStarted: Array<() => void> = [];
+    const [primary, backup, openAi] = Array.from(
+      { length: 3 },
+      () => new Promise<void>((resolve) => onStarted.push(resolve)),
+    );
+    t.mock.method(
+      globalThis,
+      'fetch',
+      (input: string | URL | Request, init?: RequestInit) => {
+        const signal = init?.signal;
+        assert.ok(signal);
+        signals.push(signal);
+        urls.push(String(input));
+        onStarted[urls.length - 1]?.();
+        return new Promise<Response>((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(new DOMException('aborted', 'AbortError'));
+          });
+        });
+      },
+    );
+    const pending = ask(unrecognised, enabledWithOpenAi);
+    await primary;
+    t.mock.timers.tick(3500);
+    await backup;
+    assert.equal(signals[0]?.aborted, true);
+    t.mock.timers.tick(3000);
+    await openAi;
+    assert.equal(signals[1]?.aborted, true);
+    assert.equal(signals[2]?.aborted, false);
+    t.mock.timers.tick(assistantModelTimeoutMs - 6500);
+    assert.deepEqual(await pending, unsupported);
+    assert.equal(signals[2]?.aborted, true);
+    assert.deepEqual(urls, [...geminiEndpoints, openAiEndpoint]);
   });
 
   void it('reuses a validated answer for the same question in the same month', async (t) => {

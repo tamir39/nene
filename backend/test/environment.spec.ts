@@ -186,6 +186,35 @@ void describe('environment boundaries', () => {
         (error: Error) => !error.message.includes(invalid),
       );
   });
+  void it('uses an optional OpenAI backup key only when the assistant is enabled', () => {
+    const apiKey = 'test-only-gemini-placeholder-0123456789';
+    const openAiApiKey = 'test-only-openai-placeholder-0123456789';
+    const configured = {
+      ...localEnvironment,
+      ASSISTANT_AI_ENABLED: 'true',
+      GEMINI_API_KEY: apiKey,
+      GEMINI_MODEL: 'gemini-3.6-flash',
+    };
+    assert.deepEqual(
+      readEnvironment({ ...configured, OPENAI_API_KEY: ` ${openAiApiKey} ` })
+        .assistantAi,
+      { apiKey, model: 'gemini-3.6-flash', openAiApiKey },
+    );
+    for (const invalid of ['', '  ', 'short-key', 'not a valid backup key']) {
+      assert.deepEqual(
+        readEnvironment({ ...configured, OPENAI_API_KEY: invalid }).assistantAi,
+        { apiKey, model: 'gemini-3.6-flash' },
+      );
+    }
+    assert.equal(
+      readEnvironment({
+        ...configured,
+        ASSISTANT_AI_ENABLED: 'false',
+        OPENAI_API_KEY: openAiApiKey,
+      }).assistantAi,
+      undefined,
+    );
+  });
   void it('keeps cash simulation off by default and refuses remote or production activation', () => {
     assert.equal(readEnvironment(localEnvironment).localCashEnabled, false);
     assert.equal(

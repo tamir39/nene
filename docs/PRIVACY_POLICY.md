@@ -1,7 +1,7 @@
 # Nene privacy policy
 
 **Nene – Student Banking Demo** (Android package `vn.nene.bank`)
-Last updated: 26 November 2026
+Last updated: 3 December 2026
 
 Nene is an **educational demo** built for a Mobile Apps Development course at Ton Duc Thang University. It is **not a real bank**. All accounts, balances and transactions are synthetic, and payments use the **VNPay sandbox** (test environment), so no real money moves. Please use only made-up test details in the app.
 
@@ -20,7 +20,7 @@ The student project team that published Nene on Google Play. For questions or re
 | Authenticator setup | Only if you set up transaction security | To confirm each transaction with a 6-digit code. Codes are checked when entered and are not stored. If you choose **Smart OTP**, the authenticator key is kept encrypted on your phone only and is never sent to Nene again; Nene does not receive your fingerprint or screen-lock details, which your phone checks itself. |
 | Demo accounts, transactions and payment records | When you use banking features | To show balances, history and payment status. All amounts are synthetic. |
 | Approximate or precise location | Only when you open **Offices** and allow location | To find the nearest (fictional) Nene office and a walking route. Location is **not stored** or logged. |
-| Assistant messages | Only when you use **Assistant** | To suggest the right in-app task. Messages are **not stored** by Nene. To reuse an AI answer for the same question, the server keeps only a one-way fingerprint of the question in memory for up to 6 hours, never the text. If the optional AI helper is turned on, a message the built-in rules cannot understand is sent to Google's Gemini API to interpret it (see below). |
+| Assistant messages | Only when you use **Assistant** | To suggest the right in-app task. Nene keeps the conversation in app memory during your session. To reuse an AI answer, the server keeps the answer and a one-way fingerprint of the question in memory for up to 6 hours. If the optional AI helper is enabled, the server may send one eligible message to Google Gemini and, if configured, OpenAI as a backup. |
 
 Nene has **no advertising, no analytics and no tracking**, and never sells or shares personal data for marketing.
 
@@ -29,11 +29,14 @@ Nene has **no advertising, no analytics and no tracking**, and never sells or sh
 | Provider | Role | Data it receives |
 | --- | --- | --- |
 | Supabase (Singapore region) | Database, sign-in and private file storage | Profile, demo banking data, authenticator setup, reference photos |
-| Render (Singapore region) | Runs the Nene server, including the face comparison for large transfers | All app requests while they are processed, including a large-transfer selfie, which is held in memory only for the comparison |
+| Render (Oregon and Singapore regions) | Runs the Nene server, including the face comparison for large transfers | All app requests while they are processed, including a large-transfer selfie, which is held in memory only for the comparison |
 | VNPay sandbox | Test payment page for demo bills, top-ups and tickets | Order number and amount. Card details are entered on VNPay's page, never in Nene. |
 | FOSSGIS Valhalla routing service | Walking routes on the Offices map | The start point and the selected office's location |
 | OpenStreetMap tile servers | Map images on the Offices map | Your device's IP address and the map area being viewed |
-| Google (Gemini API) | Only when the optional AI helper is turned on: interprets assistant messages the built-in rules cannot understand | The text of that one message and the current month, sent by the Nene server. No account numbers, balances, profile, history or sign-in details. Messages that contain six or more digits in a row or an email address are not sent. On Gemini's free tier, Google may use the message and the reply to provide, improve and develop its products, and human reviewers may read them after Google disconnects them from Nene's account and key ([Gemini API terms](https://aistudio.google.com/docs/terms)). Do not type personal details into the assistant. |
+| Google (Gemini API) | Interprets eligible assistant messages when the optional AI helper is enabled | One message, the current month and fixed instructions about the demo. On Gemini's free tier, Google may use messages and replies to improve its products. Human reviewers may read them after Google disconnects them from Nene's account and key. [Gemini API terms](https://aistudio.google.com/docs/terms) |
+| OpenAI (API) | Interprets the same message if Gemini is unavailable and the OpenAI backup is enabled | One message, the current month and the same fixed demo instructions. Nene requests `store: false` for the response. OpenAI does not train on API data by default. Its abuse-monitoring logs may include messages and replies and are ordinarily retained for up to 30 days. [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data) |
+
+The Nene server does not attach your account numbers, balances, profile, history, sign-in details or earlier messages to either request. It excludes messages containing an email address or a run of six or more digits from AI processing. Use fictional details only in Assistant.
 
 ## Security and retention
 
