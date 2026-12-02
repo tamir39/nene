@@ -126,7 +126,7 @@ void main() {
       );
       expect(find.text('Continue your security change below.'), findsNothing);
       expect(find.text('Set up authenticator'), findsNothing);
-      expect(find.text('Manage authenticator and recovery'), findsNothing);
+      expect(find.text('Manage transaction codes'), findsNothing);
       state = 'not_set_up';
       await tester.ensureVisible(find.text('Check status'));
       await tester.tap(find.text('Check status'));
@@ -157,7 +157,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Security needs attention'), findsOneWidget);
     expect(find.text('Continue your security change below.'), findsOneWidget);
-    expect(find.text('Manage authenticator and recovery'), findsOneWidget);
+    expect(find.text('Manage transaction codes'), findsOneWidget);
     expect(find.text('Setup paused'), findsNothing);
   });
   test(

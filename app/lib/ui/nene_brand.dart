@@ -9,6 +9,7 @@ abstract final class NeneColors {
   static const brandApricot = Color(0xFFF6C9A5);
   static const brandDeep = Color(0xFF154B53);
   static const brandTint = Color(0xFFEEF6F6);
+  static const selectedTint = Color(0xFFE4F0EF);
   static const ink = Color(0xFF1D2526);
   static const muted = Color(0xFF526062);
   static const surface = Colors.white;
@@ -19,7 +20,7 @@ abstract final class NeneColors {
   static const fieldBorder = Color(0xFF747474);
   static const disabledSurface = Color(0xFFE8E8E8);
   static const transaction = Color(0xFF00685F);
-  static const positive = Color(0xFF206346);
+  static const positive = Color(0xFF1C5741);
   static const successSurface = Color(0xFFEAF4EE);
   static const warning = Color(0xFF81511B);
   static const warningSurface = Color(0xFFFFF3DF);
@@ -154,7 +155,7 @@ ThemeData neneTheme() {
       height: 64,
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: const Color(0xFFE4F0EF),
+      indicatorColor: NeneColors.selectedTint,
       elevation: 0,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(

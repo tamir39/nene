@@ -265,7 +265,6 @@ class _SecurityScreenState extends State<SecurityScreen>
       children: [
         NenePageIntro(
           title: context.tr('Transaction security'),
-          icon: Icons.shield_outlined,
           description: context.tr(
             'Use an authenticator to confirm transfers and payments.',
           ),
@@ -484,7 +483,7 @@ class _ManageTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      context.tr('Manage authenticator and recovery'),
+                      context.tr('Manage transaction codes'),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -492,16 +491,16 @@ class _ManageTile extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      context.tr(
-                        'Change authenticators or manage recovery codes if available.',
-                      ),
+                      context.tr('Switch devices or manage your backup codes.'),
                       style: TextStyle(color: NeneColors.muted, fontSize: 13),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              const Icon(Icons.chevron_right, color: NeneColors.muted),
+              if (onTap != null) ...[
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right, color: NeneColors.muted),
+              ],
             ],
           ),
         ),

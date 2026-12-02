@@ -378,14 +378,14 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
         ? context.tr('New authenticator code')
         : context.tr('Current authenticator code');
     final locked = _busy || _hidden;
+    final recoveryUnavailable = _loaded && m == null && !_recoveryCodes;
     return WorkspaceContent(
       children: [
         NenePageIntro(
-          title: context.tr('Authenticator and recovery'),
-          icon: Icons.key_outlined,
-          description: context.tr(
-            'Start within five minutes of signing in with your password.',
-          ),
+          title: context.tr('Recover transaction codes'),
+          description: _loaded && !recoveryUnavailable
+              ? context.tr('Sign in again if more than 5 minutes have passed.')
+              : null,
         ),
         SecurityProgressSlot(
           busy: _busy,
@@ -396,13 +396,13 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
           SecurityNotice(_message!, live: true),
         ],
         const SizedBox(height: 12),
-        if (_loaded && m == null && !_recoveryCodes) ...[
+        if (recoveryUnavailable) ...[
           SecurityNotice(
             context.tr(
-              'Recovery codes and authenticator replacement are unavailable. Keep the device you use to confirm payments.',
+              'Keep using your current authenticator to confirm transactions.',
             ),
             tone: SecurityTone.warning,
-            title: context.tr('Not available here'),
+            title: context.tr('Recovery and device changes unavailable'),
           ),
         ] else if (_loaded && m == null) ...[
           SectionTitle(context.tr('Recovery codes')),
@@ -662,11 +662,12 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
           alignment: WrapAlignment.center,
           spacing: 8,
           children: [
-            TextButton.icon(
-              onPressed: _busy ? null : () => _run(_load),
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(context.tr('Check status')),
-            ),
+            if (!recoveryUnavailable)
+              TextButton.icon(
+                onPressed: _busy ? null : () => _run(_load),
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text(context.tr('Check status')),
+              ),
             TextButton.icon(
               onPressed: _busy ? null : widget.onBack,
               icon: const Icon(Icons.arrow_back_rounded),
@@ -787,8 +788,10 @@ class _OptionTile extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            const Icon(Icons.chevron_right, color: NeneColors.muted),
+            if (onTap != null) ...[
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right, color: NeneColors.muted),
+            ],
           ],
         ),
       ),

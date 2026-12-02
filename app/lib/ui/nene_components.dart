@@ -6,15 +6,9 @@ import '../data/banking_repository.dart';
 import 'nene_brand.dart';
 
 class NenePageIntro extends StatelessWidget {
-  const NenePageIntro({
-    super.key,
-    required this.title,
-    required this.icon,
-    this.description,
-  });
+  const NenePageIntro({super.key, required this.title, this.description});
 
   final String title;
-  final IconData icon;
   final String? description;
 
   @override
@@ -22,40 +16,20 @@ class NenePageIntro extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(title, style: theme.headlineMedium),
-                ),
-                if (description != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    description!,
-                    style: theme.bodyMedium?.copyWith(color: NeneColors.muted),
-                  ),
-                ],
-              ],
-            ),
+          Semantics(
+            header: true,
+            child: Text(title, style: theme.headlineMedium),
           ),
-          const SizedBox(width: 14),
-          ExcludeSemantics(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: const Color(0xFFE2EEED),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: SizedBox.square(
-                dimension: 48,
-                child: Icon(icon, color: NeneColors.brandDeep, size: 23),
-              ),
+          if (description != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              description!,
+              style: theme.bodyMedium?.copyWith(color: NeneColors.muted),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -92,6 +66,23 @@ class NeneSurface extends StatelessWidget {
   }
 }
 
+/// Prominent success mark for completed transaction receipts.
+class NeneSuccessBadge extends StatelessWidget {
+  const NeneSuccessBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.square(
+    dimension: 64,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: NeneColors.positive,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(Icons.check_rounded, color: Colors.white, size: 36),
+    ),
+  );
+}
+
 /// Initials avatar used in workspace headers and the profile page.
 class NeneAvatar extends StatelessWidget {
   const NeneAvatar(this.name, {super.key, this.size = 44});
@@ -113,7 +104,7 @@ class NeneAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: const BoxDecoration(
-        color: Color(0xFFE4F0EF),
+        color: NeneColors.selectedTint,
         shape: BoxShape.circle,
       ),
       child: Text(

@@ -121,7 +121,6 @@ class _SavingsPolicyScreenState extends State<SavingsPolicyScreen> {
       children: [
         NenePageIntro(
           title: context.tr('Savings rate'),
-          icon: Icons.percent_rounded,
           description: context.tr('Applies to estimates only.'),
         ),
         NeneSurface(

@@ -191,9 +191,11 @@ void main() {
             'replay': false,
           });
         }, cashOperation: operation);
-        expect(find.text('Test cash available: 3,000,000 VND'), findsOneWidget);
-        expect(find.byType(TextField), findsOneWidget);
-        await tester.enterText(find.byType(TextField), '100000');
+        expect(find.textContaining('Test cash available'), findsNothing);
+        final amount = find.byType(TextField);
+        expect(amount, findsOneWidget);
+        await tester.enterText(amount, deposit ? '100000' : '100.000');
+        expect(tester.widget<TextField>(amount).controller!.text, '100.000');
         await tap(tester, 'Review details');
         expect(
           detail(deposit ? 'From' : 'To', 'Simulated cash'),
@@ -286,7 +288,7 @@ void main() {
         expect(find.text('Review details'), findsOneWidget);
         expect(
           tester.widget<TextField>(find.byType(TextField)).controller!.text,
-          '100000',
+          '100.000',
         );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
@@ -527,7 +529,7 @@ void main() {
     await tap(tester, 'Edit details');
     expect(cancelled, true);
     expect(find.byType(TextField), findsNWidgets(2));
-    expect(find.text('100000'), findsOneWidget);
+    expect(find.text('100.000'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(

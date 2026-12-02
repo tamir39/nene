@@ -39,6 +39,29 @@ final catalog = <String, dynamic>{
     },
   ],
 };
+final cityCatalog = <String, dynamic>{
+  ...catalog,
+  'branches': [
+    ...(catalog['branches'] as List<Map<String, dynamic>>),
+    for (var n = 0; n < 118; n++)
+      {
+        'id': 'nene-hcm-$n',
+        'name': 'Nene Phường $n',
+        'area': 'TP. Hồ Chí Minh',
+        'latitude': 10.734 + n * 0.0001,
+        'longitude': 106.7 + n * 0.0001,
+        'isDemo': true,
+      },
+    {
+      'id': 'nene-hcm-con-dao',
+      'name': 'Nene Côn Đảo',
+      'area': 'Đặc khu Côn Đảo',
+      'latitude': 8.687,
+      'longitude': 106.605,
+      'isDemo': true,
+    },
+  ],
+};
 final route = <String, dynamic>{
   'branchId': 'tdtu',
   'nearestBy': 'straight_line',
@@ -164,7 +187,7 @@ void main() {
         expect(req.method, 'POST');
         expect(req.followRedirects, isFalse);
         expect(req.headers['Authorization'], 'Bearer token');
-        expect(req.url.query, isEmpty);
+        expect(req.url.queryParameters, {'catalog': 'hcm-city'});
         expect(jsonDecode(req.body), {
           'latitude': 10.7326,
           'longitude': 106.6992,
@@ -184,6 +207,51 @@ void main() {
       );
     },
   );
+  test(
+    'city catalogue keeps Vietnamese names from UTF-8 response bytes',
+    () async {
+      final backend = api((req) async {
+        expect(req.method, 'GET');
+        expect(req.url.queryParameters, {'catalog': 'hcm-city'});
+        return json(cityCatalog);
+      });
+      final loaded = await backend.read('token');
+      expect(loaded.branches, hasLength(121));
+      expect(loaded.branches.last.name, 'Nene Côn Đảo');
+      expect(loaded.branches.last.area, 'Đặc khu Côn Đảo');
+    },
+  );
+
+  testWidgets('city map fits offshore sites and groups dense city pins', (
+    tester,
+  ) async {
+    await mount(tester, backend: api((_) async => json(cityCatalog)));
+    final map = tester
+        .widget<FlutterMap>(find.byType(FlutterMap))
+        .mapController!;
+    final zoom = map.camera.zoom;
+    expect(zoom, inInclusiveRange(6, 13));
+    expect(
+      map.camera.visibleBounds.contains(const LatLng(8.687, 106.605)),
+      isTrue,
+    );
+    expect(
+      map.camera.visibleBounds.contains(const LatLng(10.734, 106.7)),
+      isTrue,
+    );
+    final markers = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
+    expect(markers.markers, hasLength(2));
+    expect(find.text('All offices (121)'), findsOneWidget);
+    expect(find.text('Nene Côn Đảo'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('120 sample offices. Zoom in'));
+    await tester.pumpAndSettle();
+    expect(map.camera.zoom, greaterThan(zoom));
+    await tap(tester, 'Start at TDTU');
+    expect(find.text('Nearby offices (120)'), findsOneWidget);
+    expect(find.text('Nene Côn Đảo'), findsNothing);
+  });
+
   testWidgets(
     'no automatic location; denied permission still allows explicit demo walking route',
     (tester) async {

@@ -26,12 +26,14 @@ These are design intentions, not claims about implemented banking capabilities, 
 | Apricot | `#F6C9A5` | Pocket insert and fine decorative accents |
 | Deep teal | `#154B53` | Wordmark, home balance card, selected navigation and sign-in action |
 | Pale teal | `#EEF6F6` | Featured shortcuts and selected service surfaces |
+| Selected teal | `#E4F0EF` | Navigation indicator and avatars |
 | Ink | `#1D2526` | Headings, amounts on light surfaces, and routine controls |
 | White | `#FFFFFF` | Content panels, forms and navigation surfaces |
 | Canvas | `#F3F6F6` | Background behind workspace screens and forms |
 | Supporting gray | `#EBF0F0` | Inset details and secondary information |
 | Rule | `#DDE5E5` | Row dividers and surface boundaries |
 | Transaction teal | `#00685F` | Enabled final confirmations for transfers, cash operations and sandbox checkout |
+| Success green | `#1C5741` | Positive status text and completed receipt badge with a white check |
 
 Review, retry and authenticator-only actions use the standard button styles. Success, warning and error colors signal an outcome or required attention. Page titles and amounts lead the visual hierarchy. Service labels use regular weight and group headings use medium weight.
 

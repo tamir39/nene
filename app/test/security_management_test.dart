@@ -136,7 +136,12 @@ void main() {
         (_) async =>
             json({'remaining': 0, 'recoveryCodes': false, 'management': null}),
       );
-      expect(find.text('Not available here'), findsOneWidget);
+      expect(
+        find.text('Recovery and device changes unavailable'),
+        findsOneWidget,
+      );
+      expect(find.text('Check status'), findsNothing);
+      expect(find.textContaining('5 minutes'), findsNothing);
       expect(find.text('Replace authenticator'), findsNothing);
       expect(find.text('Use a recovery code'), findsNothing);
       expect(find.text('Create / replace recovery codes'), findsNothing);

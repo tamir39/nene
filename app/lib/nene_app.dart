@@ -83,9 +83,10 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        widget.controller?.status == SessionStatus.ready) {
-      unawaited(widget.controller?.revalidateProfile());
+    if (state == AppLifecycleState.resumed) {
+      unawaited(widget.controller?.resume());
+    } else {
+      widget.controller?.pause();
     }
   }
 

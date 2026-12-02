@@ -10,8 +10,14 @@ import '../data/session_owner.dart';
 import 'customer_workspace.dart' show WorkspaceContent;
 import 'nene_brand.dart';
 import 'nene_components.dart'
-    show NenePageIntro, NeneSurface, NeneSurfaceTone, SectionTitle;
+    show
+        NenePageIntro,
+        NeneSuccessBadge,
+        NeneSurface,
+        NeneSurfaceTone,
+        SectionTitle;
 import 'smart_otp_button.dart';
+import 'vnd_amount_formatter.dart';
 
 /// Largest single same-bank or other-bank transfer the backend accepts.
 final maximumTransferMinor = BigInt.from(50000000);
@@ -78,7 +84,6 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
   bool get _send => widget.api.sendMoney;
   bool get _cash => widget.api.cashOperation != null;
   bool get _deposit => widget.api.cashOperation == CashOperation.deposit;
-  String? _cashBalance;
   String get _noun => _cash
       ? (_deposit ? context.tr('Deposit') : context.tr('Withdrawal'))
       : context.tr('Transfer');
@@ -102,7 +107,6 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
     if (mounted) {
       setState(() {
         _enabled = config['enabled'] == true;
-        _cashBalance = config['cashBalanceMinor'] as String?;
         if (_interbank) {
           _banks = (config['banks'] as List).cast<Map<String, dynamic>>();
           if (!_banks.any((bank) => bank['code'] == _bankCode)) {
@@ -186,11 +190,12 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
       );
       return;
     }
+    final amount = VndAmountFormatter.digits(_amount.text) ?? '';
     if ((_interbank && (_bankCode == null || _recipient == null)) ||
         (!_cash &&
             !_interbank &&
             !RegExp(r'^\d{12}$').hasMatch(_destination.text.trim())) ||
-        !RegExp(r'^[1-9]\d{0,15}$').hasMatch(_amount.text.trim())) {
+        !RegExp(r'^[1-9]\d{0,15}$').hasMatch(amount)) {
       setState(
         () => _error = _interbank
             ? context.tr(
@@ -204,7 +209,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
       );
       return;
     }
-    if (_transfer && BigInt.parse(_amount.text.trim()) > maximumTransferMinor) {
+    if (_transfer && BigInt.parse(amount) > maximumTransferMinor) {
       setState(
         () =>
             _error = context.tr('Each transfer can be at most 50,000,000 VND.'),
@@ -214,7 +219,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
     final data = await widget.api.review(
       widget.account.id,
       _interbank ? _recipient! : _destination.text.trim(),
-      _amount.text.trim(),
+      amount,
       destinationBankCode: _bankCode,
     );
     if (!mounted) return;
@@ -395,12 +400,6 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
       ? context.tr('Test funds')
       : context.tr('Preview · not sent');
 
-  IconData get _operationIcon => _interbank
-      ? Icons.account_balance_outlined
-      : _cash
-      ? (_deposit ? Icons.south_west_rounded : Icons.payments_outlined)
-      : Icons.north_east_rounded;
-
   // Present the seeded test names without changing the signed receipt data.
   String _partyName(Object? value) => context.tr(switch (value) {
     'Demo Bank A' => 'Test bank A',
@@ -534,7 +533,6 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
     children: [
       NenePageIntro(
         title: _title,
-        icon: _operationIcon,
         description: _review == null ? _intro : null,
       ),
       const SizedBox(height: 14),
@@ -565,17 +563,6 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
           : context.tr('From'),
       account: widget.account,
     ),
-    if (_cash) ...[
-      const SizedBox(height: 10),
-      _Note(
-        icon: Icons.payments_outlined,
-        text: context.tr('Test cash available: {balance}', {
-          'balance': _cashBalance == null
-              ? context.tr('Unavailable')
-              : _money(_cashBalance),
-        }),
-      ),
-    ],
     if (_interbank) ...[
       const SizedBox(height: 20),
       SectionTitle(context.tr('Recipient')),
@@ -646,6 +633,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
       controller: _amount,
       enabled: !_busy,
       keyboardType: TextInputType.number,
+      inputFormatters: const [VndAmountFormatter()],
       style: const TextStyle(
         fontSize: 26,
         fontWeight: FontWeight.w700,
@@ -769,7 +757,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
           fontFeatures: neneTabularFigures,
         ),
       ),
-      trailing: _interbank
+      trailing: _interbank && !_busy
           ? const Icon(Icons.chevron_right_rounded, color: NeneColors.muted)
           : null,
       onTap: _interbank && !_busy
@@ -836,7 +824,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
       rateLimited ? 'Back to details' : 'Edit details',
     );
     final actions = <({String label, VoidCallback? onPressed})>[
-      if (!awaitingInput && !rateLimited)
+      if (!awaitingInput && !rateLimited && !posted)
         (label: context.tr('Check status'), onPressed: _busy ? null : _status),
       if (!posted && _hasReviewToken)
         (label: editLabel, onPressed: _locked ? null : _edit),
@@ -1646,7 +1634,11 @@ class _StatusHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Center(child: _IconBadge(icon, tone: tone, size: 64, circle: true)),
+      Center(
+        child: tone == _Tone.success
+            ? const NeneSuccessBadge()
+            : _IconBadge(icon, tone: tone, size: 64, circle: true),
+      ),
       const SizedBox(height: 14),
       Text(
         title,

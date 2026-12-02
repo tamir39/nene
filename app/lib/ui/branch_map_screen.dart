@@ -21,6 +21,13 @@ String _officeName(DemoBranch branch) => branch.name.replaceFirst(
   '',
 );
 
+CameraFit _officeFit(List<LatLng> points, {double maxZoom = 16}) =>
+    CameraFit.bounds(
+      bounds: LatLngBounds.fromPoints(points),
+      padding: const EdgeInsets.all(34),
+      maxZoom: maxZoom,
+    );
+
 final _compact = TextButton.styleFrom(
   visualDensity: VisualDensity.compact,
   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -97,13 +104,7 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
               .map((b) => b.point),
         ];
     if (points.length > 1) {
-      _map.fitCamera(
-        CameraFit.bounds(
-          bounds: LatLngBounds.fromPoints(points),
-          padding: const EdgeInsets.all(35),
-          maxZoom: 16,
-        ),
-      );
+      _map.fitCamera(_officeFit(points));
     } else if (points.isNotEmpty) {
       _map.move(points.first, 15);
     }
@@ -217,7 +218,7 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
   Widget? _alert(_Topic topic, IconData icon) =>
       _message == null || _topic != topic ? null : _Alert(icon, _message!);
 
-  Widget _marker(LatLng point, String label, {bool origin = false}) => Tooltip(
+  Widget _marker(String label, {bool origin = false}) => Tooltip(
     message: label,
     child: Semantics(
       label: label,
@@ -259,6 +260,73 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
     ),
   );
 
+  Widget _officeMarkers(BuildContext mapContext, List<DemoBranch> offices) {
+    final camera = MapCamera.of(mapContext);
+    final groups = <({Offset anchor, List<DemoBranch> offices})>[];
+    // Group pins that would overlap at this zoom. Each group is anchored to
+    // an actual office and expands when the user zooms in.
+    for (final office in offices) {
+      final offset = camera.latLngToScreenOffset(office.point);
+      final group = groups
+          .where((group) => (group.anchor - offset).distanceSquared < 44 * 44)
+          .firstOrNull;
+      if (group == null) {
+        groups.add((anchor: offset, offices: [office]));
+      } else {
+        group.offices.add(office);
+      }
+    }
+    return MarkerLayer(
+      markers: [
+        for (final group in groups)
+          Marker(
+            point: group.offices.first.point,
+            width: 44,
+            height: 44,
+            child: group.offices.length == 1
+                ? _marker(_officeName(group.offices.first))
+                : IconButton.filled(
+                    tooltip: context.tr('{count} sample offices. Zoom in', {
+                      'count': group.offices.length,
+                    }),
+                    onPressed: () => _map.fitCamera(
+                      _officeFit(
+                        group.offices.map((office) => office.point).toList(),
+                        maxZoom: 18,
+                      ),
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: NeneColors.brandDeep,
+                      foregroundColor: Colors.white,
+                      padding: EdgeInsets.zero,
+                    ),
+                    icon: FittedBox(
+                      child: Text(
+                        group.offices.length.toString(),
+                        style: const TextStyle(
+                          fontFeatures: neneTabularFigures,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        if (_origin != null)
+          Marker(
+            point: _origin!,
+            width: 44,
+            height: 44,
+            child: _marker(
+              _demo
+                  ? context.tr('TDTU starting point')
+                  : context.tr('My location'),
+              origin: true,
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final catalog = _catalog;
@@ -271,9 +339,8 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
       children: [
         NenePageIntro(
           title: context.tr('Find a Nene office'),
-          icon: Icons.location_on_outlined,
           description: context.tr(
-            'Explore sample offices near TDTU. They offer no banking services.',
+            'Explore sample offices across Ho Chi Minh City. They offer no banking services.',
           ),
         ),
         if (catalog == null) ...[
@@ -380,8 +447,14 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
           child: FlutterMap(
             mapController: _map,
             options: MapOptions(
-              initialCenter: catalog.demoOrigin,
-              initialZoom: 14,
+              initialCenter:
+                  catalog.branches.firstOrNull?.point ?? catalog.demoOrigin,
+              initialZoom: 15,
+              initialCameraFit: catalog.branches.length > 1
+                  ? _officeFit([
+                      for (final office in catalog.branches) office.point,
+                    ])
+                  : null,
               minZoom: 3,
               maxZoom: 18,
               interactionOptions: const InteractionOptions(
@@ -418,29 +491,8 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
                     ),
                   ],
                 ),
-              MarkerLayer(
-                markers: [
-                  for (final branch in nearby)
-                    Marker(
-                      point: branch.point,
-                      width: 44,
-                      height: 44,
-                      child: _marker(branch.point, _officeName(branch)),
-                    ),
-                  if (_origin != null)
-                    Marker(
-                      point: _origin!,
-                      width: 44,
-                      height: 44,
-                      child: _marker(
-                        _origin!,
-                        _demo
-                            ? context.tr('TDTU starting point')
-                            : context.tr('My location'),
-                        origin: true,
-                      ),
-                    ),
-                ],
+              Builder(
+                builder: (mapContext) => _officeMarkers(mapContext, nearby),
               ),
               Align(
                 alignment: Alignment.bottomRight,
@@ -487,7 +539,7 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
                   SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      context.tr('Drag or pinch to explore'),
+                      context.tr('Drag, pinch, or tap a group to zoom in'),
                       style: TextStyle(color: NeneColors.muted, fontSize: 12.5),
                     ),
                   ),

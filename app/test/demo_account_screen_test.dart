@@ -219,7 +219,7 @@ void main() {
       await tapVisible(tester, find.text('Mortgage').last);
       final fields = find.byType(TextField);
       for (final (index, value) in [
-        (0, '1000000'),
+        (0, '1.000.000'),
         (1, '3'),
         (2, '2026-02-30'),
         (3, 'Sample loan view'),
@@ -227,6 +227,10 @@ void main() {
         await tester.ensureVisible(fields.at(index));
         await tester.enterText(fields.at(index), value);
       }
+      expect(
+        tester.widget<TextField>(fields.first).controller!.text,
+        '1.000.000',
+      );
       await tapVisible(tester, find.byType(CheckboxListTile));
       await tapVisible(tester, find.text('Create account'));
       expect(requests, isEmpty);

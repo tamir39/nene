@@ -156,10 +156,7 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
           );
     return WorkspaceContent(
       children: [
-        NenePageIntro(
-          title: context.tr('Transaction history'),
-          icon: Icons.receipt_long_outlined,
-        ),
+        NenePageIntro(title: context.tr('Transaction history')),
         NeneSurface(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
           child: Column(

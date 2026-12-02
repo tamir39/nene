@@ -107,7 +107,6 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
   AssistantController? _assistant;
   AssistantAction? _assistantAction;
   bool _assistantDestination = false;
-  String? _historyMonth;
   String? _paymentService;
   bool _moviePayments = false;
   bool _hideBalance = false;
@@ -431,7 +430,6 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
                 session: widget.session,
                 api: widget.history!,
                 account: _historyAccount!,
-                initialMonth: _historyMonth,
               ),
               _Page.demoAccount => DemoAccountScreen(
                 session: widget.session,
@@ -502,7 +500,6 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
 
   void _openHistory(BankAccount account) {
     _historyAccount = account;
-    _historyMonth = null;
     _go(_Page.history);
   }
 
@@ -873,8 +870,10 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(child: Text(context.tr('Transfer'))),
-                const SizedBox(width: 8),
-                const Icon(Icons.chevron_right, size: 17),
+                if (canMove) ...[
+                  const SizedBox(width: 8),
+                  const Icon(Icons.chevron_right, size: 17),
+                ],
               ],
             ),
           ),
@@ -959,7 +958,9 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
             color: onTap == null ? NeneColors.muted : NeneColors.ink,
           ),
         ),
-        trailing: const Icon(Icons.chevron_right, size: 17),
+        trailing: onTap == null
+            ? null
+            : const Icon(Icons.chevron_right, size: 17),
         enabled: onTap != null,
         onTap: onTap,
       );
@@ -1060,10 +1061,7 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
   Widget _profilePage(UserProfile profile) => WorkspaceContent(
     key: const ValueKey(_Page.profile),
     children: [
-      NenePageIntro(
-        title: context.tr('Your profile'),
-        icon: Icons.person_outline_rounded,
-      ),
+      NenePageIntro(title: context.tr('Your profile')),
       NeneSurface(
         tone: NeneSurfaceTone.subtle,
         child: Row(
@@ -1198,41 +1196,68 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
     }
     _assistantAction = action;
     _go(_Page.assistantAccounts);
-    unawaited(_flow.loadAccounts());
+    if (action.activity != AssistantActivity.history || !_hasAccounts) {
+      unawaited(_flow.loadAccounts());
+    }
+  }
+
+  Widget _assistantHistory(AssistantAction action) {
+    final api = widget.history;
+    final account =
+        _primaryAccount ??
+        _flow.accounts?.where((item) => item.status == 'active').firstOrNull;
+    if (api != null && account != null && _hasAccounts) {
+      return AccountHistoryScreen(
+        key: ValueKey(account.id),
+        session: widget.session,
+        api: api,
+        account: account,
+        initialMonth: action.month,
+      );
+    }
+    return WorkspaceContent(
+      children: [
+        NenePageIntro(title: context.tr('Transaction history')),
+        if (api == null)
+          _Message(context.tr('This feature isn’t available right now.'))
+        else if (_flow.loadingAccounts || _flow.accountsError != null)
+          ?_accountReadState()
+        else
+          _EmptyState(
+            icon: Icons.account_balance_wallet_outlined,
+            title: context.tr('No accounts available'),
+            body: context.tr('Return to the assistant and try another task.'),
+          ),
+      ],
+    );
   }
 
   Widget _assistantAccounts() {
     final action = _assistantAction!;
-    final history = action.activity == AssistantActivity.history;
-    final available = history
-        ? widget.history != null
-        : widget.security != null;
+    if (action.activity == AssistantActivity.history) {
+      return _assistantHistory(action);
+    }
+    final available = widget.security != null;
     final accounts = (_flow.accounts ?? <BankAccount>[])
         .where(
           (a) =>
-              history ||
-              (a.status == 'active' &&
-                  a.currency == 'VND' &&
-                  ([
-                        AssistantActivity.transfer,
-                        AssistantActivity.interbankTransfer,
-                      ].contains(action.activity)
-                      ? a.type == 'checking'
-                      : ['checking', 'saving'].contains(a.type))),
+              a.status == 'active' &&
+              a.currency == 'VND' &&
+              ([
+                    AssistantActivity.transfer,
+                    AssistantActivity.interbankTransfer,
+                  ].contains(action.activity)
+                  ? a.type == 'checking'
+                  : ['checking', 'saving'].contains(a.type)),
         )
         .toList();
     return WorkspaceContent(
       children: [
         NenePageIntro(
           title: context.tr('Choose your account'),
-          icon: Icons.account_balance_wallet_outlined,
-          description: history
-              ? context.tr('Transaction history for {month}', {
-                  'month': action.month ?? '',
-                })
-              : context.tr(
-                  'Choose an account to continue. You’ll review the details first.',
-                ),
+          description: context.tr(
+            'Choose an account to continue. You’ll review the details first.',
+          ),
         ),
         if (!available)
           _Message(context.tr('This feature isn’t available right now.')),
@@ -1263,22 +1288,16 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
               chevron: false,
               onTap: () {
                 _assistantDestination = true;
-                if (history) {
-                  _historyAccount = account;
-                  _historyMonth = action.month;
-                  _go(_Page.history);
-                } else {
-                  _confirmationAccount = account;
-                  _sendDemoMoney = true;
-                  _interbank =
-                      action.activity == AssistantActivity.interbankTransfer;
-                  _cashOperation = switch (action.activity) {
-                    AssistantActivity.deposit => CashOperation.deposit,
-                    AssistantActivity.withdrawal => CashOperation.withdrawal,
-                    _ => null,
-                  };
-                  _go(_Page.confirmation);
-                }
+                _confirmationAccount = account;
+                _sendDemoMoney = true;
+                _interbank =
+                    action.activity == AssistantActivity.interbankTransfer;
+                _cashOperation = switch (action.activity) {
+                  AssistantActivity.deposit => CashOperation.deposit,
+                  AssistantActivity.withdrawal => CashOperation.withdrawal,
+                  _ => null,
+                };
+                _go(_Page.confirmation);
               },
               children: [
                 Text.rich(
@@ -1315,10 +1334,7 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
     final customer = _flow.selectedCustomer;
     return WorkspaceContent(
       children: [
-        NenePageIntro(
-          title: context.tr('Customer details'),
-          icon: Icons.person_outline_rounded,
-        ),
+        NenePageIntro(title: context.tr('Customer details')),
         if (_notice != null) ...[
           _Message(_notice!),
           const SizedBox(height: 16),
@@ -1480,7 +1496,6 @@ class _ContactFormState extends State<ContactForm> {
     children: [
       NenePageIntro(
         title: context.tr('Edit contact details'),
-        icon: Icons.edit_outlined,
         description: context.tr('Leave a field blank to remove it.'),
       ),
       Form(
@@ -1603,7 +1618,6 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
           title: reviewing
               ? context.tr('Review customer')
               : context.tr('Create customer'),
-          icon: reviewing ? Icons.fact_check_outlined : Icons.person_add_alt_1,
           description: reviewing
               ? context.tr('Check the details before you confirm.')
               : context.tr('Set up a profile and checking account.'),
@@ -1821,10 +1835,7 @@ class _SearchCustomersState extends State<_SearchCustomers> {
     final text = Theme.of(context).textTheme;
     return WorkspaceContent(
       children: [
-        NenePageIntro(
-          title: context.tr('Customer directory'),
-          icon: Icons.manage_search_rounded,
-        ),
+        NenePageIntro(title: context.tr('Customer directory')),
         NeneSurface(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -1989,7 +2000,6 @@ class _OfficerEditFormState extends State<_OfficerEditForm> {
     children: [
       NenePageIntro(
         title: context.tr('Requested profile change'),
-        icon: Icons.edit_note_rounded,
         description: context.tr(
           'Make only the changes the customer requested.',
         ),

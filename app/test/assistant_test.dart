@@ -363,7 +363,7 @@ void main() {
     expect(chat.messages.first.text, 'hello 5');
   });
   testWidgets(
-    'history action preserves month through account selection; back returns to chat; sign-out clears it',
+    'history action opens the checking account and requested month directly',
     (tester) async {
       final session = await owner();
       var historyReads = 0;
@@ -392,7 +392,7 @@ void main() {
           history: history,
           assistant: api(
             (_) async => reply(
-              text: 'Choose your account for 2026-10.',
+              text: 'Open your transaction history for 2026-10.',
               actions: [
                 {'type': 'history', 'month': '2026-10'},
               ],
@@ -402,16 +402,17 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tap(tester, 'Assistant');
+      final send = find.byWidgetPredicate(
+        (widget) => widget is IconButton && widget.tooltip == 'Send message',
+      );
+      expect(tester.widget<IconButton>(send).onPressed, isNull);
       await tester.enterText(find.byType(TextField), 'history October 2026');
-      await tester.tap(find.byTooltip('Send message'));
+      await tester.pump();
+      expect(tester.widget<IconButton>(send).onPressed, isNotNull);
+      await tester.tap(send);
       await tester.pumpAndSettle();
       await tap(tester, 'View history · 2026-10');
-      expect(find.text('Choose your account'), findsOneWidget);
-      expect(historyReads, 0);
-      await tap(
-        tester,
-        '${demoAccount.typeLabel} · ${demoAccount.accountNumber}',
-      );
+      expect(find.text('Choose your account'), findsNothing);
       expect(historyReads, 1);
       expect(find.text('History for 2026-10'), findsOneWidget);
       await tester.tap(find.byTooltip('Back'));

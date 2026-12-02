@@ -10,6 +10,7 @@ import 'customer_workspace.dart' show WorkspaceContent;
 import 'nene_brand.dart';
 import 'nene_components.dart'
     show NeneAvatar, NenePageIntro, NeneSurface, NeneSurfaceTone, SectionTitle;
+import 'vnd_amount_formatter.dart';
 
 class DemoAccountScreen extends StatefulWidget {
   const DemoAccountScreen({
@@ -60,7 +61,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
     FocusScope.of(context).unfocus();
     if (_attempt == null) {
       final reason = _reason.text.trim(),
-          raw = _principal.text.trim(),
+          raw = VndAmountFormatter.digits(_principal.text) ?? '',
           date = _date.text.trim();
       final months = int.tryParse(_months.text.trim());
       final principal = BigInt.tryParse(raw);
@@ -150,10 +151,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
     final mortgage = _type == 'mortgage';
     return WorkspaceContent(
       children: [
-        NenePageIntro(
-          title: context.tr('Add test account'),
-          icon: Icons.add_card_outlined,
-        ),
+        NenePageIntro(title: context.tr('Add test account')),
         NeneSurface(
           tone: NeneSurfaceTone.subtle,
           child: Row(
@@ -237,6 +235,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                   controller: _principal,
                   enabled: _editable,
                   keyboardType: TextInputType.number,
+                  inputFormatters: const [VndAmountFormatter()],
                   style: const TextStyle(fontFeatures: neneTabularFigures),
                   decoration: InputDecoration(
                     labelText: context.tr('Sample principal (VND)'),

@@ -411,6 +411,7 @@ void main() {
     );
     await _tap(tester, 'Assistant');
     await tester.enterText(find.byType(TextField), 'deposit');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send message'));
     await tester.pumpAndSettle();
     await _tap(tester, 'Open deposits');

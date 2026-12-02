@@ -372,6 +372,7 @@ void main() {
       expect(find.text('Test payment complete'), findsNothing);
       await tap(tester, 'Check payment status');
       expect(find.text('Test payment complete'), findsOneWidget);
+      expect(find.text('Check payment status'), findsNothing);
       expect(
         find.textContaining('No bill was paid or phone credit added.'),
         findsOneWidget,

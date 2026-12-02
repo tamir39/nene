@@ -13,6 +13,7 @@ import 'nene_components.dart'
         NeneAmount,
         NeneBanner,
         NenePageIntro,
+        NeneSuccessBadge,
         NeneSurface,
         NeneSurfaceTone,
         SectionTitle;
@@ -297,9 +298,6 @@ class _PaymentsScreenState extends State<PaymentsScreen>
           title: widget.movies
               ? context.tr('Movie tickets')
               : context.tr('Bills and top-ups'),
-          icon: widget.movies
-              ? Icons.local_movies_outlined
-              : Icons.receipt_long_outlined,
           description: widget.movies
               ? context.tr('Test payments · No tickets or seats')
               : context.tr('Test payment · No charge'),
@@ -480,10 +478,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   List<Widget> _previewView(BuildContext context) {
     final preview = _preview!;
     return [
-      NenePageIntro(
-        title: context.tr('Ticket details'),
-        icon: Icons.confirmation_number_outlined,
-      ),
+      NenePageIntro(title: context.tr('Ticket details')),
       const SizedBox(height: 16),
       _Summary(
         service: preview.service,
@@ -539,7 +534,6 @@ class _PaymentsScreenState extends State<PaymentsScreen>
     return [
       NenePageIntro(
         title: context.tr('Review payment'),
-        icon: Icons.receipt_long_outlined,
         description: context.tr('Test payment · No charge'),
       ),
       const SizedBox(height: 16),
@@ -703,36 +697,19 @@ class _PaymentsScreenState extends State<PaymentsScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _IconBox(
-                      Icons.open_in_new_rounded,
-                      background: Colors.white,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            context.tr('Pay with VNPay'),
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            context.tr(
-                              'Opens a new tab. Use VNPay test details, then return to check status.',
-                            ),
-                            style: TextStyle(
-                              color: NeneColors.muted,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                Text(
+                  context.tr('Pay with VNPay'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.tr(
+                    'Opens a new tab. Use VNPay test details, then return to check status.',
+                  ),
+                  style: const TextStyle(
+                    color: NeneColors.muted,
+                    fontSize: 13.5,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 FilledButton.icon(
@@ -753,13 +730,14 @@ class _PaymentsScreenState extends State<PaymentsScreen>
           ),
       ],
       const SizedBox(height: 16),
-      OutlinedButton.icon(
-        onPressed: _busy || _requestId == null
-            ? null
-            : () => _check(_requestId!),
-        icon: const Icon(Icons.refresh),
-        label: Text(context.tr('Check payment status')),
-      ),
+      if (status.state != 'paid')
+        OutlinedButton.icon(
+          onPressed: _busy || _requestId == null
+              ? null
+              : () => _check(_requestId!),
+          icon: const Icon(Icons.refresh),
+          label: Text(context.tr('Check payment status')),
+        ),
       if (!{'unknown', 'checking'}.contains(status.state)) ...[
         const SizedBox(height: 4),
         TextButton(
@@ -1339,12 +1317,15 @@ class _StatusHeader extends StatelessWidget {
       tone: NeneSurfaceTone.subtle,
       child: Column(
         children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
-            child: Icon(tone.icon, color: tone.fg, size: 34),
-          ),
+          if (state == 'paid')
+            const NeneSuccessBadge()
+          else
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
+              child: Icon(tone.icon, color: tone.fg, size: 34),
+            ),
           const SizedBox(height: 14),
           _StateChip(state),
           const SizedBox(height: 10),

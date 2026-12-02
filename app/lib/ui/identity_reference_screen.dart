@@ -118,9 +118,6 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
                 children: [
                   NenePageIntro(
                     title: context.tr('Identity reference'),
-                    icon: _flow.officer
-                        ? Icons.badge_outlined
-                        : Icons.verified_user_outlined,
                     description: _flow.officer
                         ? null
                         : context.tr(

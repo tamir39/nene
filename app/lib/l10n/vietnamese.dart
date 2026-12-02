@@ -524,7 +524,7 @@ const vietnamese = <String, String>{
   'Verify setup': 'Xác minh thiết lập',
   'More options': 'Tùy chọn khác',
   'Check status': 'Kiểm tra trạng thái',
-  'Manage authenticator and recovery': 'Quản lý xác thực và khôi phục',
+  'Manage transaction codes': 'Quản lý mã xác thực giao dịch',
   'Change your authenticator or manage recovery codes.':
       'Đổi ứng dụng xác thực hoặc quản lý mã khôi phục.',
   'Code not accepted or recently used. Wait for a new authenticator code, use another recovery code, or wait 15 minutes after too many attempts.':
@@ -536,9 +536,9 @@ const vietnamese = <String, String>{
   'Recovery code': 'Mã khôi phục',
   'New authenticator code': 'Mã từ ứng dụng xác thực mới',
   'Current authenticator code': 'Mã từ ứng dụng xác thực hiện tại',
-  'Authenticator and recovery': 'Xác thực và khôi phục',
-  'Start within five minutes of signing in with your password.':
-      'Bắt đầu trong 5 phút sau khi đăng nhập bằng mật khẩu.',
+  'Recover transaction codes': 'Khôi phục mã xác thực giao dịch',
+  'Sign in again if more than 5 minutes have passed.':
+      'Đăng nhập lại nếu đã quá 5 phút kể từ lần đăng nhập gần nhất.',
   'Updating security': 'Đang cập nhật bảo mật',
   'Save your recovery codes. Without them or your authenticator, an officer or password alone cannot reset access.':
       'Lưu mã khôi phục. Nếu mất cả mã và ứng dụng xác thực, nhân viên hoặc mật khẩu không thể khôi phục quyền truy cập.',
@@ -710,7 +710,8 @@ const vietnamese = <String, String>{
       'Không có chi nhánh dùng thử trong 5 km. Hãy thử điểm xuất phát TDTU.',
   'Demo starting point': 'Điểm xuất phát mẫu',
   'My location': 'Vị trí của tôi',
-  'Drag or pinch to explore': 'Kéo để di chuyển, chụm để thu phóng',
+  'Drag, pinch, or tap a group to zoom in':
+      'Kéo để di chuyển, chụm hoặc chạm vào nhóm để phóng to',
   'Fix the map': 'Khôi phục bản đồ',
   'Part of the map didn’t load. Use the list or reopen this screen.':
       'Bản đồ tải chưa đầy đủ. Hãy dùng danh sách hoặc mở lại màn hình.',
@@ -1036,8 +1037,7 @@ const vietnamese = <String, String>{
       'Chọn tài khoản và kiểm tra thông tin trước khi xác nhận nạp tiền.',
   'Choose an account and review your withdrawal before you confirm.':
       'Chọn tài khoản và kiểm tra thông tin trước khi xác nhận rút tiền.',
-  'Choose an account to see its transactions for {month}.':
-      'Chọn tài khoản để xem giao dịch trong tháng {month}.',
+  'View your transactions for {month}.': 'Xem giao dịch trong tháng {month}.',
   'Signing in…': 'Đang đăng nhập…',
   'Sign in again to check this transaction.':
       'Đăng nhập lại để kiểm tra giao dịch này.',
@@ -1074,9 +1074,10 @@ const vietnamese = <String, String>{
       'Chưa tải được danh sách chi nhánh. Hãy thử lại.',
   'Can’t find your location. Try the TDTU starting point.':
       'Không tìm được vị trí của bạn. Hãy thử điểm xuất phát TDTU.',
-  'Explore sample offices near TDTU. They offer no banking services.':
-      'Xem các chi nhánh mẫu gần TDTU. Các điểm này không cung cấp dịch vụ ngân hàng.',
+  'Explore sample offices across Ho Chi Minh City. They offer no banking services.':
+      'Xem các chi nhánh mẫu trên khắp TP.HCM. Các điểm này không cung cấp dịch vụ ngân hàng.',
   'Sample offices': 'Chi nhánh mẫu',
+  '{count} sample offices. Zoom in': '{count} chi nhánh mẫu. Phóng to',
   'Loading offices': 'Đang tải chi nhánh',
   'No offices within 5 km. Try the TDTU starting point.':
       'Không có chi nhánh trong phạm vi 5 km. Hãy thử điểm xuất phát TDTU.',
@@ -1150,7 +1151,6 @@ const vietnamese = <String, String>{
   'Fee: 0 VND': 'Phí: 0 VND',
   'Choose a test bank and recipient. Enter the amount in whole VND.':
       'Chọn ngân hàng và người nhận thử nghiệm. Nhập số VND nguyên.',
-  'Test cash available: {balance}': 'Tiền mặt thử nghiệm hiện có: {balance}',
   'Whole VND only · under 5,000,000 VND':
       'Chỉ dùng số VND nguyên · dưới 5.000.000 VND',
   'Recent transfers': 'Chuyển tiền gần đây',
@@ -1245,12 +1245,14 @@ const vietnamese = <String, String>{
       'Khóa được lưu trên điện thoại này. Mở khóa điện thoại để điền mã.',
   'Smart OTP is off on this phone. You can turn it on during authenticator setup or replacement, if available.':
       'Smart OTP đang tắt trên điện thoại này. Bạn có thể bật khi thiết lập hoặc đổi ứng dụng xác thực nếu có hỗ trợ.',
-  'Change authenticators or manage recovery codes if available.':
-      'Đổi ứng dụng xác thực hoặc quản lý mã khôi phục nếu được hỗ trợ.',
+  'Switch devices or manage your backup codes.':
+      'Đổi thiết bị xác thực hoặc quản lý mã dự phòng.',
   'Code not accepted. Try a fresh authenticator code or an unused recovery code. If you reached the attempt limit, wait 15 minutes.':
       'Mã chưa được chấp nhận. Hãy thử mã xác thực mới hoặc mã khôi phục chưa dùng. Nếu đã hết số lượt thử, hãy đợi 15 phút.',
-  'Recovery codes and authenticator replacement are unavailable. Keep the device you use to confirm payments.':
-      'Tính năng cấp mã khôi phục và đổi ứng dụng xác thực hiện chưa có. Hãy giữ thiết bị bạn dùng để xác nhận thanh toán.',
+  'Recovery and device changes unavailable':
+      'Chưa hỗ trợ khôi phục mã và đổi thiết bị',
+  'Keep using your current authenticator to confirm transactions.':
+      'Tiếp tục dùng ứng dụng xác thực hiện tại để xác nhận giao dịch.',
   'Save your recovery codes. Losing both the codes and your authenticator can lock you out.':
       'Hãy lưu mã khôi phục. Bạn có thể mất quyền truy cập nếu mất cả mã và ứng dụng xác thực.',
   'Sign in again, then enter the code requested below. If you lost the new recovery codes, create another set.':

@@ -319,17 +319,25 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filled(
-                tooltip: context.tr('Send message'),
-                onPressed: chat.busy ? null : () => _send(),
-                style: IconButton.styleFrom(
-                  minimumSize: const Size.square(48),
-                  backgroundColor: NeneColors.brandDeep,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: NeneColors.line,
-                  disabledForegroundColor: NeneColors.muted,
-                ),
-                icon: const Icon(Icons.arrow_upward_rounded),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _text,
+                builder: (context, value, _) {
+                  final draft = value.text.trim();
+                  return IconButton.filled(
+                    tooltip: context.tr('Send message'),
+                    onPressed: chat.busy || draft.isEmpty || draft.length > 500
+                        ? null
+                        : () => _send(),
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(48),
+                      backgroundColor: NeneColors.brandDeep,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: NeneColors.line,
+                      disabledForegroundColor: NeneColors.muted,
+                    ),
+                    icon: const Icon(Icons.arrow_upward_rounded),
+                  );
+                },
               ),
             ],
           ),
@@ -423,10 +431,9 @@ class _AssistantBubble extends StatelessWidget {
     final month = message.actions.singleOrNull?.month;
     if (month != null &&
         text.startsWith('Open your transaction history for ')) {
-      return context.tr(
-        'Choose an account to see its transactions for {month}.',
-        {'month': month},
-      );
+      return context.tr('View your transactions for {month}.', {
+        'month': month,
+      });
     }
     for (final entry in _fixedReplies.entries) {
       if (text.startsWith(entry.key)) return context.tr(entry.value);
@@ -533,11 +540,12 @@ class _ActionLink extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: enabled ? NeneColors.brandDeep : NeneColors.muted,
-                    size: 19,
-                  ),
+                  if (enabled)
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: NeneColors.brandDeep,
+                      size: 19,
+                    ),
                 ],
               ),
             ),
