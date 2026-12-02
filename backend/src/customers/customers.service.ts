@@ -26,6 +26,7 @@ import type {
 const derive = promisify(scrypt);
 // First-demo choices, not requirements imposed by the assignment.
 const initialAccount = { type: 'checking', currency: 'VND' } as const;
+const customerPageSize = 20;
 const customerColumns =
   'id, email, display_name AS "displayName", phone, address';
 const accountColumns =
@@ -96,18 +97,23 @@ export class CustomersService {
   async search(
     user: CurrentUser,
     query: string,
-  ): Promise<{ customers: Customer[] }> {
+    offset = 0,
+  ): Promise<{ customers: Customer[]; nextOffset: number | null }> {
     this.officer(user);
-    if (!query) return { customers: [] };
-    const customers = await this.database.query<Customer>(
+    const rows = await this.database.query<Customer>(
       `SELECT ${customerColumns} FROM bank.user_profiles
        WHERE role = 'customer' AND status = 'active'
-       AND (strpos(lower(display_name), lower($1)) > 0 OR strpos(lower(coalesce(email, '')), lower($1)) > 0
+       AND ($1 = '' OR strpos(lower(display_name), lower($1)) > 0
+            OR strpos(lower(coalesce(email, '')), lower($1)) > 0
             OR strpos(coalesce(phone, ''), $1) > 0)
-       ORDER BY display_name, id LIMIT 20`,
-      [query],
+       ORDER BY display_name, id LIMIT $2 OFFSET $3`,
+      [query, customerPageSize + 1, offset],
     );
-    return { customers };
+    return {
+      customers: rows.slice(0, customerPageSize),
+      nextOffset:
+        rows.length > customerPageSize ? offset + customerPageSize : null,
+    };
   }
 
   async detail(user: CurrentUser, id: string): Promise<CustomerDetail> {

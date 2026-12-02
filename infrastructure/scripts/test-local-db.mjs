@@ -6,6 +6,7 @@ const containerName = 'supabase_db_nene-local';
 const testFiles = [
   new URL('../supabase/tests/database/identity_access.test.sql', import.meta.url),
   new URL('../supabase/tests/database/customer_accounts.test.sql', import.meta.url),
+  new URL('../supabase/tests/database/auto_demo_cash.test.sql', import.meta.url),
   new URL('../supabase/tests/database/identity_reference.test.sql', import.meta.url),
   new URL('../supabase/tests/database/face_verification.test.sql', import.meta.url),
 ];

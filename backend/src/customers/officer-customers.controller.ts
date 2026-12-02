@@ -15,6 +15,7 @@ import { CustomersService } from './customers.service.js';
 import {
   createInput,
   editInput,
+  searchOffset,
   searchQuery,
   uuid,
 } from './customer.validation.js';
@@ -40,9 +41,17 @@ export class OfficerCustomersController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  search(@Req() request: AuthenticatedRequest, @Query('query') query: unknown) {
+  search(
+    @Req() request: AuthenticatedRequest,
+    @Query('query') query: unknown,
+    @Query('offset') offset: unknown,
+  ) {
     this.customers.officer(request.user);
-    return this.customers.search(request.user, searchQuery(query));
+    return this.customers.search(
+      request.user,
+      searchQuery(query),
+      searchOffset(offset),
+    );
   }
 
   @Get(':id')
