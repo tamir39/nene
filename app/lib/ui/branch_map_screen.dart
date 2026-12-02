@@ -421,16 +421,10 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
   Widget _mapCard(BranchCatalog catalog, List<DemoBranch> nearby) => Container(
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(22),
+      color: NeneColors.surface,
+      borderRadius: BorderRadius.circular(16),
       border: Border.all(color: NeneColors.line),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x12000000),
-          blurRadius: 26,
-          offset: Offset(0, 10),
-        ),
-      ],
+      boxShadow: nenePanelShadow,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -964,10 +958,7 @@ class _OfficeTile extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 2),
-              Text(
-                branch.area,
-                style: const TextStyle(color: NeneColors.muted, fontSize: 13),
-              ),
+              Text(branch.area, style: Theme.of(context).textTheme.bodySmall),
               if (meters != null) ...[
                 const SizedBox(height: 6),
                 Text(

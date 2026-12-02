@@ -269,6 +269,7 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
           label,
           numeric: !recovery,
           hint: '••••••',
+          suffixIcon: NeneClearTextButton(controller: _code, enabled: !_busy),
         ),
       ),
     );
@@ -412,7 +413,7 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
             children: [
               _RecoveryCodeCount(_remaining),
               const Divider(indent: 16, endIndent: 16),
-              _OptionTile(
+              ActionTile(
                 icon: Icons.key_rounded,
                 title: context.tr('Create / replace recovery codes'),
                 body: context.tr('Get new one-time recovery codes.'),
@@ -433,14 +434,14 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
           SecurityPanel(
             padding: EdgeInsets.zero,
             children: [
-              _OptionTile(
+              ActionTile(
                 icon: Icons.phonelink_setup_rounded,
                 title: context.tr('Replace authenticator'),
                 body: context.tr('Use your current authenticator to switch.'),
                 onTap: locked ? null : () => _start('replace'),
               ),
-              const Divider(height: 1, indent: 74),
-              _OptionTile(
+              const Divider(indent: 66, endIndent: 14),
+              ActionTile(
                 icon: Icons.lock_reset_rounded,
                 title: context.tr('Use a recovery code'),
                 body: context.tr('Use a saved code if you lost access.'),
@@ -728,77 +729,6 @@ class _RecoveryCodeCount extends StatelessWidget {
   );
 }
 
-class _OptionTile extends StatelessWidget {
-  const _OptionTile({
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    enabled: onTap != null,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: onTap == null
-                    ? NeneColors.line
-                    : NeneColors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                icon,
-                color: onTap == null ? NeneColors.muted : NeneColors.ink,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    body,
-                    style: const TextStyle(
-                      color: NeneColors.muted,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: 8),
-              const Icon(Icons.chevron_right, color: NeneColors.muted),
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 /// Shown once: numbered cells that can be selected together, never read
 /// aloud by assistive technology (matching the former private label).
 class _RecoveryCodeGrid extends StatelessWidget {
@@ -924,8 +854,10 @@ InputDecoration securityCodeDecoration(
   String label, {
   bool numeric = true,
   String hint = '000000',
+  Widget? suffixIcon,
 }) => InputDecoration(
   labelText: label,
+  suffixIcon: suffixIcon,
   floatingLabelAlignment: numeric
       ? FloatingLabelAlignment.center
       : FloatingLabelAlignment.start,

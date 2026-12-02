@@ -164,39 +164,64 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
             children: [
               _AccountStrip(widget.account),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  IconButton.filledTonal(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final previous = IconButton.filledTonal(
                     tooltip: context.tr('Previous month'),
                     onPressed: _busy ? null : () => _shift(-1),
                     icon: const Icon(Icons.chevron_left_rounded),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: TextField(
-                      controller: _month,
-                      enabled: !_busy,
-                      keyboardType: TextInputType.datetime,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: neneTabularFigures,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: context.tr('Month (YYYY-MM)'),
-                        floatingLabelAlignment: FloatingLabelAlignment.center,
-                      ),
-                      onSubmitted: (_) => _load(),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton.filledTonal(
+                  );
+                  final next = IconButton.filledTonal(
                     tooltip: context.tr('Next month'),
                     onPressed: _busy ? null : () => _shift(1),
                     icon: const Icon(Icons.chevron_right_rounded),
-                  ),
-                ],
+                  );
+                  final field = TextField(
+                    controller: _month,
+                    enabled: !_busy,
+                    keyboardType: TextInputType.datetime,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: neneTabularFigures,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: context.tr('Month (YYYY-MM)'),
+                      floatingLabelAlignment: FloatingLabelAlignment.center,
+                      suffixIcon: NeneClearTextButton(
+                        controller: _month,
+                        enabled: !_busy,
+                      ),
+                    ),
+                    onSubmitted: (_) => _load(),
+                  );
+                  final labelWidth = MediaQuery.textScalerOf(
+                    context,
+                  ).scale(134);
+                  if (constraints.maxWidth < labelWidth + 146) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        field,
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [previous, next],
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      previous,
+                      const SizedBox(width: 4),
+                      Expanded(child: field),
+                      const SizedBox(width: 4),
+                      next,
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 8),
               Wrap(

@@ -129,7 +129,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                         controller: _scroll,
                         padding: EdgeInsets.fromLTRB(
                           20,
-                          empty ? 28 : 4,
+                          empty ? 22 : 4,
                           20,
                           20,
                         ),
@@ -176,9 +176,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                context.tr('Nene assistant'),
-                style: Theme.of(context).textTheme.titleSmall,
+              Semantics(
+                header: true,
+                child: Text(
+                  context.tr('Nene assistant'),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
               ),
             ],
           ),
@@ -291,6 +294,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
                         ),
                   decoration: InputDecoration(
                     labelText: context.tr('Ask Nene'),
+                    suffixIcon: NeneClearTextButton(
+                      controller: _text,
+                      enabled: !chat.busy,
+                    ),
                     fillColor: NeneColors.surfaceSubtle,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14,

@@ -34,6 +34,39 @@ void main() {
     await auth.events.close();
   });
 
+  testWidgets('sign-in clears each credential independently', (tester) async {
+    final auth = FakeAuth();
+    final controller = SessionController(auth: auth, profiles: FakeProfiles());
+    await tester.pumpWidget(
+      NeneApp(controller: controller, banking: FakeBanking()),
+    );
+    final fields = find.byType(TextFormField);
+    final email = fields.at(0);
+    final password = fields.at(1);
+    Finder clearWithin(Finder field) =>
+        find.descendant(of: field, matching: find.byTooltip('Clear text'));
+
+    expect(find.byTooltip('Clear text'), findsNothing);
+    await tester.enterText(email, 'demo@example.test');
+    await tester.enterText(password, 'test-password');
+    await tester.pumpAndSettle();
+    await tester.tap(clearWithin(email));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextFormField>(email).controller!.text, isEmpty);
+    expect(
+      tester.widget<TextFormField>(password).controller!.text,
+      'test-password',
+    );
+    expect(find.byTooltip('Show password'), findsOneWidget);
+    await tester.tap(clearWithin(password));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextFormField>(password).controller!.text, isEmpty);
+    expect(find.byTooltip('Clear text'), findsNothing);
+    expect(auth.signInCount, 0);
+    await tester.pumpWidget(const SizedBox());
+    await auth.events.close();
+  });
+
   testWidgets('officer workspace remains open until sign-out is confirmed', (
     tester,
   ) async {

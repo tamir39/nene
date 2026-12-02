@@ -944,26 +944,33 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
   }
 
   Widget _serviceRow(IconData icon, String title, VoidCallback? onTap) =>
-      ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-        minTileHeight: 48,
-        iconColor: NeneColors.muted,
-        leading: Icon(icon, size: 20),
-        title: Text(
-          context.tr(title),
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w400,
-            letterSpacing: 0,
-            color: onTap == null ? NeneColors.muted : NeneColors.ink,
-          ),
-        ),
-        trailing: onTap == null
-            ? null
-            : const Icon(Icons.chevron_right, size: 17),
-        enabled: onTap != null,
-        onTap: onTap,
-      );
+      _overviewRow(icon, title, onTap: onTap, enabled: onTap != null);
+
+  Widget _overviewRow(
+    IconData icon,
+    String title, {
+    Widget? subtitle,
+    VoidCallback? onTap,
+    bool enabled = true,
+  }) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+    minTileHeight: 48,
+    iconColor: NeneColors.muted,
+    leading: Icon(icon, size: 20),
+    title: Text(
+      context.tr(title),
+      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w400,
+        letterSpacing: 0,
+        color: enabled ? NeneColors.ink : NeneColors.muted,
+      ),
+    ),
+    subtitle: subtitle,
+    trailing: onTap == null ? null : const Icon(Icons.chevron_right, size: 17),
+    enabled: enabled,
+    onTap: onTap,
+  );
 
   Widget _overviewTitle(String title) => Semantics(
     header: true,
@@ -1061,68 +1068,74 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
   Widget _profilePage(UserProfile profile) => WorkspaceContent(
     key: const ValueKey(_Page.profile),
     children: [
-      NenePageIntro(title: context.tr('Your profile')),
-      NeneSurface(
-        tone: NeneSurfaceTone.subtle,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            NeneAvatar(profile.displayName, size: 52),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    profile.displayName,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 3),
-                  SelectableText(
-                    profile.email ?? context.tr('Not provided'),
-                    style: const TextStyle(color: NeneColors.muted),
-                  ),
-                  if (profile.role == AppRole.officer) ...[
-                    const SizedBox(height: 6),
+      _overviewTitle('Your profile'),
+      const SizedBox(height: 16),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              if (MediaQuery.textScalerOf(context).scale(14) <= 21) ...[
+                NeneAvatar(profile.displayName),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      context.tr('Bank officer'),
-                      style: Theme.of(context).textTheme.bodySmall,
+                      profile.displayName,
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
+                    const SizedBox(height: 3),
+                    SelectableText(
+                      profile.email ?? context.tr('Not provided'),
+                      style: _profileDetailStyle,
+                    ),
+                    if (profile.role == AppRole.officer) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        context.tr('Bank officer'),
+                        style: _profileDetailStyle,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-      const SizedBox(height: 20),
-      if (_notice != null) ...[_Message(_notice!), const SizedBox(height: 16)],
+      if (_notice != null) ...[const SizedBox(height: 18), _Message(_notice!)],
       if (profile.role == AppRole.customer) ...[
+        const SizedBox(height: 18),
         SectionTitle(context.tr('Contact information')),
         _actionGroup([
-          ListTile(
-            leading: const Icon(Icons.call_outlined, size: 21),
-            title: Text(context.tr('Phone')),
+          _overviewRow(
+            Icons.call_outlined,
+            'Phone',
             subtitle: SelectableText(
               profile.phone ?? context.tr('Not provided'),
+              style: _profileDetailStyle,
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.location_on_outlined, size: 21),
-            title: Text(context.tr('Address')),
+          _overviewRow(
+            Icons.location_on_outlined,
+            'Address',
             subtitle: SelectableText(
               profile.address ?? context.tr('Not provided'),
+              style: _profileDetailStyle,
             ),
           ),
         ]),
       ],
       if (profile.role == AppRole.customer ||
           widget.onLanguageChanged != null) ...[
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         SectionTitle(context.tr('Settings')),
         _profileSettings(customer: profile.role == AppRole.customer),
       ],
-      const SizedBox(height: 20),
+      const SizedBox(height: 18),
       OutlinedButton.icon(
         onPressed: () => confirmSignOut(context, widget.session.signOut),
         style: OutlinedButton.styleFrom(
@@ -1134,51 +1147,42 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
     ],
   );
 
-  Widget _profileSettings({required bool customer}) => Card(
-    clipBehavior: Clip.antiAlias,
-    child: Column(
-      children: [
-        if (customer)
-          ListTile(
-            leading: const Icon(Icons.edit_outlined),
-            title: Text(context.tr('Edit contact details')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              _flow.clearContactError();
-              _go(_Page.contact);
-            },
-          ),
-        if (customer && widget.security != null) ...[
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.verified_user_outlined),
-            title: Text(context.tr('Transaction security')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _go(_Page.security),
-          ),
-        ],
-        if (customer && widget.identity != null) ...[
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.portrait_outlined),
-            title: Text(context.tr('Identity reference')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _go(_Page.identity),
-          ),
-        ],
-        if (widget.onLanguageChanged case final change?) ...[
-          if (customer) const Divider(),
-          ListTile(
-            leading: const Icon(Icons.language_outlined),
-            title: Text(context.tr('Language')),
-            subtitle: Text(NeneLanguage.of(context).label),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => chooseNeneLanguage(context, change),
-          ),
-        ],
-      ],
-    ),
-  );
+  TextStyle? get _profileDetailStyle =>
+      Theme.of(context).textTheme.bodyMedium?.copyWith(color: NeneColors.muted);
+
+  Widget _profileSettings({required bool customer}) => _actionGroup([
+    if (customer)
+      _overviewRow(
+        Icons.edit_outlined,
+        'Edit contact details',
+        onTap: () {
+          _flow.clearContactError();
+          _go(_Page.contact);
+        },
+      ),
+    if (customer && widget.security != null)
+      _overviewRow(
+        Icons.verified_user_outlined,
+        'Transaction security',
+        onTap: () => _go(_Page.security),
+      ),
+    if (customer && widget.identity != null)
+      _overviewRow(
+        Icons.portrait_outlined,
+        'Identity reference',
+        onTap: () => _go(_Page.identity),
+      ),
+    if (widget.onLanguageChanged case final change?)
+      _overviewRow(
+        Icons.language_outlined,
+        'Language',
+        subtitle: Text(
+          NeneLanguage.of(context).label,
+          style: _profileDetailStyle,
+        ),
+        onTap: () => chooseNeneLanguage(context, change),
+      ),
+  ]);
 
   void _openAssistantAction(AssistantAction action) {
     if (action.activity == AssistantActivity.bills ||
@@ -1721,6 +1725,7 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
                           'The customer signs in with this email.',
                         ),
                         prefixIcon: Icon(Icons.alternate_email_rounded),
+                        suffixIcon: NeneClearTextButton(controller: _email),
                         counterText: '',
                       ),
                       keyboardType: TextInputType.emailAddress,
@@ -1760,17 +1765,24 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
                         labelText: context.tr('Initial password'),
                         helperText: context.tr('Use 12–128 characters.'),
                         prefixIcon: const Icon(Icons.lock_outline_rounded),
-                        suffixIcon: IconButton(
-                          tooltip: _hidePassword
-                              ? context.tr('Show password')
-                              : context.tr('Hide password'),
-                          onPressed: () =>
-                              setState(() => _hidePassword = !_hidePassword),
-                          icon: Icon(
-                            _hidePassword
-                                ? Icons.visibility
-                                : Icons.visibility_off,
-                          ),
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            NeneClearTextButton(controller: _password),
+                            IconButton(
+                              tooltip: _hidePassword
+                                  ? context.tr('Show password')
+                                  : context.tr('Hide password'),
+                              onPressed: () => setState(
+                                () => _hidePassword = !_hidePassword,
+                              ),
+                              icon: Icon(
+                                _hidePassword
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       validator: (value) =>
@@ -2075,6 +2087,10 @@ class _OfficerEditFormState extends State<_OfficerEditForm> {
                     ),
                     helperMaxLines: 4,
                     prefixIcon: Icon(Icons.notes_rounded),
+                    suffixIcon: NeneClearTextButton(
+                      controller: _reason,
+                      enabled: !widget.flow.savingCustomer,
+                    ),
                   ),
                   validator: (value) =>
                       value != null &&
@@ -2127,6 +2143,7 @@ class _ContactFields extends StatelessWidget {
           labelText: context.tr('Phone (optional)'),
           helperText: context.tr('Digits, spaces, +, (, ) or -.'),
           prefixIcon: Icon(Icons.phone_outlined),
+          suffixIcon: NeneClearTextButton(controller: phone, enabled: enabled),
           counterText: '',
         ),
         keyboardType: TextInputType.phone,
@@ -2152,6 +2169,10 @@ class _ContactFields extends StatelessWidget {
         decoration: InputDecoration(
           labelText: context.tr('Address (optional)'),
           prefixIcon: Icon(Icons.home_outlined),
+          suffixIcon: NeneClearTextButton(
+            controller: address,
+            enabled: enabled,
+          ),
         ),
         textInputAction: TextInputAction.next,
         maxLength: 300,
@@ -2178,6 +2199,7 @@ class _NameField extends StatelessWidget {
     decoration: InputDecoration(
       labelText: context.tr('Full name'),
       prefixIcon: Icon(Icons.person_outline_rounded),
+      suffixIcon: NeneClearTextButton(controller: controller, enabled: enabled),
       counterText: '',
     ),
     textInputAction: TextInputAction.next,
@@ -2621,41 +2643,58 @@ class _WorkspaceBodyState extends State<_WorkspaceBody> {
     value:
         Theme.of(context).appBarTheme.systemOverlayStyle ??
         SystemUiOverlayStyle.dark,
-    child: SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          ClipRect(
-            child: AnimatedAlign(
-              alignment: Alignment.bottomCenter,
-              heightFactor: _collapsed ? 0 : 1,
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 160),
-              curve: Curves.easeOut,
-              child: ExcludeFocus(
-                excluding: _collapsed,
-                child: ExcludeSemantics(
-                  excluding: _collapsed,
-                  child: IgnorePointer(
-                    ignoring: _collapsed,
-                    child: SizedBox(
-                      height: widget.header.preferredSize.height,
-                      child: widget.header,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        PositionedDirectional(
+          top: 0,
+          start: 0,
+          end: 0,
+          height: MediaQuery.paddingOf(context).top,
+          child: ColoredBox(
+            color:
+                widget.header.backgroundColor ??
+                Theme.of(context).appBarTheme.backgroundColor ??
+                NeneColors.surface,
+          ),
+        ),
+        SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              ClipRect(
+                child: AnimatedAlign(
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: _collapsed ? 0 : 1,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
+                  curve: Curves.easeOut,
+                  child: ExcludeFocus(
+                    excluding: _collapsed,
+                    child: ExcludeSemantics(
+                      excluding: _collapsed,
+                      child: IgnorePointer(
+                        ignoring: _collapsed,
+                        child: SizedBox(
+                          height: widget.header.preferredSize.height,
+                          child: widget.header,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+              Expanded(
+                child: NotificationListener<UserScrollNotification>(
+                  onNotification: _onUserScroll,
+                  child: widget.child,
+                ),
+              ),
+            ],
           ),
-          Expanded(
-            child: NotificationListener<UserScrollNotification>(
-              onNotification: _onUserScroll,
-              child: widget.child,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }

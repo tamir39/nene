@@ -110,7 +110,7 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
         child: Align(
           alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: nenePageWidth),
               child: Column(
@@ -274,7 +274,6 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
                       muted: true,
                     ),
                   ],
-                  const SizedBox(height: 24),
                 ],
               ),
             ),
@@ -639,6 +638,11 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
             maxLength: 500,
             decoration: InputDecoration(
               labelText: context.tr('Correction reason'),
+              suffixIcon: NeneClearTextButton(
+                controller: _reason,
+                enabled: !blocked,
+                onCleared: () => setState(() {}),
+              ),
               helperText: context.tr('Enter a reason (5–500 characters).'),
               helperMaxLines: 4,
             ),

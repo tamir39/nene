@@ -21,6 +21,12 @@ Unchanged everywhere: synthetic data only, sandbox provider only, transaction-bo
 
 Android app → `https://<render-service>.onrender.com/api/v1` (NestJS on Render) → Supabase cloud (Auth, PostgreSQL through the session pooler, private Storage). VNPay sandbox calls back to the same Render host. Supabase's Data API is disabled; banking tables are reachable only through NestJS.
 
+## Oregon API for Android build 10
+
+Build `1.0.9+10` uses `https://nene-api-oregon.onrender.com/api/v1`. Its NestJS service runs on Render Oregon and uses the existing Singapore Supabase project for Auth, PostgreSQL and private Storage. The region change requires no database migration. Build `1.0.8+9` has the Singapore Render URL compiled in, so the Singapore service remains available for that version during the rollout.
+
+Set `VNPAY_RETURN_URL` to `https://nene-api-oregon.onrender.com/api/v1/payments/vnpay/return` on the Oregon service. The corresponding provider notification URL is `https://nene-api-oregon.onrender.com/api/v1/payments/vnpay/ipn`. Check sign-in and roles, account history, transaction-bound authentication and money posting, Gemini through the Oregon API, and the signed VNPay sandbox return before distributing the Android build. The public `/api/v1/health` endpoint checks process liveness.
+
 ## Setup checklist
 
 Never paste passwords or keys into chat, commits or screenshots.

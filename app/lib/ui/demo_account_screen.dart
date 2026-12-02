@@ -9,7 +9,13 @@ import '../session_controller.dart';
 import 'customer_workspace.dart' show WorkspaceContent;
 import 'nene_brand.dart';
 import 'nene_components.dart'
-    show NeneAvatar, NenePageIntro, NeneSurface, NeneSurfaceTone, SectionTitle;
+    show
+        NeneAvatar,
+        NeneClearTextButton,
+        NenePageIntro,
+        NeneSurface,
+        NeneSurfaceTone,
+        SectionTitle;
 import 'vnd_amount_formatter.dart';
 
 class DemoAccountScreen extends StatefulWidget {
@@ -239,6 +245,10 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                   style: const TextStyle(fontFeatures: neneTabularFigures),
                   decoration: InputDecoration(
                     labelText: context.tr('Sample principal (VND)'),
+                    suffixIcon: NeneClearTextButton(
+                      controller: _principal,
+                      enabled: _editable,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -249,6 +259,10 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                   style: const TextStyle(fontFeatures: neneTabularFigures),
                   decoration: InputDecoration(
                     labelText: context.tr('Term (months)'),
+                    suffixIcon: NeneClearTextButton(
+                      controller: _months,
+                      enabled: _editable,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -259,6 +273,10 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                   style: const TextStyle(fontFeatures: neneTabularFigures),
                   decoration: InputDecoration(
                     labelText: context.tr('First due date (YYYY-MM-DD)'),
+                    suffixIcon: NeneClearTextButton(
+                      controller: _date,
+                      enabled: _editable,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -269,6 +287,10 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                 maxLength: 500,
                 decoration: InputDecoration(
                   labelText: context.tr('Reason for opening'),
+                  suffixIcon: NeneClearTextButton(
+                    controller: _reason,
+                    enabled: _editable,
+                  ),
                 ),
               ),
             ],

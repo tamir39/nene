@@ -12,6 +12,7 @@ import 'nene_components.dart'
     show
         NeneAmount,
         NeneBanner,
+        NeneClearTextButton,
         NenePageIntro,
         NeneSuccessBadge,
         NeneSurface,
@@ -302,7 +303,6 @@ class _PaymentsScreenState extends State<PaymentsScreen>
               ? context.tr('Test payments · No tickets or seats')
               : context.tr('Test payment · No charge'),
         ),
-        const SizedBox(height: 16),
       ],
       if (_busy) ...[
         LinearProgressIndicator(
@@ -479,7 +479,6 @@ class _PaymentsScreenState extends State<PaymentsScreen>
     final preview = _preview!;
     return [
       NenePageIntro(title: context.tr('Ticket details')),
-      const SizedBox(height: 16),
       _Summary(
         service: preview.service,
         rows: [_Row(context.tr('Tickets'), '1 test ticket'), ..._checkoutRows],
@@ -592,6 +591,10 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                 ),
                 decoration: InputDecoration(
                   labelText: context.tr('Authenticator code'),
+                  suffixIcon: NeneClearTextButton(
+                    controller: _code,
+                    enabled: !_busy && !_hidden,
+                  ),
                   helperText: context.tr(
                     'Six digits from your authenticator app',
                   ),
@@ -966,15 +969,15 @@ class _ServiceTile extends StatelessWidget {
     child: Material(
       color: selected ? NeneColors.brandTint : NeneColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           color: selected ? NeneColors.brandDeep : NeneColors.line,
           width: selected ? 1.5 : 1,
         ),
       ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
         child: Padding(
           padding: compact
               ? const EdgeInsets.all(12)
@@ -1006,10 +1009,7 @@ class _ServiceTile extends StatelessWidget {
   Widget _label(BuildContext context) => Text(
     context.tr(_shortName(service)),
     textAlign: compact ? TextAlign.start : TextAlign.center,
-    style: TextStyle(
-      fontSize: 13,
-      height: 1.2,
-      fontWeight: FontWeight.w500,
+    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
       color: selected ? NeneColors.brandDeep : NeneColors.ink,
     ),
   );
@@ -1456,26 +1456,24 @@ class _EmptyState extends StatelessWidget {
   final String title, text;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: Column(
-        children: [
-          _IconBox(icon, size: 48),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: NeneColors.muted, fontSize: 13),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) => NeneSurface(
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+    child: Column(
+      children: [
+        _IconBox(icon, size: 48),
+        const SizedBox(height: 12),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
     ),
   );
 }

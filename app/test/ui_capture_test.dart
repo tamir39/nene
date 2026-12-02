@@ -104,12 +104,15 @@ Future<void> _mount(
   WidgetTester tester,
   UserProfile profile, {
   double height = 844,
+  double statusInset = 0,
   List<BankAccount> accounts = _accounts,
 }) async {
   tester.view.physicalSize = Size(390, height);
   tester.view.devicePixelRatio = 1;
+  tester.view.padding = FakeViewPadding(top: statusInset);
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPadding);
   await _fonts(tester);
   final session = SessionController(
     auth: FakeAuth()
@@ -254,7 +257,7 @@ void main() {
 
   testWidgets('capture customer profile and assistant tabs', (tester) async {
     if (!_capture) return;
-    await _mount(tester, _an);
+    await _mount(tester, _an, statusInset: 32);
     await tester.tap(find.text('Profile'));
     await _shoot(tester, 'customer-profile');
 
@@ -265,7 +268,7 @@ void main() {
   testWidgets('change the display language from Profile settings', (
     tester,
   ) async {
-    await _mount(tester, _an);
+    await _mount(tester, _an, statusInset: 32);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Language'));
@@ -280,6 +283,22 @@ void main() {
     expect(find.text('Nguyễn Văn An'), findsOneWidget);
     if (_capture) await _shoot(tester, 'customer-profile-vi');
 
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    if (_capture) await _shoot(tester, 'customer-profile-vi-large-text');
+    final signOut = find.text('Đăng xuất khỏi Nene');
+    await tester.ensureVisible(signOut);
+    await tester.pumpAndSettle();
+    expect(signOut.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(390, 844);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Trang chủ'));
     await tester.pumpAndSettle();
     expect(find.text('Số dư khả dụng'), findsOneWidget);
@@ -289,7 +308,6 @@ void main() {
 
     tester.view.physicalSize = const Size(320, 640);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     if (_capture) await _shoot(tester, 'customer-home-vi-large-text');

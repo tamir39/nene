@@ -11,6 +11,7 @@ import 'customer_workspace.dart' show WorkspaceContent;
 import 'nene_brand.dart';
 import 'nene_components.dart'
     show
+        NeneClearTextButton,
         NenePageIntro,
         NeneSuccessBadge,
         NeneSurface,
@@ -535,7 +536,6 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
         title: _title,
         description: _review == null ? _intro : null,
       ),
-      const SizedBox(height: 14),
       if (_busy) ...[
         LinearProgressIndicator(
           semanticsLabel: context.tr('Checking confirmation'),
@@ -611,54 +611,56 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
     ],
     if (!_cash && !_interbank) ...[
       const SizedBox(height: 20),
-      SectionTitle(context.tr('Recipient')),
-      TextField(
-        controller: _destination,
-        enabled: !_busy,
-        keyboardType: TextInputType.number,
-        maxLength: 12,
-        style: const TextStyle(
-          letterSpacing: .8,
-          fontFeatures: neneTabularFigures,
-        ),
-        decoration: InputDecoration(
-          labelText: context.tr('Nene account number'),
-          prefixIcon: Icon(Icons.person_outline_rounded),
+      SectionTitle(context.tr('Nene account number')),
+      Semantics(
+        label: context.tr('Nene account number'),
+        child: TextField(
+          controller: _destination,
+          enabled: !_busy,
+          keyboardType: TextInputType.number,
+          maxLength: 12,
+          style: const TextStyle(
+            letterSpacing: .8,
+            fontFeatures: neneTabularFigures,
+          ),
+          decoration: InputDecoration(
+            suffixIcon: NeneClearTextButton(
+              controller: _destination,
+              enabled: !_busy,
+            ),
+          ),
         ),
       ),
     ],
     SizedBox(height: !_cash && !_interbank ? 8 : 20),
-    SectionTitle(context.tr('Amount')),
-    TextField(
-      controller: _amount,
-      enabled: !_busy,
-      keyboardType: TextInputType.number,
-      inputFormatters: const [VndAmountFormatter()],
-      style: const TextStyle(
-        fontSize: 26,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.3,
-        fontFeatures: neneTabularFigures,
-      ),
-      decoration: InputDecoration(
-        labelText: context.tr('Amount in VND'),
-        hintText: '0',
-        suffixText: 'VND',
-        suffixStyle: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: NeneColors.muted,
+    SectionTitle(context.tr('Amount in VND')),
+    Semantics(
+      label: context.tr('Amount in VND'),
+      child: TextField(
+        controller: _amount,
+        enabled: !_busy,
+        keyboardType: TextInputType.number,
+        inputFormatters: const [VndAmountFormatter()],
+        style: const TextStyle(
+          fontSize: 26,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+          fontFeatures: neneTabularFigures,
         ),
-        filled: true,
-        fillColor: NeneColors.surfaceSubtle,
-        helperText: context.tr(
-          _cash
-              ? 'Whole VND only · under 5,000,000 VND'
-              : _send
-              ? 'Whole VND only · up to 50,000,000 VND. Over 10,000,000 VND, or over 20,000,000 VND in a day, needs a face check'
-              : 'Whole VND only',
+        decoration: InputDecoration(
+          hintText: '0',
+          suffixIcon: NeneClearTextButton(controller: _amount, enabled: !_busy),
+          filled: true,
+          fillColor: NeneColors.surfaceSubtle,
+          helperText: context.tr(
+            _cash
+                ? 'Whole VND only · under 5,000,000 VND'
+                : _send
+                ? 'Whole VND only · up to 50,000,000 VND. Over 10,000,000 VND, or over 20,000,000 VND in a day, needs a face check'
+                : 'Whole VND only',
+          ),
+          helperMaxLines: 10,
         ),
-        helperMaxLines: 10,
       ),
     ),
     if (_send && !_enabled && !_busy) ...[
@@ -714,7 +716,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
         child: Column(
           children: [
             for (final (index, item) in _recent.indexed) ...[
-              if (index > 0) const Divider(),
+              if (index > 0) const Divider(indent: 68, endIndent: 16),
               _recentTile(item),
             ],
           ],
@@ -741,11 +743,9 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
             : context.tr('{state} · check before sending again', {
                 'state': item['state'].toString(),
               }),
-        style: const TextStyle(
-          fontSize: 14.5,
-          fontWeight: FontWeight.w600,
-          fontFeatures: neneTabularFigures,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontFeatures: neneTabularFigures),
       ),
       subtitle: Text(
         _interbank && item['receipt'] != null
@@ -986,6 +986,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
           ),
           decoration: InputDecoration(
             labelText: context.tr('Authenticator code'),
+            suffixIcon: NeneClearTextButton(controller: _code, enabled: !_busy),
             floatingLabelBehavior: FloatingLabelBehavior.always,
             floatingLabelAlignment: FloatingLabelAlignment.center,
             hintText: context.tr('6-digit code'),

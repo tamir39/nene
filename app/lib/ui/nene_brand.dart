@@ -119,7 +119,9 @@ ThemeData neneTheme() {
       backgroundColor: NeneColors.surface,
       foregroundColor: NeneColors.ink,
       surfaceTintColor: Colors.transparent,
-      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: NeneColors.surface,
+      ),
       scrolledUnderElevation: 0,
       shape: const Border(bottom: BorderSide(color: NeneColors.line)),
       centerTitle: false,
