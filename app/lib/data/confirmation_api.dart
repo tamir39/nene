@@ -8,6 +8,9 @@ import 'session_owner.dart';
 
 enum CashOperation { deposit, withdrawal }
 
+const _confirmationRequestTimeout = Duration(seconds: 45);
+const _confirmationHandoffTimeout = Duration(seconds: 60);
+
 class ConfirmationApi {
   ConfirmationApi(
     this.security, {
@@ -32,9 +35,10 @@ class ConfirmationApi {
   final bool sendMoney;
   Future<Map<String, dynamic>> _request(
     String token,
-    String path, [
+    String path, {
     Map<String, dynamic>? body,
-  ]) async {
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
     final req =
         http.Request(
             body == null ? 'GET' : 'POST',
@@ -58,7 +62,7 @@ class ConfirmationApi {
           }
           return http.Response.bytes(bytes, response.statusCode);
         })
-        .timeout(const Duration(seconds: 15));
+        .timeout(timeout);
     if ([400, 429].contains(response.statusCode)) {
       throw const SessionMutationRejected();
     }
@@ -140,16 +144,20 @@ class ConfirmationApi {
     String amount, {
     String? destinationBankCode,
   }) => security.owner.execute((s) async {
-    final data = await _request(s.pair.accessToken, 'review', {
-      if (cashOperation != null)
-        'accountId': source
-      else ...{
-        'sourceAccountId': source,
-        'destinationAccountNumber': destination,
-        if (interbank) 'destinationBankCode': destinationBankCode,
+    final data = await _request(
+      s.pair.accessToken,
+      'review',
+      body: {
+        if (cashOperation != null)
+          'accountId': source
+        else ...{
+          'sourceAccountId': source,
+          'destinationAccountNumber': destination,
+          if (interbank) 'destinationBankCode': destinationBankCode,
+        },
+        'amountMinor': amount,
       },
-      'amountMinor': amount,
-    });
+    );
     if (interbank &&
         (data['destinationBankCode'] != destinationBankCode ||
             data['destinationAccountNumber'] != destination ||
@@ -169,7 +177,7 @@ class ConfirmationApi {
   Future<Map<String, dynamic>> recent() =>
       security.owner.execute((s) => _request(s.pair.accessToken, ''));
   Future<Map<String, dynamic>> cancel(String token) => security.owner.execute(
-    (s) => _request(s.pair.accessToken, 'cancel', {'reviewToken': token}),
+    (s) => _request(s.pair.accessToken, 'cancel', body: {'reviewToken': token}),
   );
 
   /// Sends [faceCheckId] when the review needed a face check. Throws
@@ -197,11 +205,16 @@ class ConfirmationApi {
         (s) async {
           final Map<String, dynamic> data;
           try {
-            data = await _request(s.pair.accessToken, 'confirm', {
-              'reviewToken': review['reviewToken'],
-              'code': code,
-              'faceCheckId': ?faceCheckId,
-            });
+            data = await _request(
+              s.pair.accessToken,
+              'confirm',
+              body: {
+                'reviewToken': review['reviewToken'],
+                'code': code,
+                'faceCheckId': ?faceCheckId,
+              },
+              timeout: _confirmationRequestTimeout,
+            );
           } on FaceCheckRequired {
             faceRequired = true;
             rethrow;
@@ -241,6 +254,7 @@ class ConfirmationApi {
             ),
           );
         },
+        timeout: _confirmationHandoffTimeout,
       );
     } on SessionMutationRejected {
       // The session owner reports every authoritative rejection the same way.

@@ -134,12 +134,16 @@ class SessionOwner {
 
   // The queue itself never throws, so an older failed task cannot poison a
   // later explicit login. Timeout invalidates its lease before the queue moves.
-  Future<void> _enqueue(int generation, Future<void> Function() work) {
+  Future<void> _enqueue(
+    int generation,
+    Future<void> Function() work, {
+    Duration? timeout,
+  }) {
     final result = Completer<void>();
     _tail = _tail.then((_) async {
       try {
         _current(generation);
-        await work().timeout(timeout);
+        await work().timeout(timeout ?? this.timeout);
         _current(generation);
         result.complete();
       } on SessionMutationRejected {
@@ -185,8 +189,12 @@ class SessionOwner {
 
   Future<void> exchange(
     HandoffBinding binding,
-    Future<HandoffReply> Function(OwnedSession) perform,
-  ) {
+    Future<HandoffReply> Function(OwnedSession) perform, {
+    Duration? timeout,
+  }) {
+    if (timeout != null && timeout <= Duration.zero) {
+      throw ArgumentError('Invalid timeout.');
+    }
     final origin = _session;
     if (_disposed ||
         origin == null ||
@@ -216,7 +224,7 @@ class SessionOwner {
       _sameOrigin(verified, origin);
       _session = verified;
       _changes.add(null);
-    });
+    }, timeout: timeout);
   }
 
   /// Serialize non-rotating security requests with refresh, and discard late

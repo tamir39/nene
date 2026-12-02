@@ -541,6 +541,42 @@ void main() {
     );
     expect(owner.session, isNull);
   });
+  test(
+    'transfer confirmation handoff outlives the ordinary session timeout',
+    () async {
+      final owner = SessionOwner(
+        Port(),
+        timeout: const Duration(milliseconds: 5),
+      );
+      await owner.signIn('', '');
+      addTearDown(owner.dispose);
+      final api = ConfirmationApi(
+        SecurityApi(
+          baseUrl: Uri.parse('http://localhost/'),
+          owner: owner,
+          client: MockClient((_) async {
+            await Future<void>.delayed(const Duration(milliseconds: 30));
+            return json({
+              'requestId': 'request',
+              'revision': 2,
+              'purpose': 'same-bank-transfer',
+              'accessToken': 'test',
+              'refreshToken': 'test',
+              'state': 'posted',
+              'sent': true,
+              'executionAvailable': true,
+              'replay': false,
+            });
+          }),
+        ),
+        sendMoney: true,
+      );
+
+      await api.confirm(review(), '123456');
+
+      expect(owner.session, isNotNull);
+    },
+  );
   test('delayed review after logout is not delivered to the screen', () async {
     final owner = SessionOwner(Port());
     await owner.signIn('', '');

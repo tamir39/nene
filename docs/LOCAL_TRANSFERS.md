@@ -18,6 +18,8 @@ Choose **Transfer demo funds**, enter the recipient number and amount, review bo
 
 Cancellation/edit revokes an unposted review. A posted transfer cannot be cancelled, edited, reversed or refunded through these routes. Reviews expire after ten minutes; one proof is submitted per review, with the existing thirty-second verification lease and shared code-use/attempt limits. Recent attempts and committed receipts are available after a fresh login. A lost response is **unconfirmed**, never assumed to mean not sent; check the result/history before starting another transfer. No automatic proof resend occurs.
 
+The app allows up to 45 seconds for the confirmation API request and 60 seconds for the serialized Auth-session handoff and validation. This is longer than ordinary API calls because provider challenge, TOTP verification, atomic posting and the returned-session check happen in sequence. A genuinely uncertain result still requires signing in again to check transfer status/history before retrying.
+
 ## Authorization and atomic persistence
 
 The local path has a separate signed policy (`local-vnd-under-5000000-v1`) and stored purpose (`local_transfer`). Preview tokens and preview confirmations cannot authorize it. Review details stay in the signed in-memory token; pre-authorization rows contain security metadata only. Immutable financial details are persisted only after successful verification. The broader lecturer interpretation of pre-authorization intent storage remains open in [TRANSACTION_FLOW.md](TRANSACTION_FLOW.md).
