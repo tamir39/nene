@@ -124,3 +124,15 @@ export function searchQuery(value: unknown): string {
   }
   return value.trim();
 }
+
+export function searchOffset(value: unknown): number {
+  if (value === undefined) return 0;
+  if (
+    typeof value !== 'string' ||
+    !/^(0|[1-9]\d*)$/.test(value) ||
+    !Number.isSafeInteger(Number(value))
+  ) {
+    throw new BadRequestException('Offset must be a nonnegative integer.');
+  }
+  return Number(value);
+}
