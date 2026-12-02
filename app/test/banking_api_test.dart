@@ -152,10 +152,9 @@ void main() {
       );
     });
     final repository = api(client);
-    expect(
-      (await repository.findCustomers('token', 'a+b@example.test')).length,
-      1,
-    );
+    final page = await repository.findCustomers('token', 'a+b@example.test');
+    expect(page.customers, hasLength(1));
+    expect(page.nextOffset, isNull);
     expect(
       (await repository.updateCustomer(
         'token',
@@ -167,6 +166,23 @@ void main() {
       )).displayName,
       'Updated Name',
     );
+  });
+
+  test('customer directory sends its offset and reads the next page', () async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/api/v1/officer/customers');
+      expect(request.url.queryParameters, {'query': '', 'offset': '20'});
+      return http.Response(
+        jsonEncode({
+          'customers': [customerJson()],
+          'nextOffset': 40,
+        }),
+        200,
+      );
+    });
+    final page = await api(client).findCustomers('token', '', offset: 20);
+    expect(page.customers, hasLength(1));
+    expect(page.nextOffset, 40);
   });
 
   test('errors are classified without carrying raw provider text', () async {

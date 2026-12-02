@@ -286,7 +286,9 @@ void main() {
       tester,
       _officer,
       banking: FakeBanking()
-        ..search = (_) => Completer<List<CustomerSummary>>().future,
+        ..search = (query) => query.isEmpty
+            ? Future.value(_results)
+            : Completer<List<CustomerSummary>>().future,
     );
     await _tap(tester, 'Find a customer');
     await tester.enterText(find.byType(TextField), 'Bình');
@@ -409,9 +411,10 @@ void main() {
     );
     await _tap(tester, 'Assistant');
     await tester.enterText(find.byType(TextField), 'deposit');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send message'));
     await tester.pumpAndSettle();
-    await _tap(tester, 'Open demo deposit');
+    await _tap(tester, 'Open deposits');
     await _shoot(tester, 'officer-assistant-accounts');
   });
 }

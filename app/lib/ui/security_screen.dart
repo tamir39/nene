@@ -1,3 +1,5 @@
+import '../l10n/nene_language.dart';
+
 import 'package:flutter/material.dart';
 import '../data/security_api.dart';
 import '../data/session_owner.dart';
@@ -55,15 +57,17 @@ class _SecurityScreenState extends State<SecurityScreen>
     } on SessionMutationRejected {
       if (mounted) {
         setState(
-          () => _message =
-              'That code was not accepted. Check your authenticator and try again.',
+          () => _message = context.tr(
+            'Code not accepted. Try a fresh code. If you reached the attempt limit, wait 15 minutes.',
+          ),
         );
       }
     } catch (_) {
       if (mounted) {
         setState(
-          () => _message =
-              'Unable to confirm this request. Check status. You may need to sign out and sign in again.',
+          () => _message = context.tr(
+            'Check status first. If needed, sign out and back in.',
+          ),
         );
       }
     } finally {
@@ -99,7 +103,9 @@ class _SecurityScreenState extends State<SecurityScreen>
     final code = _code.text.trim();
     _code.clear();
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      setState(() => _message = 'Enter the six-digit authenticator code.');
+      setState(
+        () => _message = context.tr('Enter the six-digit authenticator code.'),
+      );
       return;
     }
     await widget.api.verify(_requestId!, _revision, code);
@@ -130,8 +136,9 @@ class _SecurityScreenState extends State<SecurityScreen>
     if (code == null) {
       if (mounted) {
         setState(
-          () => _message =
-              'Smart OTP was not turned on. Try again, or add the setup key to an authenticator app.',
+          () => _message = context.tr(
+            'Couldn’t turn on Smart OTP. Try again or use an authenticator app.',
+          ),
         );
       }
       return;
@@ -161,18 +168,20 @@ class _SecurityScreenState extends State<SecurityScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Turn off Smart OTP?'),
-        content: const Text(
-          'This removes the key from this phone. Do this only if the same key is also in an authenticator app. Otherwise this account can no longer confirm payments, unless replacing the authenticator is available in Manage authenticator and recovery.',
+        title: Text(context.tr('Turn off Smart OTP?')),
+        content: Text(
+          context.tr(
+            'This removes the key from this phone. Make sure you have the same key in an authenticator app so you can confirm payments.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep Smart OTP'),
+            child: Text(context.tr('Keep Smart OTP')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Turn off'),
+            child: Text(context.tr('Turn off')),
           ),
         ],
       ),
@@ -186,54 +195,57 @@ class _SecurityScreenState extends State<SecurityScreen>
 
   /// The current state in words, with an icon and tone that match it.
   Widget _status(bool setup) {
-    if (_state == 'ready') {
-      return SecurityStatusCard(
-        icon: Icons.verified_user_rounded,
-        tone: SecurityTone.positive,
-        title: 'Authenticator ready',
-        body: _smartOn
-            ? 'Each payment and transfer asks for a code. On this phone, Smart OTP fills it after your fingerprint or screen lock. Keep this phone safe: the Smart OTP key stays on it.'
-            : 'Each payment and transfer now asks for a code from this app. Keep it safe, and save recovery codes where they are offered.',
-      );
-    }
-    if (_state == 'not_set_up') {
-      return const SecurityStatusCard(
-        icon: Icons.gpp_maybe_outlined,
-        tone: SecurityTone.warning,
-        title: 'Authenticator not set up',
-      );
-    }
-    if (setup) {
-      return const SecurityStatusCard(
-        icon: Icons.hourglass_top_rounded,
-        tone: SecurityTone.neutral,
-        title: 'Setup in progress',
-        body: 'Finish the steps below to link your authenticator.',
-      );
-    }
-    if (_state == 'loading') {
-      return const SecurityStatusCard(
-        icon: Icons.shield_outlined,
-        tone: SecurityTone.neutral,
-        title: 'Checking your authenticator',
-      );
-    }
-    if (_state == 'restricted') {
-      return const SecurityStatusCard(
-        icon: Icons.report_gmailerrorred_rounded,
-        tone: SecurityTone.danger,
-        title: 'Security needs attention',
-        body: 'Continue an existing security change below.',
-      );
-    }
-    // Blocked, or pending after this screen lost its setup key: the backend
-    // offers a fresh setup once the paused one expires or the session changes.
-    return const SecurityStatusCard(
-      icon: Icons.report_gmailerrorred_rounded,
-      tone: SecurityTone.danger,
-      title: 'Setup paused',
-      body:
-          'Too many attempts, or the setup was interrupted. Wait up to 10 minutes, then tap Check status to start again.',
+    final (icon, tone, title, description) = switch (_state) {
+      'ready' => (
+        Icons.verified_user_rounded,
+        SecurityTone.positive,
+        'Authenticator ready',
+        _smartOn
+            ? 'Use your fingerprint or screen lock to fill payment codes. Your key stays on this phone.'
+            : 'Use your authenticator to confirm payments. Save recovery codes if available.',
+      ),
+      'not_set_up' => (
+        Icons.gpp_maybe_outlined,
+        SecurityTone.warning,
+        'Authenticator not set up',
+        null,
+      ),
+      'pending' when setup => (
+        Icons.hourglass_top_rounded,
+        SecurityTone.neutral,
+        'Setup in progress',
+        'Finish setup below.',
+      ),
+      'loading' => (
+        Icons.shield_outlined,
+        SecurityTone.neutral,
+        'Checking your authenticator',
+        null,
+      ),
+      'restricted' => (
+        Icons.report_gmailerrorred_rounded,
+        SecurityTone.danger,
+        'Security needs attention',
+        'Continue your security change below.',
+      ),
+      // An abandoned setup can be restarted after it expires or the session changes.
+      _ => (
+        Icons.report_gmailerrorred_rounded,
+        SecurityTone.danger,
+        'Setup paused',
+        'Wait up to 10 minutes, then tap Check status to restart setup.',
+      ),
+    };
+    return SecurityStatusCard(
+      icon: icon,
+      tone: tone,
+      title: context.tr(title),
+      body: description == null ? null : context.tr(description),
+      footer: TextButton.icon(
+        onPressed: _busy ? null : _load,
+        icon: const Icon(Icons.refresh_rounded, size: 18),
+        label: Text(context.tr('Check status')),
+      ),
     );
   }
 
@@ -251,17 +263,17 @@ class _SecurityScreenState extends State<SecurityScreen>
     final setup = _state == 'pending' && _secret != null;
     return WorkspaceContent(
       children: [
-        Text(
-          'Transaction security',
-          style: Theme.of(context).textTheme.headlineMedium,
+        NenePageIntro(
+          title: context.tr('Transaction security'),
+          description: context.tr(
+            'Use an authenticator to confirm transfers and payments.',
+          ),
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'Set up an authenticator for future transaction confirmation. Setup does not approve a payment.',
-          style: TextStyle(color: NeneColors.muted),
+        const SizedBox(height: 12),
+        SecurityProgressSlot(
+          busy: _busy,
+          label: context.tr('Checking authenticator'),
         ),
-        const SizedBox(height: 16),
-        SecurityProgressSlot(busy: _busy, label: 'Checking authenticator'),
         const SizedBox(height: 12),
         _status(setup),
         if (_message != null) ...[
@@ -270,74 +282,82 @@ class _SecurityScreenState extends State<SecurityScreen>
         ],
         if (_state == 'not_set_up') ...[
           const SizedBox(height: 24),
-          const SectionTitle('Before you start'),
-          const SecurityPanel(
+          SectionTitle(context.tr('Before you start')),
+          SecurityPanel(
             children: [
               _Hint(
                 Icons.schedule_rounded,
-                'Sign in within the last five minutes before starting.',
+                context.tr('Start within five minutes of signing in.'),
               ),
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
               _Hint(
                 Icons.phonelink_lock_rounded,
-                'In your authenticator app, choose a time-based code.',
+                context.tr(
+                  'Choose a time-based code in your authenticator app.',
+                ),
               ),
             ],
           ),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _busy ? null : _start,
-            child: const Text('Set up authenticator'),
+            child: Text(context.tr('Set up authenticator')),
           ),
         ] else if (setup) ...[
           if (_smartAvailable && !_hidden) ...[
             const SizedBox(height: 24),
-            const SectionTitle('Quickest: Smart OTP on this phone'),
+            const SectionTitle('Smart OTP'),
             SecurityPanel(
               children: [
-                const _Hint(
+                _Hint(
                   Icons.fingerprint_rounded,
-                  'Nene keeps the key on this phone and fills each code after your fingerprint or screen lock.',
+                  context.tr(
+                    'Your key stays on this phone. Unlock it to fill each code.',
+                  ),
                 ),
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: _busy ? null : _smartSetup,
                   icon: const Icon(Icons.fingerprint_rounded),
-                  label: const Text('Use Smart OTP on this phone'),
+                  label: Text(context.tr('Use Smart OTP on this phone')),
                 ),
               ],
             ),
           ],
           const SizedBox(height: 24),
           SectionTitle(
-            _smartAvailable
-                ? 'Or link an authenticator app'
-                : 'Link your authenticator',
+            context.tr(
+              _smartAvailable
+                  ? 'Or link an authenticator app'
+                  : 'Link your authenticator',
+            ),
           ),
           SecurityPanel(
             children: [
-              const SecurityStep(
+              SecurityStep(
                 number: 1,
-                title: 'Open your authenticator app',
-                body: 'Add an account named Nene with a time-based code.',
+                title: context.tr('Open your authenticator app'),
+                body: context.tr('Add Nene as a time-based account.'),
               ),
               const SizedBox(height: 22),
               SecurityStep(
                 number: 2,
-                title: 'Enter this setup key',
-                body: 'Press and hold to copy it. Keep the key private.',
+                title: context.tr('Enter this setup key'),
+                body: context.tr('Press and hold to copy. Keep it private.'),
                 child: _hidden
                     ? const SecurityHiddenNotice()
                     : SecurityKeyBlock(
                         secret: _secret!,
-                        semanticsLabel: 'Private authenticator setup key',
+                        semanticsLabel: context.tr(
+                          'Private authenticator setup key',
+                        ),
                       ),
               ),
               const SizedBox(height: 22),
               SecurityStep(
                 number: 3,
-                title: 'Enter the 6-digit code',
-                body: 'Type the code your authenticator shows for Nene.',
+                title: context.tr('Enter the 6-digit code'),
+                body: context.tr('Use the code shown for Nene.'),
                 child: _hidden
                     ? null
                     : TextField(
@@ -347,7 +367,7 @@ class _SecurityScreenState extends State<SecurityScreen>
                         textAlign: TextAlign.center,
                         style: securityCodeStyle(),
                         decoration: securityCodeDecoration(
-                          'Authenticator code',
+                          context.tr('Authenticator code'),
                         ),
                       ),
               ),
@@ -356,7 +376,7 @@ class _SecurityScreenState extends State<SecurityScreen>
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _busy || _hidden ? null : _verify,
-            child: const Text('Verify setup'),
+            child: Text(context.tr('Verify setup')),
           ),
         ],
         if (_state == 'ready' && _smartAvailable) ...[
@@ -368,9 +388,11 @@ class _SecurityScreenState extends State<SecurityScreen>
                 _smartOn
                     ? Icons.fingerprint_rounded
                     : Icons.phonelink_lock_rounded,
-                _smartOn
-                    ? 'Smart OTP is on for this phone.'
-                    : 'Smart OTP is off on this phone. It can be chosen when an authenticator is first set up, or by replacing the authenticator where Manage authenticator and recovery offers it.',
+                context.tr(
+                  _smartOn
+                      ? 'Smart OTP is on for this phone.'
+                      : 'Smart OTP is off on this phone. You can turn it on during authenticator setup or replacement, if available.',
+                ),
               ),
               if (_smartOn) ...[
                 const SizedBox(height: 8),
@@ -378,7 +400,7 @@ class _SecurityScreenState extends State<SecurityScreen>
                   alignment: Alignment.centerLeft,
                   child: TextButton(
                     onPressed: _busy ? null : _smartOff,
-                    child: const Text('Turn off Smart OTP on this phone'),
+                    child: Text(context.tr('Turn off Smart OTP on this phone')),
                   ),
                 ),
               ],
@@ -387,19 +409,11 @@ class _SecurityScreenState extends State<SecurityScreen>
         ],
         if (['ready', 'restricted'].contains(_state)) ...[
           const SizedBox(height: 24),
-          const SectionTitle('More options'),
+          SectionTitle(context.tr('More options')),
           _ManageTile(
             onTap: _busy ? null : () => setState(() => _manage = true),
           ),
         ],
-        const SizedBox(height: 16),
-        Center(
-          child: TextButton.icon(
-            onPressed: _busy ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Check status'),
-          ),
-        ),
       ],
     );
   }
@@ -417,10 +431,10 @@ class _Hint extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: NeneColors.pale,
+          color: NeneColors.surfaceSubtle,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Icon(icon, color: NeneColors.action, size: 20),
+        child: Icon(icon, color: NeneColors.ink, size: 20),
       ),
       const SizedBox(width: 14),
       Expanded(child: Text(text)),
@@ -453,21 +467,23 @@ class _ManageTile extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: onTap == null ? NeneColors.line : NeneColors.pale,
+                  color: onTap == null
+                      ? NeneColors.line
+                      : NeneColors.surfaceSubtle,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
                   Icons.manage_accounts_outlined,
-                  color: onTap == null ? NeneColors.muted : NeneColors.action,
+                  color: onTap == null ? NeneColors.muted : NeneColors.ink,
                 ),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Manage authenticator and recovery',
+                      context.tr('Manage transaction codes'),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -475,14 +491,16 @@ class _ManageTile extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Replace the authenticator or manage recovery codes, where this server offers them.',
+                      context.tr('Switch devices or manage your backup codes.'),
                       style: TextStyle(color: NeneColors.muted, fontSize: 13),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              const Icon(Icons.chevron_right, color: NeneColors.muted),
+              if (onTap != null) ...[
+                const SizedBox(width: 8),
+                const Icon(Icons.chevron_right, color: NeneColors.muted),
+              ],
             ],
           ),
         ),

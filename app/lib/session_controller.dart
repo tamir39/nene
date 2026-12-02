@@ -52,6 +52,8 @@ class SessionController extends ChangeNotifier {
   bool _disposed = false;
   int _revision = 0;
   int _profileRequest = 0;
+  Future<bool>? _resumeRefresh;
+  bool get isSigningIn => _signingIn;
   int get generation => _revision;
 
   /// Capture the session before a request, and discard its result after any
@@ -60,6 +62,8 @@ class SessionController extends ChangeNotifier {
     Future<T> Function(String token) operation, {
     required AppRole role,
   }) async {
+    final refresh = _resumeRefresh;
+    if (refresh != null) await refresh;
     final revision = _revision;
     final userId = _auth.userId;
     final token = _auth.accessToken;
@@ -84,14 +88,43 @@ class SessionController extends ChangeNotifier {
         throw const SessionChangedException();
       }
       if (error.failure == ApiFailure.unauthorized) {
-        await signOut();
-        if (!_disposed) {
-          message = 'Your session has expired. Please sign in again.';
-          _notify();
+        final refresh = _resumeRefresh;
+        if (refresh != null) await refresh;
+        if (!_isCurrent(revision, userId)) {
+          throw const SessionChangedException();
+        }
+        if (token == _auth.accessToken) {
+          await signOut();
+          if (!_disposed) {
+            message = 'Your session has expired. Please sign in again.';
+            _notify();
+          }
         }
       }
       rethrow;
     }
+  }
+
+  void pause() {
+    _profileRequest++;
+    if (_auth case final ForegroundAuth lifecycle) lifecycle.pause();
+  }
+
+  Future<void> resume() async {
+    if (_disposed) return;
+    if (_auth case final ForegroundAuth lifecycle) {
+      _profileRequest++;
+      final refresh = lifecycle.resume();
+      _resumeRefresh = refresh;
+      try {
+        // A successful rotation emits an Auth change, which revalidates the
+        // profile. An unsuccessful rotation must not reuse the expired pair.
+        if (await refresh) return;
+      } finally {
+        if (identical(_resumeRefresh, refresh)) _resumeRefresh = null;
+      }
+    }
+    await revalidateProfile();
   }
 
   void acceptOwnProfile(UserProfile updated) {
@@ -175,6 +208,7 @@ class SessionController extends ChangeNotifier {
       }
     } finally {
       _signingIn = false;
+      _notify();
     }
   }
 

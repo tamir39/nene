@@ -1,4 +1,5 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/nene_ivory" />
+    <background android:drawable="@color/nene_launcher_background" />
     <foreground android:drawable="@drawable/nene_foreground" />
+    <monochrome android:drawable="@drawable/nene_foreground" />
 </adaptive-icon>

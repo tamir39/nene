@@ -1,11 +1,11 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="432" android:viewportHeight="432">
-    <path android:fillColor="#F8F7F2" android:pathData="M0,0H432V432H0Z" />
-    <group android:scaleX="0.75" android:scaleY="0.75"
-        android:translateX="96" android:translateY="96">
-        <path android:fillColor="#4C929E" android:pathData="M8,92Q8,68 34,61L239,7Q278,-3 278,39V78L155,118Q55,86 8,92Z" />
-        <path android:fillColor="#F6C9A5" android:pathData="M168,125L282,86Q306,78 306,102V145Q236,143 168,125Z" />
-        <path android:fillColor="#4C929E" android:pathData="M4,120Q4,102 25,107C98,115 173,156 302,159Q320,159 320,181V267Q320,320 269,320H55Q4,320 4,269Z" />
+    <path android:fillColor="@color/nene_launcher_background" android:pathData="M88,0H344Q432,0 432,88V344Q432,432 344,432H88Q0,432 0,344V88Q0,0 88,0Z" />
+    <group android:scaleX="0.8" android:scaleY="0.8"
+        android:translateX="88" android:translateY="88">
+        <path android:fillColor="@color/nene_teal" android:pathData="M8,92Q8,68 34,61L239,7Q278,-3 278,39V78L155,118Q55,86 8,92Z" />
+        <path android:fillColor="@color/nene_apricot" android:pathData="M168,125L282,86Q306,78 306,102V145Q236,143 168,125Z" />
+        <path android:fillColor="@color/nene_teal" android:pathData="M4,120Q4,102 25,107C98,115 173,156 302,159Q320,159 320,181V267Q320,320 269,320H55Q4,320 4,269Z" />
     </group>
 </vector>

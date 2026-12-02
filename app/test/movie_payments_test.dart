@@ -145,7 +145,7 @@ void main() {
         return fixture.json({'orders': <Map<String, dynamic>>[]});
       });
       await fixture.showScreen(tester, api, movies: true);
-      expect(find.text('Demo electricity bill'), findsNothing);
+      expect(find.text('Electricity bill'), findsNothing);
       await selectMovie(tester);
       expect(find.text('Preview only'), findsOneWidget);
       expect(find.textContaining('creates no order'), findsOneWidget);
@@ -205,19 +205,17 @@ void main() {
       await selectMovie(tester);
       expect(confirms, 0);
       await fixture.tap(tester, 'Continue to secure checkout');
-      expect(find.text('Review sandbox checkout'), findsOneWidget);
+      expect(find.text('Review payment'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '123456');
-      await fixture.tap(tester, 'Confirm sandbox checkout');
+      await fixture.tap(tester, 'Confirm test payment');
       expect(confirms, 1);
       expect(opens, 0);
-      await fixture.tap(tester, 'Open VNPay sandbox');
+      await fixture.tap(tester, 'Open VNPay');
       expect(opens, 1);
       await fixture.tap(tester, 'Check payment status');
-      expect(find.text('Sandbox payment successful'), findsOneWidget);
+      expect(find.text('Test payment complete'), findsOneWidget);
       expect(
-        find.textContaining(
-          'No real ticket, seat reservation or cinema admission was issued.',
-        ),
+        find.textContaining('No real ticket or seat was issued.'),
         findsOneWidget,
       );
       await tester.pumpWidget(const SizedBox());
@@ -272,6 +270,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await chat.tap(tester, 'Services');
       await chat.tap(tester, 'Movies');
       expect(
         tester.widget<PaymentsScreen>(find.byType(PaymentsScreen)).movies,
@@ -284,7 +283,7 @@ void main() {
         tester.widget<PaymentsScreen>(find.byType(PaymentsScreen)).movies,
         isFalse,
       );
-      expect(find.text('Demo movie ticket · matinee'), findsNothing);
+      expect(find.text('Matinee ticket'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );

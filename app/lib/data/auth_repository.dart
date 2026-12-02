@@ -4,24 +4,42 @@ import 'session_owner.dart';
 
 /// App entry point uses this owner; the legacy adapter is retained for SDK
 /// regression fixtures only and is never constructed by main.
-class OwnedAuthRepository implements AuthRepository {
-  OwnedAuthRepository(this.owner) {
+class OwnedAuthRepository implements AuthRepository, ForegroundAuth {
+  OwnedAuthRepository(this.owner, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now {
     _timer = Timer.periodic(const Duration(seconds: 30), (_) {
-      final session = owner.session;
-      if (session != null &&
-          session.expiresAt.difference(DateTime.now()).inMinutes < 3 &&
-          !_refreshing) {
-        _refreshing = true;
-        owner
-            .refresh()
-            .catchError((Object _) {})
-            .whenComplete(() => _refreshing = false);
-      }
+      if (_foreground) unawaited(_refreshIfNeeded());
     });
   }
   final SessionOwner owner;
+  final DateTime Function() _clock;
   late final Timer _timer;
-  bool _refreshing = false;
+  bool _foreground = true;
+  Future<bool>? _refreshing;
+
+  @override
+  void pause() => _foreground = false;
+
+  @override
+  Future<bool> resume() {
+    _foreground = true;
+    return _refreshIfNeeded();
+  }
+
+  Future<bool> _refreshIfNeeded() {
+    final pending = _refreshing;
+    if (pending != null) return pending;
+    final session = owner.session;
+    if (session == null ||
+        session.expiresAt.difference(_clock()) >= const Duration(minutes: 3)) {
+      return Future.value(false);
+    }
+    return _refreshing = owner
+        .refresh()
+        .then((_) => true, onError: (Object _) => true)
+        .whenComplete(() => _refreshing = null);
+  }
+
   @override
   String? get userId => owner.session?.userId;
   @override
@@ -45,6 +63,14 @@ abstract interface class AuthRepository {
   Stream<void> get changes;
   Future<void> signIn(String email, String password);
   Future<void> signOut();
+}
+
+/// Pause periodic refresh while Android can suspend networking.
+abstract interface class ForegroundAuth {
+  void pause();
+
+  /// Returns whether Auth refresh was attempted instead of using the old token.
+  Future<bool> resume();
 }
 
 class SupabaseAuthRepository implements AuthRepository {

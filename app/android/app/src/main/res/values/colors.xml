@@ -1,3 +1,6 @@
 <resources>
-    <color name="nene_ivory">#F8F7F2</color>
+    <color name="nene_background">#FFFFFF</color>
+    <color name="nene_launcher_background">#EEF7F5</color>
+    <color name="nene_teal">#4C929E</color>
+    <color name="nene_apricot">#F6C9A5</color>
 </resources>

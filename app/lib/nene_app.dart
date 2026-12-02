@@ -8,14 +8,19 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/banking_repository.dart';
 import 'data/face_check.dart';
 import 'data/identity_repository.dart';
 import 'data/reference_photo_source.dart';
+import 'l10n/nene_language.dart';
 import 'session_controller.dart';
 import 'ui/customer_workspace.dart';
+import 'ui/language_dialog.dart';
 import 'ui/nene_brand.dart';
+import 'ui/nene_components.dart' show NeneSurface;
+import 'ui/sign_out_dialog.dart';
 
 class NeneApp extends StatefulWidget {
   const NeneApp({
@@ -31,6 +36,7 @@ class NeneApp extends StatefulWidget {
     this.history,
     this.branches,
     this.assistant,
+    this.languagePreference,
     this.onDispose,
   }) : assert((controller == null) == (banking == null));
 
@@ -45,6 +51,7 @@ class NeneApp extends StatefulWidget {
   final AccountHistoryApi? history;
   final BranchesApi? branches;
   final AssistantApi? assistant;
+  final NeneLanguagePreference? languagePreference;
   final VoidCallback? onDispose;
 
   @override
@@ -52,18 +59,34 @@ class NeneApp extends StatefulWidget {
 }
 
 class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
+  NeneLanguage? _language;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_restoreLanguage());
     unawaited(widget.controller?.loadProfile());
+  }
+
+  Future<void> _restoreLanguage() async {
+    final saved = await widget.languagePreference?.load();
+    if (mounted && _language == null && saved != null) {
+      setState(() => _language = saved);
+    }
+  }
+
+  void _setLanguage(NeneLanguage language) {
+    setState(() => _language = language);
+    unawaited(widget.languagePreference?.save(language));
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        widget.controller?.status == SessionStatus.ready) {
-      unawaited(widget.controller?.revalidateProfile());
+    if (state == AppLifecycleState.resumed) {
+      unawaited(widget.controller?.resume());
+    } else {
+      widget.controller?.pause();
     }
   }
 
@@ -82,13 +105,28 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
       title: 'Nene',
       debugShowCheckedModeBanner: false,
       theme: neneTheme(),
+      locale: _language?.locale,
+      supportedLocales: [
+        for (final language in NeneLanguage.values) language.locale,
+      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: controller == null
           ? const _SetupUnavailable()
           : ListenableBuilder(
               listenable: controller,
               builder: (context, _) => switch (controller.status) {
-                SessionStatus.signedOut => SignInScreen(controller: controller),
-                SessionStatus.loading => const _SessionLoading(),
+                SessionStatus.signedOut => SignInScreen(
+                  controller: controller,
+                  onLanguageChanged: _setLanguage,
+                ),
+                SessionStatus.loading =>
+                  controller.isSigningIn
+                      ? SignInScreen(
+                          controller: controller,
+                          onLanguageChanged: _setLanguage,
+                          isLoading: true,
+                        )
+                      : const _SessionLoading(),
                 SessionStatus.ready => CustomerWorkspace(
                   key: ValueKey(controller.generation),
                   session: controller,
@@ -102,6 +140,7 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
                   history: widget.history,
                   branches: widget.branches,
                   assistant: widget.assistant,
+                  onLanguageChanged: _setLanguage,
                 ),
                 SessionStatus.unavailable => _ProfileUnavailable(
                   controller: controller,
@@ -124,13 +163,13 @@ class _SetupUnavailable extends StatelessWidget {
         const _StateIcon(Icons.cloud_off_rounded),
         const SizedBox(height: 20),
         Text(
-          'Nene is unavailable',
+          context.tr('Nene is unavailable'),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 10),
-        const Text(
-          'This build is not ready to connect. Please contact the project team.',
+        Text(
+          context.tr('Try opening Nene again in a moment.'),
           textAlign: TextAlign.center,
           style: TextStyle(color: NeneColors.muted),
         ),
@@ -143,36 +182,57 @@ class _SessionLoading extends StatelessWidget {
   const _SessionLoading();
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-    body: _Content(
-      children: [
-        Center(child: NeneLogo(size: 52)),
-        SizedBox(height: 44),
-        Center(
-          child: SizedBox.square(
-            dimension: 36,
-            child: CircularProgressIndicator(
-              strokeWidth: 3.5,
-              strokeCap: StrokeCap.round,
-              backgroundColor: NeneColors.pale,
-              semanticsLabel: 'Please wait',
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.dark,
+    child: Scaffold(
+      backgroundColor: NeneColors.surface,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [NeneColors.brandTint, NeneColors.surface],
+                    ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(14),
+                    child: NeneLoadingMark(),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    context.tr('Loading Nene…'),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        SizedBox(height: 18),
-        Text(
-          'Please wait…',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: NeneColors.muted, fontSize: 15),
-        ),
-      ],
+      ),
     ),
   );
 }
 
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.controller});
+  const SignInScreen({
+    super.key,
+    required this.controller,
+    this.onLanguageChanged,
+    this.isLoading = false,
+  });
   final SessionController controller;
+  final ValueChanged<NeneLanguage>? onLanguageChanged;
+  final bool isLoading;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -199,307 +259,150 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _SignInHeader(),
-              _SignInColumn(
-                padding: EdgeInsets.fromLTRB(24, 4, 24, 24 + bottomInset),
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Welcome back',
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Sign in with the details provided by your bank officer.',
-                        style: TextStyle(color: NeneColors.muted),
-                      ),
-                      const SizedBox(height: 24),
-                      TextFormField(
-                        controller: _email,
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          prefixIcon: Icon(Icons.mail_outline_rounded),
-                        ),
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.username],
-                        autocorrect: false,
-                        validator: (value) =>
-                            value != null &&
-                                RegExp(
-                                  r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                                ).hasMatch(value.trim())
-                            ? null
-                            : 'Enter a valid email address.',
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _password,
-                        obscureText: _hidePassword,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        autofillHints: const [AutofillHints.password],
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _submit(),
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline_rounded),
-                          suffixIcon: IconButton(
-                            tooltip: _hidePassword
-                                ? 'Show password'
-                                : 'Hide password',
-                            icon: Icon(
-                              _hidePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                            onPressed: () =>
-                                setState(() => _hidePassword = !_hidePassword),
-                          ),
-                        ),
-                        validator: (value) => value != null && value.isNotEmpty
-                            ? null
-                            : 'Enter your password.',
-                      ),
-                      if (widget.controller.message != null) ...[
-                        const SizedBox(height: 16),
-                        _ErrorNotice(widget.controller.message!),
-                      ],
-                      const SizedBox(height: 28),
-                      FilledButton(
-                        onPressed: _submit,
-                        child: const Text('Sign in'),
-                      ),
-                      const SizedBox(height: 28),
-                      const Row(
-                        children: [
-                          _StateIcon(Icons.support_agent_rounded, size: 40),
-                          SizedBox(width: 14),
-                          Expanded(
-                            child: Text(
-                              'Need access? A bank officer can help you get started.',
-                              style: TextStyle(color: NeneColors.muted),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 28),
-                      const Text.rich(
-                        TextSpan(
-                          children: [
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: EdgeInsets.only(right: 6),
-                                child: Icon(
-                                  Icons.school_outlined,
-                                  size: 16,
-                                  color: NeneColors.muted,
-                                ),
-                              ),
-                            ),
-                            TextSpan(
-                              text: 'Educational banking project · Demo only',
-                            ),
-                          ],
-                        ),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: NeneColors.muted),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+    final text = Theme.of(context).textTheme;
+    final form = Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextFormField(
+            controller: _email,
+            decoration: InputDecoration(
+              labelText: context.tr('Email'),
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+            ),
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.username],
+            autocorrect: false,
+            validator: (value) =>
+                value != null &&
+                    RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value.trim())
+                ? null
+                : context.tr('Enter a valid email address.'),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Keeps sign-in content in one readable column on wide screens.
-class _SignInColumn extends StatelessWidget {
-  const _SignInColumn({required this.padding, required this.child});
-  final EdgeInsetsGeometry padding;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.topCenter,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 488),
-      child: Padding(padding: padding, child: child),
-    ),
-  );
-}
-
-/// Full-width brand band that runs behind the status bar. Its last strip is
-/// the white sheet's rounded top edge, so the form appears to overlap it.
-class _SignInHeader extends StatelessWidget {
-  const _SignInHeader();
-
-  static const _sheetRadius = 28.0;
-  static const _padding = EdgeInsets.fromLTRB(24, 20, 24, 32);
-
-  @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    // About 37% of the screen; larger text simply makes the band taller.
-    final content =
-        media.size.height * .37 -
-        _sheetRadius -
-        media.padding.top -
-        _padding.vertical;
-    return Stack(
-      children: [
-        // Stops a pixel short so no gradient edge shows under the sheet.
-        const Positioned.fill(
-          bottom: 1,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [NeneColors.action, NeneColors.deep],
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _password,
+            obscureText: _hidePassword,
+            autocorrect: false,
+            enableSuggestions: false,
+            autofillHints: const [AutofillHints.password],
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: context.tr('Password'),
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
+              suffixIcon: IconButton(
+                tooltip: _hidePassword
+                    ? context.tr('Show password')
+                    : context.tr('Hide password'),
+                iconSize: 20,
+                icon: Icon(
+                  _hidePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () => setState(() => _hidePassword = !_hidePassword),
               ),
             ),
+            validator: (value) => value != null && value.isNotEmpty
+                ? null
+                : context.tr('Enter your password.'),
           ),
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SafeArea(
-              bottom: false,
-              child: _SignInColumn(
-                padding: _padding,
-                // Brand copy is already display-sized; cap its growth so the
-                // form stays near the first screen at very large text.
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.3,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: content < 0 ? 0 : content,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const _WhiteLogo(),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 28),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'A little clarity, every day',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: .8),
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  letterSpacing: .2,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Your money.\nWithin reach.',
-                                style: Theme.of(context).textTheme.headlineLarge
-                                    ?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.8,
-                                      height: 1.15,
-                                    ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Container(
-              height: _sheetRadius,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(_sheetRadius),
-                ),
-              ),
-            ),
+          if (widget.controller.message != null) ...[
+            const SizedBox(height: 16),
+            _ErrorNotice(widget.controller.message!),
           ],
-        ),
-      ],
-    );
-  }
-}
-
-/// The pocket mark on a white tile with a white wordmark, for dark surfaces.
-class _WhiteLogo extends StatelessWidget {
-  const _WhiteLogo();
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Container(
-        width: 48,
-        height: 48,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: const NeneLogo(size: 30, wordmark: false),
+          const SizedBox(height: 20),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: NeneColors.brandDeep,
+            ),
+            onPressed: widget.isLoading ? null : _submit,
+            child: Text(
+              context.tr(widget.isLoading ? 'Signing in…' : 'Sign in'),
+            ),
+          ),
+        ],
       ),
-      const SizedBox(width: 12),
-      const Flexible(
-        child: ExcludeSemantics(
-          child: Text(
-            'nene',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 34,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -1.4,
-              height: 1,
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const NeneLogo(size: 25),
+        actions: [
+          if (widget.onLanguageChanged case final change?)
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: NeneColors.ink,
+                minimumSize: const Size(48, 48),
+              ),
+              onPressed: () => chooseNeneLanguage(context, change),
+              icon: const Icon(Icons.language_outlined, size: 18),
+              label: Text(NeneLanguage.of(context).label),
+            ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 28),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      context.tr('Welcome to Nene'),
+                      style: text.headlineLarge,
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  form,
+                  const SizedBox(height: 26),
+                  const Divider(),
+                  const SizedBox(height: 16),
+                  Text(
+                    context.tr('Need access? Contact your bank officer.'),
+                    style: text.bodyMedium?.copyWith(color: NeneColors.muted),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    const bool.fromEnvironment('LOCAL_BROWSER_PREVIEW')
+                        ? context.tr('Use a local test account.')
+                        : context.tr('Test accounts and funds only'),
+                    style: text.bodySmall,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ],
-  );
+    );
+  }
 }
 
-/// Tinted rounded-square icon used by the sign-in help line and state pages.
 class _StateIcon extends StatelessWidget {
-  const _StateIcon(this.icon, {this.size = 64});
+  const _StateIcon(this.icon);
   final IconData icon;
-  final double size;
 
   @override
   Widget build(BuildContext context) => Center(
     child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: NeneColors.apricotSoft,
-        borderRadius: BorderRadius.circular(size * .3),
+      width: 64,
+      height: 64,
+      decoration: const BoxDecoration(
+        color: NeneColors.surfaceSubtle,
+        borderRadius: BorderRadius.all(Radius.circular(18)),
       ),
-      child: Icon(icon, color: NeneColors.deep, size: size * .5),
+      child: Icon(icon, color: NeneColors.ink, size: 32),
     ),
   );
 }
@@ -516,7 +419,7 @@ class _ErrorNotice extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFFBEDEC),
+          color: NeneColors.errorSurface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: error.withValues(alpha: .22)),
         ),
@@ -527,7 +430,7 @@ class _ErrorNotice extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                text,
+                context.tr(text),
                 style: TextStyle(color: error, fontWeight: FontWeight.w500),
               ),
             ),
@@ -550,7 +453,7 @@ class _ProfileUnavailable extends StatelessWidget {
         const _StateIcon(Icons.person_off_outlined),
         const SizedBox(height: 20),
         Text(
-          'Profile unavailable',
+          context.tr('Profile unavailable'),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineSmall,
         ),
@@ -558,7 +461,7 @@ class _ProfileUnavailable extends StatelessWidget {
         Semantics(
           liveRegion: true,
           child: Text(
-            controller.message!,
+            context.tr(controller.message!),
             textAlign: TextAlign.center,
             style: const TextStyle(color: NeneColors.muted),
           ),
@@ -567,12 +470,12 @@ class _ProfileUnavailable extends StatelessWidget {
         FilledButton.icon(
           onPressed: controller.loadProfile,
           icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Try again'),
+          label: Text(context.tr('Try again')),
         ),
         const SizedBox(height: 8),
         TextButton(
-          onPressed: controller.signOut,
-          child: const Text('Sign out'),
+          onPressed: () => confirmSignOut(context, controller.signOut),
+          child: Text(context.tr('Sign out')),
         ),
       ],
     ),
@@ -590,9 +493,11 @@ class _Content extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
+          child: NeneSurface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
           ),
         ),
       ),

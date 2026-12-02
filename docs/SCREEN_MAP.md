@@ -17,14 +17,13 @@ flowchart TD
     Home --> Services[Services C09]
     Home --> Chat[Assistant C14]
     Home --> Profile[Profile C15]
-    Home --> Branches[Branches and walking route C13]
     Accounts --> Detail[Checking / saving / mortgage C03–C05]
     Detail --> History[History and transaction detail C06]
     Detail --> Move[Deposit / withdraw C07]
     Services --> Transfer[Same-bank / other-bank transfer C08]
     Services --> Bills[Electricity / water / top-up C10–C11]
     Services --> Purchase[Purchase / booking C12: coverage unresolved]
-    Services --> Branches
+    Services --> Branches[Branches and walking route C13]
     Profile --> Identity[Reference enrollment and status C16]
     Move --> Review[Review S02]
     Transfer --> Review
@@ -43,7 +42,7 @@ flowchart TD
     Work --> OfficerProfile[Officer profile / sign out O08]
 ```
 
-Customer bottom navigation: **Home · Accounts · Services · Assistant · Profile**. Home has shortcuts to transfer, bills, phone top-up, and nearby branches. History lives under accounts and is also reachable from Home and Assistant. Do not hide required account types in a carousel with no visible affordance.
+Customer bottom navigation: **Home · Accounts · Services · Assistant · Profile** when those services are configured. Home brings forward the checking balance, transfer and history. On Accounts, customers can switch between checking, saving and mortgage details and open the selected account's history. Services gives transfers a prominent spot above cash, bills, phone top-up, movie tickets and offices. History is also reachable from Assistant. Sign-out from the toolbar or Profile asks for confirmation.
 
 Officer bottom navigation: **Workspace · Customers · Rates · Profile**. The same app presents a distinct role-appropriate destination. Identification assistance starts from the relevant customer record; a short list of incomplete enrollments can link back to those records, without introducing a support-ticket or multilevel approval system.
 

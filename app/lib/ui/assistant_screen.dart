@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import '../assistant_controller.dart';
 import '../data/assistant_api.dart';
+import '../l10n/nene_language.dart';
 import 'nene_brand.dart';
 import 'nene_components.dart';
 
@@ -15,7 +17,32 @@ const _suggestions = [
   (Icons.phone_iphone_rounded, 'Top up my phone'),
 ];
 
-const _errorTint = Color(0xFFFBECEC);
+// Short display copy for fixed replies from the existing API. Keep open-ended
+// replies as received and use the action's validated month in history replies.
+const _fixedReplies = {
+  'I can help you open monthly transaction history':
+      'Ask me about transfers, balances, bills or your transaction history.',
+  'Please ask for one activity at a time:':
+      'Ask about one thing at a time so I can help.',
+  'Flight, hotel and e-commerce flows are not implemented yet.':
+      'Flights, hotels and shopping aren’t available here. You can browse sample movie tickets.',
+  'Open the labelled movie-ticket demo':
+      'Browse movie tickets and preview an order. Test orders don’t issue tickets.',
+  'Open the labelled phone top-up demo.':
+      'Open Phone top-up to review a test payment. Real phone balances are unaffected.',
+  'Open the labelled electricity and water bill demos.':
+      'Open Bills to review a test payment for electricity or water.',
+  'Which single month would you like?':
+      'Which month? Try “this month” or “October 2026”.',
+  'I can open the other-bank transfer demo.':
+      'Choose a test bank and recipient. Review the details before you send.',
+  'I can open the same-bank demo transfer screen.':
+      'Choose an account and review your transfer before you send.',
+  'I can open the simulated cash deposit screen.':
+      'Choose an account and review your deposit before you confirm.',
+  'I can open the simulated cash withdrawal screen.':
+      'Choose an account and review your withdrawal before you confirm.',
+};
 
 IconData _activityIcon(AssistantActivity activity) => switch (activity) {
   AssistantActivity.history => Icons.history_rounded,
@@ -86,25 +113,29 @@ class _AssistantScreenState extends State<AssistantScreen> {
       return SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
+            constraints: const BoxConstraints(maxWidth: 640),
             child: Column(
               children: [
-                _header(chat, canClear: !empty),
+                if (!empty) _header(chat),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      // Leave room for the avatar column beside replies.
+                      // Leave room for the content inset and the reply mark.
                       final bubble = math.min(
-                        (constraints.maxWidth - 32 - 40) * .9,
+                        (constraints.maxWidth - 40 - 36) * .96,
                         520.0,
                       );
                       return ListView(
                         controller: _scroll,
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          empty ? 28 : 4,
+                          20,
+                          20,
+                        ),
                         children: empty
-                            ? [_welcome(chat)]
+                            ? [_welcome()]
                             : [
-                                const _SessionNote(),
                                 for (final message in chat.messages)
                                   message.isCustomer
                                       ? _CustomerBubble(
@@ -128,7 +159,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     },
                   ),
                 ),
-                if (!empty) _quickReplies(chat),
                 _composer(chat),
               ],
             ),
@@ -138,211 +168,185 @@ class _AssistantScreenState extends State<AssistantScreen> {
     },
   );
 
-  Widget _header(AssistantController chat, {required bool canClear}) =>
-      Container(
-        padding: const EdgeInsets.fromLTRB(20, 8, 8, 12),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: NeneColors.line)),
-        ),
-        child: Row(
-          children: [
-            const _NeneMark(size: 42),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Nene assistant',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const Text(
-                    'Finds the right screen for you',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: NeneColors.muted, fontSize: 12.5),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              tooltip: 'Clear conversation',
-              onPressed: canClear ? chat.clear : null,
-              icon: const Icon(Icons.delete_outline_rounded),
-            ),
-          ],
-        ),
-      );
-
-  Widget _welcome(AssistantController chat) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _header(AssistantController chat) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 12, 4),
+    child: Row(
       children: [
-        const Center(child: _NeneMark(size: 56)),
-        const SizedBox(height: 14),
-        Text(
-          'How can I help?',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Ask about an activity in English or Vietnamese. This assistant '
-          'understands a limited set of requests and opens the right screen. '
-          'Questions it does not recognise may be passed to Google Gemini, so '
-          'do not type personal details. You review and confirm any '
-          'transaction in its usual flow.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: NeneColors.muted, fontSize: 13.5),
-        ),
-        const SizedBox(height: 20),
-        const SectionTitle('Try asking'),
-        // Two equal-height cards per row, even when large text wraps labels.
-        for (var row = 0; row < _suggestions.length; row += 2) ...[
-          if (row > 0) const SizedBox(height: 10),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = row; i < row + 2; i++) ...[
-                  if (i > row) const SizedBox(width: 10),
-                  Expanded(
-                    child: _SuggestionCard(
-                      icon: _suggestions[i].$1,
-                      label: _suggestions[i].$2,
-                      onTap: chat.busy ? null : () => _send(_suggestions[i].$2),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: NeneColors.apricotSoft,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Row(
+        Expanded(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.lock_outline_rounded, color: NeneColors.deep),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Keep passwords, codes and personal details out of chat. '
-                  'This conversation is kept only for your current session.',
-                  style: TextStyle(fontSize: 13),
-                ),
+              Text(
+                context.tr('Nene assistant'),
+                style: Theme.of(context).textTheme.titleSmall,
               ),
             ],
           ),
         ),
+        PopupMenuButton<String>(
+          tooltip: context.tr('Try asking'),
+          enabled: !chat.busy,
+          icon: const Icon(Icons.lightbulb_outline_rounded, size: 20),
+          onSelected: _send,
+          itemBuilder: (context) => [
+            for (final (_, question) in _suggestions)
+              PopupMenuItem(
+                value: context.tr(question),
+                child: Text(context.tr(question)),
+              ),
+          ],
+        ),
+        IconButton(
+          tooltip: context.tr('Clear conversation'),
+          onPressed: chat.clear,
+          icon: const Icon(Icons.delete_outline_rounded, size: 20),
+        ),
       ],
     ),
   );
 
-  Widget _quickReplies(AssistantController chat) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-    child: Row(
-      children: [
-        for (final (i, (icon, label)) in _suggestions.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          _SuggestionChip(
-            icon: icon,
-            label: label,
-            onTap: chat.busy ? null : () => _send(label),
+  Widget _welcome() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      NeneSurface(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const _NeneMark(),
+            const SizedBox(height: 12),
+            Semantics(
+              header: true,
+              child: Text(
+                context.tr('How can I help?'),
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              context.tr(
+                'Ask in English or Vietnamese. Some answers use Google Gemini.',
+              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: NeneColors.muted),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 22),
+      SectionTitle(context.tr('Try asking')),
+      for (final (icon, question) in _suggestions)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          minTileHeight: 48,
+          minLeadingWidth: 24,
+          iconColor: NeneColors.muted,
+          leading: Icon(icon, size: 19),
+          trailing: const Icon(Icons.north_east_rounded, size: 15),
+          title: Text(
+            context.tr(question),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400),
           ),
-        ],
-      ],
-    ),
+          onTap: () => _send(context.tr(question)),
+        ),
+    ],
   );
 
   Widget _composer(AssistantController chat) {
-    const radius = BorderRadius.all(Radius.circular(24));
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 12, 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: NeneColors.line)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+    const radius = BorderRadius.all(Radius.circular(14));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: TextField(
-              controller: _text,
-              enabled: !chat.busy,
-              maxLength: 500,
-              minLines: 1,
-              maxLines: 4,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _send(),
-              // The limit stays enforced; the counter appears near it.
-              buildCounter:
-                  (
-                    _, {
-                    required currentLength,
-                    required isFocused,
-                    required maxLength,
-                  }) => currentLength < 400
-                  ? null
-                  : Text(
-                      '$currentLength/$maxLength',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: NeneColors.muted,
-                        fontFeatures: neneTabularFigures,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _text,
+                  enabled: !chat.busy,
+                  maxLength: 500,
+                  minLines: 1,
+                  maxLines: 4,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _send(),
+                  // The limit stays enforced; the counter appears near it.
+                  buildCounter:
+                      (
+                        _, {
+                        required currentLength,
+                        required isFocused,
+                        required maxLength,
+                      }) => currentLength < 400
+                      ? null
+                      : Text(
+                          '$currentLength/$maxLength',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: NeneColors.muted,
+                            fontFeatures: neneTabularFigures,
+                          ),
+                        ),
+                  decoration: InputDecoration(
+                    labelText: context.tr('Ask Nene'),
+                    fillColor: NeneColors.surfaceSubtle,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                    border: const OutlineInputBorder(
+                      borderRadius: radius,
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: const OutlineInputBorder(
+                      borderRadius: radius,
+                      borderSide: BorderSide(color: NeneColors.fieldBorder),
+                    ),
+                    disabledBorder: const OutlineInputBorder(
+                      borderRadius: radius,
+                      borderSide: BorderSide(color: NeneColors.line),
+                    ),
+                    focusedBorder: const OutlineInputBorder(
+                      borderRadius: radius,
+                      borderSide: BorderSide(
+                        color: NeneColors.brandDeep,
+                        width: 1.5,
                       ),
                     ),
-              decoration: const InputDecoration(
-                hintText: 'Ask Nene',
-                hintMaxLines: 1,
-                hintStyle: TextStyle(color: NeneColors.muted),
-                fillColor: NeneColors.ivory,
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 13,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: radius,
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: radius,
-                  borderSide: BorderSide(color: NeneColors.line),
-                ),
-                disabledBorder: OutlineInputBorder(
-                  borderRadius: radius,
-                  borderSide: BorderSide(color: NeneColors.line),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: radius,
-                  borderSide: BorderSide(color: NeneColors.action, width: 1.5),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: 8),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _text,
+                builder: (context, value, _) {
+                  final draft = value.text.trim();
+                  return IconButton.filled(
+                    tooltip: context.tr('Send message'),
+                    onPressed: chat.busy || draft.isEmpty || draft.length > 500
+                        ? null
+                        : () => _send(),
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(48),
+                      backgroundColor: NeneColors.brandDeep,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: NeneColors.line,
+                      disabledForegroundColor: NeneColors.muted,
+                    ),
+                    icon: const Icon(Icons.arrow_upward_rounded),
+                  );
+                },
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          IconButton.filled(
-            tooltip: 'Send message',
-            onPressed: chat.busy ? null : () => _send(),
-            style: IconButton.styleFrom(
-              minimumSize: const Size.square(48),
-              backgroundColor: NeneColors.action,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: NeneColors.line,
-              disabledForegroundColor: NeneColors.muted,
+          const SizedBox(height: 8),
+          Text(
+            context.tr(
+              'Keep passwords, codes and personal details out of chat.',
             ),
-            icon: const Icon(Icons.arrow_upward_rounded),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ),
@@ -352,44 +356,19 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
 /// Small round Nene mark used as the assistant's avatar.
 class _NeneMark extends StatelessWidget {
-  const _NeneMark({this.size = 32});
-  final double size;
+  const _NeneMark();
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Container(
-      width: size,
-      height: size,
+      width: 28,
+      height: 28,
       alignment: Alignment.center,
       decoration: const BoxDecoration(
-        color: NeneColors.pale,
+        color: NeneColors.brandTint,
         shape: BoxShape.circle,
       ),
-      child: NeneLogo(size: size * .52, wordmark: false),
-    ),
-  );
-}
-
-class _SessionNote extends StatelessWidget {
-  const _SessionNote();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 8, bottom: 4),
-    child: Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: NeneColors.line.withValues(alpha: .6),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Text(
-          'Kept only for this session · keep passwords, codes and personal '
-          'details out of chat',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: NeneColors.muted, fontSize: 12),
-        ),
-      ),
+      child: const NeneLogo(size: 15, wordmark: false),
     ),
   );
 }
@@ -408,11 +387,11 @@ class _CustomerBubble extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: MergeSemantics(
           child: Semantics(
-            label: 'You:',
+            label: context.tr('You:'),
             child: Container(
               padding: const EdgeInsets.fromLTRB(16, 11, 16, 12),
               decoration: const BoxDecoration(
-                color: NeneColors.action,
+                color: NeneColors.brandTint,
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(20),
                   topRight: Radius.circular(20),
@@ -422,7 +401,10 @@ class _CustomerBubble extends StatelessWidget {
               ),
               child: Text(
                 text,
-                style: const TextStyle(color: Colors.white, height: 1.4),
+                style: const TextStyle(
+                  color: NeneColors.brandDeep,
+                  height: 1.4,
+                ),
               ),
             ),
           ),
@@ -444,6 +426,21 @@ class _AssistantBubble extends StatelessWidget {
   final bool busy;
   final ValueChanged<AssistantAction> onAction;
 
+  String _replyText(BuildContext context) {
+    final text = message.text;
+    final month = message.actions.singleOrNull?.month;
+    if (month != null &&
+        text.startsWith('Open your transaction history for ')) {
+      return context.tr('View your transactions for {month}.', {
+        'month': month,
+      });
+    }
+    for (final entry in _fixedReplies.entries) {
+      if (text.startsWith(entry.key)) return context.tr(entry.value);
+    }
+    return text;
+  }
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 14),
@@ -460,14 +457,13 @@ class _AssistantBubble extends StatelessWidget {
               children: [
                 MergeSemantics(
                   child: Semantics(
-                    label: 'Nene:',
+                    label: context.tr('Nene:'),
                     liveRegion: true,
                     child: Container(
                       padding: const EdgeInsets.fromLTRB(16, 11, 16, 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        border: Border.all(color: NeneColors.line),
-                        borderRadius: const BorderRadius.only(
+                      decoration: const BoxDecoration(
+                        color: NeneColors.surface,
+                        borderRadius: BorderRadius.only(
                           topLeft: Radius.circular(6),
                           topRight: Radius.circular(20),
                           bottomLeft: Radius.circular(20),
@@ -475,7 +471,7 @@ class _AssistantBubble extends StatelessWidget {
                         ),
                       ),
                       child: Text(
-                        message.text,
+                        _replyText(context),
                         style: const TextStyle(height: 1.45),
                       ),
                     ),
@@ -511,145 +507,47 @@ class _ActionLink extends StatelessWidget {
       button: true,
       enabled: enabled,
       child: Material(
-        color: enabled ? NeneColors.pale : NeneColors.line,
-        borderRadius: BorderRadius.circular(16),
+        color: enabled ? NeneColors.brandTint : NeneColors.surfaceSubtle,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 8),
+              child: Row(
+                children: [
+                  Icon(
                     _activityIcon(action.activity),
-                    size: 20,
-                    color: enabled ? NeneColors.action : NeneColors.muted,
+                    size: 19,
+                    color: enabled ? NeneColors.brandDeep : NeneColors.muted,
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    action.label,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: enabled ? NeneColors.deep : NeneColors.muted,
-                      fontFeatures: neneTabularFigures,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      action.activity == AssistantActivity.history
+                          ? context.tr('View history · {month}', {
+                              'month': action.month ?? '',
+                            })
+                          : context.tr(action.label),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w500,
+                        color: enabled
+                            ? NeneColors.brandDeep
+                            : NeneColors.muted,
+                        fontFeatures: neneTabularFigures,
+                      ),
                     ),
                   ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: enabled ? NeneColors.action : NeneColors.muted,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SuggestionCard extends StatelessWidget {
-  const _SuggestionCard({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    enabled: onTap != null,
-    child: Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: NeneColors.line),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: NeneColors.pale,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, size: 20, color: NeneColors.action),
+                  if (enabled)
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: NeneColors.brandDeep,
+                      size: 19,
+                    ),
+                ],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _SuggestionChip extends StatelessWidget {
-  const _SuggestionChip({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = onTap == null ? NeneColors.muted : NeneColors.action;
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      child: Material(
-        color: Colors.white,
-        shape: const StadiumBorder(side: BorderSide(color: NeneColors.line)),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const StadiumBorder(),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 14, 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 16, color: color),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: onTap == null ? NeneColors.muted : NeneColors.ink,
-                  ),
-                ),
-              ],
             ),
           ),
         ),
@@ -699,14 +597,13 @@ class _TypingBubbleState extends State<_TypingBubble>
         const _NeneMark(),
         const SizedBox(width: 8),
         Semantics(
-          label: 'Getting an answer',
+          label: context.tr('Getting an answer'),
           liveRegion: true,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: NeneColors.line),
-              borderRadius: const BorderRadius.only(
+            decoration: const BoxDecoration(
+              color: NeneColors.surfaceSubtle,
+              borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(6),
                 topRight: Radius.circular(20),
                 bottomLeft: Radius.circular(20),
@@ -725,7 +622,7 @@ class _TypingBubbleState extends State<_TypingBubble>
                       height: 8,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: NeneColors.brand.withValues(
+                        color: NeneColors.ink.withValues(
                           alpha:
                               .35 +
                               .65 *
@@ -761,7 +658,7 @@ class _ErrorCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
         decoration: BoxDecoration(
-          color: _errorTint,
+          color: NeneColors.errorSurface,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -775,7 +672,10 @@ class _ErrorCard extends StatelessWidget {
                 children: [
                   Semantics(
                     liveRegion: true,
-                    child: Text(message, style: const TextStyle(height: 1.4)),
+                    child: Text(
+                      context.tr(message),
+                      style: const TextStyle(height: 1.4),
+                    ),
                   ),
                   TextButton.icon(
                     onPressed: onRetry,
@@ -784,7 +684,7 @@ class _ErrorCard extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                     ),
                     icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Retry answer'),
+                    label: Text(context.tr('Retry answer')),
                   ),
                 ],
               ),

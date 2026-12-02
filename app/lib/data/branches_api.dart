@@ -45,7 +45,7 @@ class BranchCatalog {
           .toList(),
       demoOrigin = branchPoint(data['demoOrigin']),
       radiusMeters = data['nearbyRadiusMeters'] as int {
-    if (branches.length > 100 ||
+    if (branches.length > 512 ||
         branches.map((b) => b.id).toSet().length != branches.length ||
         radiusMeters != 5000) {
       throw const FormatException('Invalid catalog');
@@ -103,9 +103,9 @@ class BranchesApi {
     final req =
         http.Request(
             origin == null ? 'GET' : 'POST',
-            baseUrl.resolve(
-              origin == null ? 'me/branches' : 'me/branches/route',
-            ),
+            baseUrl
+                .resolve(origin == null ? 'me/branches' : 'me/branches/route')
+                .replace(queryParameters: const {'catalog': 'hcm-city'}),
           )
           ..followRedirects = false
           ..headers['Authorization'] = 'Bearer $token';
@@ -148,7 +148,7 @@ class BranchesApi {
     if (response.statusCode != 200) {
       throw const ApiException(ApiFailure.unavailable);
     }
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }
 
   Future<BranchCatalog> read(String token) async =>

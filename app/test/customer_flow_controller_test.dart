@@ -237,19 +237,22 @@ void main() {
   });
 
   test(
-    'new search supersedes old results and blank search clears them',
+    'new search supersedes old results and blank search reloads the directory',
     () async {
       final controller = await start(officer: true);
       final old = Completer<List<CustomerSummary>>();
-      repository.search = (query) =>
-          query == 'old' ? old.future : Future.value([]);
+      repository.search = (query) => switch (query) {
+        'old' => old.future,
+        '' => Future.value([demoCustomer]),
+        _ => Future.value([]),
+      };
       final request = controller.search('old');
       await controller.search('new');
       old.complete([demoCustomer]);
       await request;
       expect(controller.customers, isEmpty);
       await controller.search('');
-      expect(controller.customers, isNull);
+      expect(controller.customers, [demoCustomer]);
     },
   );
 

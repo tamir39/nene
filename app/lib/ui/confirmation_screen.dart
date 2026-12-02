@@ -1,3 +1,5 @@
+import '../l10n/nene_language.dart';
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/banking_repository.dart';
@@ -7,8 +9,15 @@ import '../data/reference_photo_source.dart';
 import '../data/session_owner.dart';
 import 'customer_workspace.dart' show WorkspaceContent;
 import 'nene_brand.dart';
-import 'nene_components.dart' show SectionTitle;
+import 'nene_components.dart'
+    show
+        NenePageIntro,
+        NeneSuccessBadge,
+        NeneSurface,
+        NeneSurfaceTone,
+        SectionTitle;
 import 'smart_otp_button.dart';
+import 'vnd_amount_formatter.dart';
 
 /// Largest single same-bank or other-bank transfer the backend accepts.
 final maximumTransferMinor = BigInt.from(50000000);
@@ -38,6 +47,8 @@ class ConfirmationScreen extends StatefulWidget {
 
 class _ConfirmationScreenState extends State<ConfirmationScreen>
     with WidgetsBindingObserver {
+  static const _rateLimited = 'rate_limited';
+
   final _destination = TextEditingController(),
       _amount = TextEditingController(),
       _code = TextEditingController();
@@ -73,14 +84,16 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
   bool get _send => widget.api.sendMoney;
   bool get _cash => widget.api.cashOperation != null;
   bool get _deposit => widget.api.cashOperation == CashOperation.deposit;
-  String? _cashBalance;
-  String get _noun =>
-      _cash ? (_deposit ? 'Deposit' : 'Withdrawal') : 'Transfer';
+  String get _noun => _cash
+      ? (_deposit ? context.tr('Deposit') : context.tr('Withdrawal'))
+      : context.tr('Transfer');
   String get _confirmLabel => _cash
-      ? (_deposit ? 'Confirm demo deposit' : 'Confirm demo withdrawal')
+      ? (_deposit
+            ? context.tr('Confirm deposit')
+            : context.tr('Confirm withdrawal'))
       : _interbank
-      ? 'Confirm simulated transfer'
-      : 'Confirm and send demo funds';
+      ? context.tr('Confirm simulated transfer')
+      : context.tr('Confirm transfer');
   @override
   void initState() {
     super.initState();
@@ -94,7 +107,6 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
     if (mounted) {
       setState(() {
         _enabled = config['enabled'] == true;
-        _cashBalance = config['cashBalanceMinor'] as String?;
         if (_interbank) {
           _banks = (config['banks'] as List).cast<Map<String, dynamic>>();
           if (!_banks.any((bank) => bank['code'] == _bankCode)) {
@@ -141,11 +153,11 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
     } on SessionMutationRejected {
       if (mounted) {
         setState(
-          () => _error = _cash
-              ? 'Check available funds, prepared demo accounts, an unexpired accepted reference and an amount below 5,000,000 VND. For a rejected code, check status before a new review; wait for a fresh code or 15 minutes after too many attempts.'
-              : _send
-              ? 'Check available funds, prepared demo accounts, an unexpired accepted reference and an amount up to 50,000,000 VND. For a rejected code, check status before a new review; wait for a fresh code or 15 minutes after too many attempts.'
-              : 'Details or code were not accepted, or the code was already used. Check status, then start a new review with a fresh code. After too many attempts, wait 15 minutes.',
+          () => _error = context.tr(
+            _send
+                ? 'Check your funds, test account and approved reference photo. Check status before trying again with a new code.'
+                : 'Check status before starting a new review with a fresh code.',
+          ),
         );
       }
     } catch (_) {
@@ -155,9 +167,11 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
           _code.clear();
           _error = _send
               ? _cash
-                    ? 'Outcome is unconfirmed. Check recent operations or account history after signing in. Do not repeat the operation until the outcome is known.'
-                    : 'Transfer outcome is unconfirmed. Check recent transfers or account history after signing in. Do not send it again until the outcome is known.'
-              : 'Confirmation could not be checked. No money was sent. Sign in again if needed; do not repeat an uncertain request.';
+                    ? context.tr('Sign in again to check this transaction.')
+                    : context.tr(
+                        'Transfer status unknown. Sign in again to check.',
+                      )
+              : context.tr('Couldn’t check the code. No money was sent.');
         });
       }
     } finally {
@@ -170,33 +184,42 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
     if (!mounted) return;
     if (security['state'] != 'ready') {
       setState(
-        () => _error =
-            'Finish authenticator setup or recovery in My profile → Transaction security before reviewing a transaction.',
+        () => _error = context.tr(
+          'Finish authenticator setup or recovery in Profile → Transaction security.',
+        ),
       );
       return;
     }
+    final amount = VndAmountFormatter.digits(_amount.text) ?? '';
     if ((_interbank && (_bankCode == null || _recipient == null)) ||
         (!_cash &&
             !_interbank &&
             !RegExp(r'^\d{12}$').hasMatch(_destination.text.trim())) ||
-        !RegExp(r'^[1-9]\d{0,15}$').hasMatch(_amount.text.trim())) {
+        !RegExp(r'^[1-9]\d{0,15}$').hasMatch(amount)) {
       setState(
         () => _error = _interbank
-            ? 'Choose a fictional bank and demo recipient, then enter a positive whole VND amount.'
+            ? context.tr(
+                'Choose a test bank and recipient. Enter the amount in whole VND.',
+              )
             : _cash
-            ? 'Enter a positive whole VND amount.'
-            : 'Enter a 12-digit Nene account number and a positive whole VND amount.',
+            ? context.tr('Enter a positive whole VND amount.')
+            : context.tr(
+                'Enter a 12-digit Nene account number and a positive whole VND amount.',
+              ),
       );
       return;
     }
-    if (_transfer && BigInt.parse(_amount.text.trim()) > maximumTransferMinor) {
-      setState(() => _error = 'Each transfer can be at most 50,000,000 VND.');
+    if (_transfer && BigInt.parse(amount) > maximumTransferMinor) {
+      setState(
+        () =>
+            _error = context.tr('Each transfer can be at most 50,000,000 VND.'),
+      );
       return;
     }
     final data = await widget.api.review(
       widget.account.id,
       _interbank ? _recipient! : _destination.text.trim(),
-      _amount.text.trim(),
+      amount,
       destinationBankCode: _bankCode,
     );
     if (!mounted) return;
@@ -227,18 +250,24 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
     final code = _code.text.trim();
     _code.clear();
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      setState(() => _error = 'Enter a six-digit authenticator code.');
+      setState(
+        () => _error = context.tr('Enter a six-digit authenticator code.'),
+      );
       return;
     }
     // A review permits one submitted proof. Definite rejection needs a new review.
     setState(() => _state = 'checking');
-    final Map<String, dynamic> data;
     try {
-      data = await widget.api.confirm(
+      final data = await widget.api.confirm(
         _review!,
         code,
         faceCheckId: _faceCheckId,
       );
+      if (data['state'] == 'posted') {
+        _expiry?.cancel();
+        _faceExpiry?.cancel();
+      }
+      if (mounted) setState(() => _state = data['state'] as String);
     } on FaceCheckRequired {
       // Rejected before posting: the same review continues with a face check.
       if (mounted) {
@@ -250,13 +279,15 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
               'Face check required. No money was sent. Complete the face check below, then enter a new authenticator code.';
         });
       }
-      return;
-    }
-    if (data['state'] == 'posted') {
+    } on ConfirmationRateLimited {
       _expiry?.cancel();
-      _faceExpiry?.cancel();
+      if (mounted) {
+        setState(() {
+          _state = _rateLimited;
+          _resetFace();
+        });
+      }
     }
-    if (mounted) setState(() => _state = data['state'] as String);
   });
 
   /// Forgets any face check; a later one needs new photos.
@@ -345,29 +376,38 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
   });
 
   String get _title => _interbank
-      ? 'Other-bank demo transfer'
+      ? context.tr('Other-bank transfer')
       : _cash
-      ? (_deposit ? 'Deposit demo funds' : 'Withdraw demo funds')
+      ? (_deposit ? context.tr('Deposit') : context.tr('Withdraw'))
       : _send
-      ? 'Transfer demo funds'
-      : 'Transfer confirmation';
+      ? context.tr('Transfer money')
+      : context.tr('Transfer confirmation');
 
   String get _intro => _interbank
-      ? 'Local simulation with fictional banks and test recipients. No real bank receives a payment. Confirmation changes your source demo balance and records simulated delivery. Each transfer can be up to 50,000,000 VND; large transfers also need a face check.'
+      ? context.tr('Test transfer. Large transfers need a face check.')
       : _cash
-      ? 'Local cash simulation only. Deposits move your limited simulated cash into this account; withdrawals move it back. No real cash or external payment is involved. Amounts of 5,000,000 VND or more are blocked.'
+      ? context.tr('Test cash only. Under 5,000,000 VND.')
       : _send
-      ? 'Synthetic local funds only. Sending changes both demo balances and records a transfer. Each transfer can be up to 50,000,000 VND; large transfers also need a face check.'
-      : 'Confirmation preview only. No money will be sent. Identity checks and money movement are not available yet.';
+      ? context.tr('Test funds only. Large transfers need a face check.')
+      : context.tr('Preview only. No money will be sent.');
 
   /// Every review and receipt carries an honest label for its kind of money.
   String get _modeLabel => _interbank
-      ? 'Simulated · fictional bank'
+      ? context.tr('Test bank')
       : _cash
-      ? 'Simulated cash · demo'
+      ? context.tr('Test cash')
       : _send
-      ? 'Synthetic demo funds'
-      : 'Preview · not sent';
+      ? context.tr('Test funds')
+      : context.tr('Preview · not sent');
+
+  // Present the seeded test names without changing the signed receipt data.
+  String _partyName(Object? value) => context.tr(switch (value) {
+    'Demo Bank A' => 'Test bank A',
+    'Demo Bank B' => 'Test bank B',
+    'Demo recipient A' => 'Test recipient A',
+    'Demo recipient B' => 'Test recipient B',
+    _ => '$value',
+  });
 
   /// Groups whole-VND digits for display; anything unexpected is shown as received.
   String _money(Object? minor) =>
@@ -387,31 +427,43 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
   String get _stateMessage => switch (_state) {
     'posted' =>
       _interbank
-          ? 'Simulated delivery recorded. Your source demo balance and transaction history were updated. No real bank received a payment.'
+          ? context.tr('Recorded in History. No real bank received a payment.')
           : _cash
-          ? 'Demo ${_noun.toLowerCase()} completed. Account balance and history were updated. No real cash moved.'
-          : 'Demo transfer sent. Balances and transaction history were updated.',
-    'factor_confirmed' =>
+          ? context.tr('Recorded in History. No real cash moved.')
+          : context.tr('Test funds sent. See History.'),
+    'factor_confirmed' => context.tr(
       'Authenticator checked for these details. Transfer not sent.',
+    ),
     'cancelled' =>
       _cash
-          ? 'Confirmation cancelled. No deposit or withdrawal was posted.'
-          : 'Confirmation cancelled. Transfer not sent.',
-    'rejected' => 'Code not accepted. Start a new review with a fresh code.',
+          ? context.tr(
+              'Confirmation cancelled. No deposit or withdrawal was posted.',
+            )
+          : context.tr('Confirmation cancelled. Transfer not sent.'),
+    _rateLimited => context.tr(
+      'Wait 15 minutes, then start a new review with a fresh authenticator code.',
+    ),
+    'rejected' => context.tr(
+      'Start a new review with a fresh code. If you reached the attempt limit, wait 15 minutes.',
+    ),
     'expired' =>
       _send
-          ? 'Review expired. Check recent operations or history for any submitted transaction.'
-          : 'Review or confirmation expired. Transfer not sent.',
-    'invalidated' =>
-      'Security or sign-in changed. This confirmation is no longer valid.',
-    'checking' =>
-      'Confirmation not yet established. Check status before continuing.',
+          ? context.tr(
+              'Review expired. Check recent operations or history for any submitted transaction.',
+            )
+          : context.tr('Review or confirmation expired. Transfer not sent.'),
+    'invalidated' => context.tr(
+      'Your session or security changed. Start a new review.',
+    ),
+    'checking' => context.tr(
+      'Still checking. Check status before you continue.',
+    ),
     _ =>
       _send
           ? _cash
-                ? 'Outcome unconfirmed. Check recent operations/history before trying again.'
-                : 'Transfer outcome unconfirmed. Check recent transfers/history before sending again.'
-          : 'Confirmation uncertain. No money was sent.',
+                ? context.tr('Check recent activity before trying again.')
+                : context.tr('Check recent transfers before sending again.')
+          : context.tr('Confirmation uncertain. No money was sent.'),
   };
 
   ({IconData icon, _Tone tone, String title}) get _stateLook =>
@@ -420,70 +472,77 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
           icon: Icons.check_rounded,
           tone: _Tone.success,
           title: _interbank
-              ? 'Simulated transfer complete'
+              ? context.tr('Simulated transfer complete')
               : _cash
-              ? 'Demo ${_noun.toLowerCase()} complete'
-              : 'Demo transfer successful',
+              ? context.tr('{operation} complete', {
+                  'operation': _noun.toLowerCase(),
+                })
+              : context.tr('Transfer complete'),
         ),
         'factor_confirmed' => (
           icon: Icons.verified_user_outlined,
           tone: _Tone.info,
-          title: 'Authenticator verified',
+          title: context.tr('Authenticator verified'),
         ),
         'cancelled' => (
           icon: Icons.close_rounded,
           tone: _Tone.neutral,
-          title: 'Cancelled',
+          title: context.tr('Cancelled'),
         ),
         'rejected' => (
           icon: Icons.error_outline_rounded,
           tone: _Tone.error,
-          title: 'Not confirmed',
+          title: context.tr('Not confirmed'),
+        ),
+        _rateLimited => (
+          icon: Icons.schedule_rounded,
+          tone: _Tone.warning,
+          title: context.tr('Too many verification attempts'),
         ),
         'expired' => (
           icon: Icons.timer_off_outlined,
           tone: _Tone.warning,
-          title: 'Time limit reached',
+          title: context.tr('Time limit reached'),
         ),
         'invalidated' => (
           icon: Icons.gpp_maybe_outlined,
           tone: _Tone.warning,
-          title: 'No longer valid',
+          title: context.tr('No longer valid'),
         ),
         'checking' => (
           icon: Icons.hourglass_top_rounded,
           tone: _Tone.info,
-          title: 'Status pending',
+          title: context.tr('Status pending'),
         ),
         _ => (
           icon: Icons.help_outline_rounded,
           tone: _Tone.warning,
-          title: 'Status unknown',
+          title: context.tr('Status unknown'),
         ),
       };
 
   @override
   Widget build(BuildContext context) => WorkspaceContent(
+    key: ValueKey(
+      _review == null
+          ? 'transfer-form'
+          : _state == 'review'
+          ? 'transfer-review'
+          : 'transfer-result',
+    ),
     children: [
-      Text(_title, style: Theme.of(context).textTheme.headlineSmall),
-      const SizedBox(height: 12),
-      _Note(
-        icon: _send ? Icons.science_outlined : Icons.visibility_outlined,
-        text: _intro,
+      NenePageIntro(
+        title: _title,
+        description: _review == null ? _intro : null,
       ),
-      const SizedBox(height: 16),
-      SizedBox(
-        height: 4,
-        child: _busy
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: const LinearProgressIndicator(
-                  semanticsLabel: 'Checking confirmation',
-                ),
-              )
-            : null,
-      ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
+      if (_busy) ...[
+        LinearProgressIndicator(
+          semanticsLabel: context.tr('Checking confirmation'),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        const SizedBox(height: 12),
+      ],
       if (_error != null) ...[
         _Alert(_error!, tone: _Tone.error),
         const SizedBox(height: 16),
@@ -493,54 +552,30 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
   );
 
   List<Widget> _form() => [
-    if (_send && !_enabled && !_busy) ...[
-      _Panel(
-        children: [
-          _StatusHeader(
-            icon: Icons.block_rounded,
-            tone: _Tone.warning,
-            title: 'Demo unavailable',
-            message: _cash
-                ? 'This local cash demo is not enabled. Ask the project team to prepare the demo account.'
-                : 'This local transfer demo is not enabled. Ask the project team to prepare the demo accounts.',
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: TextButton.icon(
-              onPressed: () => _run(_loadRecent),
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Check again'),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 20),
-    ],
+    _Panel(children: _transferFields()),
+    if (_send) ..._recentSection(),
+  ];
+
+  List<Widget> _transferFields() => [
     _SourceCard(
-      label: _cash ? (_deposit ? 'Deposit to' : 'Withdraw from') : 'From',
+      label: _cash
+          ? (_deposit ? context.tr('Deposit to') : context.tr('Withdraw from'))
+          : context.tr('From'),
       account: widget.account,
     ),
-    if (_cash) ...[
-      const SizedBox(height: 10),
-      _Note(
-        icon: Icons.payments_outlined,
-        text:
-            'Simulated cash outside accounts: ${_cashBalance == null ? 'not prepared' : _money(_cashBalance)}',
-      ),
-    ],
     if (_interbank) ...[
       const SizedBox(height: 20),
-      const SectionTitle('Recipient'),
+      SectionTitle(context.tr('Recipient')),
       DropdownButtonFormField<String>(
         initialValue: _bankCode,
         isExpanded: true,
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 15),
-        decoration: const InputDecoration(labelText: 'Fictional bank'),
+        decoration: InputDecoration(labelText: context.tr('Test bank')),
         items: _banks
             .map(
               (bank) => DropdownMenuItem(
                 value: bank['code'] as String,
-                child: Text(bank['name'] as String),
+                child: Text(_partyName(bank['name'])),
               ),
             )
             .toList(),
@@ -557,13 +592,13 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
         initialValue: _recipient,
         isExpanded: true,
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 15),
-        decoration: const InputDecoration(labelText: 'Demo recipient'),
+        decoration: InputDecoration(labelText: context.tr('Test recipient')),
         items: ((_bank?['recipients'] as List?) ?? [])
             .map(
               (recipient) => DropdownMenuItem(
                 value: recipient['accountNumber'] as String,
                 child: Text(
-                  '${recipient['name']} · ${recipient['accountNumber']}',
+                  '${_partyName(recipient['name'])} · ${recipient['accountNumber']}',
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -576,7 +611,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
     ],
     if (!_cash && !_interbank) ...[
       const SizedBox(height: 20),
-      const SectionTitle('Recipient'),
+      SectionTitle(context.tr('Recipient')),
       TextField(
         controller: _destination,
         enabled: !_busy,
@@ -586,18 +621,19 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
           letterSpacing: .8,
           fontFeatures: neneTabularFigures,
         ),
-        decoration: const InputDecoration(
-          labelText: 'Recipient Nene account number',
+        decoration: InputDecoration(
+          labelText: context.tr('Nene account number'),
           prefixIcon: Icon(Icons.person_outline_rounded),
         ),
       ),
     ],
     SizedBox(height: !_cash && !_interbank ? 8 : 20),
-    const SectionTitle('Amount'),
+    SectionTitle(context.tr('Amount')),
     TextField(
       controller: _amount,
       enabled: !_busy,
       keyboardType: TextInputType.number,
+      inputFormatters: const [VndAmountFormatter()],
       style: const TextStyle(
         fontSize: 26,
         fontWeight: FontWeight.w700,
@@ -605,7 +641,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
         fontFeatures: neneTabularFigures,
       ),
       decoration: InputDecoration(
-        labelText: 'Amount in VND',
+        labelText: context.tr('Amount in VND'),
         hintText: '0',
         suffixText: 'VND',
         suffixStyle: const TextStyle(
@@ -613,32 +649,53 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
           fontWeight: FontWeight.w600,
           color: NeneColors.muted,
         ),
-        helperText: _cash
-            ? 'Whole VND only · amounts of 5,000,000 VND or more are blocked'
-            : _send
-            ? 'Whole VND only · up to 50,000,000 VND. Over 10,000,000 VND, or over 20,000,000 VND in a day, needs a face check'
-            : 'Whole VND only',
+        filled: true,
+        fillColor: NeneColors.surfaceSubtle,
+        helperText: context.tr(
+          _cash
+              ? 'Whole VND only · under 5,000,000 VND'
+              : _send
+              ? 'Whole VND only · up to 50,000,000 VND. Over 10,000,000 VND, or over 20,000,000 VND in a day, needs a face check'
+              : 'Whole VND only',
+        ),
         helperMaxLines: 10,
       ),
     ),
-    const SizedBox(height: 24),
+    if (_send && !_enabled && !_busy) ...[
+      const SizedBox(height: 16),
+      _Note(
+        icon: Icons.block_rounded,
+        tone: _Tone.warning,
+        text: _cash
+            ? context.tr('Cash services are unavailable.')
+            : context.tr('Transfers are unavailable.'),
+      ),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: () => _run(_loadRecent),
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: Text(context.tr('Check again')),
+        ),
+      ),
+    ],
+    const SizedBox(height: 16),
     FilledButton(
       onPressed: _busy || _hidden || (_send && !_enabled) ? null : _prepare,
-      child: const Text('Review confirmation'),
+      child: Text(context.tr('Review details')),
     ),
-    if (_send) ..._recentSection(),
   ];
 
   List<Widget> _recentSection() => [
     const SizedBox(height: 28),
     SectionTitle(
       _cash
-          ? 'Recent ${_noun.toLowerCase()} attempts'
-          : 'Recent transfer attempts',
+          ? context.tr(_deposit ? 'Recent deposits' : 'Recent withdrawals')
+          : context.tr('Recent transfers'),
       trailing: IconButton(
         tooltip: _cash
-            ? 'Refresh recent operations'
-            : 'Refresh recent transfers',
+            ? context.tr('Refresh recent operations')
+            : context.tr('Refresh recent transfers'),
         visualDensity: VisualDensity.compact,
         onPressed: _busy ? null : () => _run(_loadRecent),
         icon: const Icon(Icons.refresh_rounded),
@@ -648,8 +705,8 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
       _Note(
         icon: Icons.history_rounded,
         text: _cash
-            ? 'No recent ${_noun.toLowerCase()} attempts to show.'
-            : 'No recent transfer attempts to show.',
+            ? context.tr('No recent activity.')
+            : context.tr('No recent transfers.'),
       )
     else
       Card(
@@ -677,11 +734,13 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
       title: Text(
         posted
             ? '${_interbank
-                  ? 'Simulated'
+                  ? context.tr('Simulated')
                   : _cash
-                  ? (_deposit ? 'Deposited' : 'Withdrawn')
-                  : 'Sent'} ${_money((item['receipt'] as Map)['amountMinor'])} · demo funds'
-            : '${item['state']} · check before sending again',
+                  ? (_deposit ? context.tr('Deposited') : context.tr('Withdrawn'))
+                  : context.tr('Sent')} ${_money((item['receipt'] as Map)['amountMinor'])} · ${context.tr('test funds')}'
+            : context.tr('{state} · check before sending again', {
+                'state': item['state'].toString(),
+              }),
         style: const TextStyle(
           fontSize: 14.5,
           fontWeight: FontWeight.w600,
@@ -690,7 +749,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
       ),
       subtitle: Text(
         _interbank && item['receipt'] != null
-            ? '${item['receipt']['destinationBankName']} · ${item['receipt']['destinationRecipientName']}\n${item['receipt']['destinationAccountNumber']}'
+            ? '${_partyName(item['receipt']['destinationBankName'])} · ${_partyName(item['receipt']['destinationRecipientName'])}\n${item['receipt']['destinationAccountNumber']}'
             : item['requestId'] as String,
         style: const TextStyle(
           color: NeneColors.muted,
@@ -698,7 +757,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
           fontFeatures: neneTabularFigures,
         ),
       ),
-      trailing: _interbank
+      trailing: _interbank && !_busy
           ? const Icon(Icons.chevron_right_rounded, color: NeneColors.muted)
           : null,
       onTap: _interbank && !_busy
@@ -712,42 +771,63 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
     final awaitingInput = _state == 'review' && _hasReviewToken;
     final awaitingFace = awaitingInput && _faceRequired && _faceCheckId == null;
     final awaitingCode = awaitingInput && !awaitingFace;
+    final rateLimited = _state == _rateLimited;
+    final approvesMovement =
+        _send &&
+        review['executionAvailable'] != false &&
+        review['sufficientFunds'] != false;
     final posted = _state == 'posted';
     final time = _postedLabel(review['postedAt']);
     final rows = <(String, String)>[
       if (review['requestId'] is String)
-        ('Reference', review['requestId'] as String),
-      if (time != null) ('Time', time),
+        (context.tr('Reference'), review['requestId'] as String),
+      if (time != null) (context.tr('Time'), time),
       if (_cash) ...[
         (
-          'From',
-          _deposit ? 'Simulated cash' : 'Account ${review['accountNumber']}',
+          context.tr('From'),
+          _deposit
+              ? context.tr('Simulated cash')
+              : context.tr('Account {number}', {
+                  'number': '${review['accountNumber']}',
+                }),
         ),
         (
-          'To',
-          _deposit ? 'Account ${review['accountNumber']}' : 'Simulated cash',
+          context.tr('To'),
+          _deposit
+              ? context.tr('Account {number}', {
+                  'number': '${review['accountNumber']}',
+                })
+              : context.tr('Simulated cash'),
         ),
       ] else if (review['destinationAccountNumber'] != null) ...[
         if (review['sourceAccountNumber'] != null)
-          ('From', '${review['sourceAccountNumber']}'),
+          (context.tr('From'), '${review['sourceAccountNumber']}'),
         if (_interbank) ...[
-          ('Fictional bank', '${review['destinationBankName']}'),
-          ('Demo recipient', '${review['destinationRecipientName']}'),
+          (context.tr('Test bank'), _partyName(review['destinationBankName'])),
+          (
+            context.tr('Test recipient'),
+            _partyName(review['destinationRecipientName']),
+          ),
         ],
-        ('To', '${review['destinationAccountNumber']}'),
+        (context.tr('To'), '${review['destinationAccountNumber']}'),
       ],
     ];
     final look = _stateLook;
     final restartLabel = !_hasReviewToken
-        ? 'Back to recent transfers'
+        ? context.tr('Back to recent transfers')
         : _cash
-        ? 'Start another ${_noun.toLowerCase()}'
-        : 'Start another transfer';
+        ? context.tr('Start another {operation}', {
+            'operation': _noun.toLowerCase(),
+          })
+        : context.tr('Start another transfer');
+    final editLabel = context.tr(
+      rateLimited ? 'Back to details' : 'Edit details',
+    );
     final actions = <({String label, VoidCallback? onPressed})>[
-      if (!awaitingInput)
-        (label: 'Check confirmation status', onPressed: _busy ? null : _status),
+      if (!awaitingInput && !rateLimited && !posted)
+        (label: context.tr('Check status'), onPressed: _busy ? null : _status),
       if (!posted && _hasReviewToken)
-        (label: 'Edit details / new review', onPressed: _locked ? null : _edit),
+        (label: editLabel, onPressed: _locked ? null : _edit),
       if (posted || !_hasReviewToken)
         (
           label: restartLabel,
@@ -762,8 +842,11 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
                   await _loadRecent();
                 }),
         ),
-      if (_state != 'cancelled' && !posted && _hasReviewToken)
-        (label: 'Cancel confirmation', onPressed: _locked ? null : _cancel),
+      if (_state != 'cancelled' && !posted && !rateLimited && _hasReviewToken)
+        (
+          label: context.tr('Cancel confirmation'),
+          onPressed: _locked ? null : _cancel,
+        ),
     ];
     // One emphasized next step per outcome; the others stay quiet.
     final primary = awaitingInput
@@ -772,13 +855,14 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
         ? restartLabel
         : _hasReviewToken &&
               const {
+                _rateLimited,
                 'rejected',
                 'cancelled',
                 'invalidated',
                 'factor_confirmed',
               }.contains(_state)
-        ? 'Edit details / new review'
-        : 'Check confirmation status';
+        ? editLabel
+        : context.tr('Check status');
     return [
       _SummaryCard(
         header: awaitingInput
@@ -790,27 +874,27 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
                 message: _stateMessage,
               ),
         badge: _modeLabel,
-        caption: '$_noun amount',
+        caption: context.tr('{operation} amount', {'operation': _noun}),
         amount: review['amountMinor'] == null
             ? null
             : _money(review['amountMinor']),
         note: _hasReviewToken
-            ? (_send
-                  ? 'Demo ${_noun.toLowerCase()} fee: 0 VND.'
-                  : 'Preview fee: 0 VND. This is not a transfer quote.')
+            ? context.tr(_send ? 'Fee: 0 VND' : 'Preview fee: 0 VND.')
             : null,
         rows: rows,
       ),
       if (review['sufficientFunds'] == false) ...[
         const SizedBox(height: 12),
-        const _Alert(
-          'Insufficient funds for this amount. You can test the confirmation check, but this transfer cannot be sent.',
+        _Alert(
+          context.tr(
+            'Insufficient funds. You can check your code, but the transfer can’t be sent.',
+          ),
           tone: _Tone.warning,
         ),
       ],
       const SizedBox(height: 20),
       if (awaitingInput && _faceNotice != null) ...[
-        _Alert(_faceNotice!, tone: _Tone.warning),
+        _Alert(context.tr(_faceNotice!), tone: _Tone.warning),
         const SizedBox(height: 16),
       ],
       if (awaitingFace) ...[
@@ -829,10 +913,11 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
         const SizedBox(height: 20),
       ],
       if (awaitingCode && _faceCheckId != null) ...[
-        const _Note(
+        _Note(
           icon: Icons.verified_user_outlined,
-          text:
-              'Face check passed for this transfer. Enter your authenticator code within 5 minutes.',
+          text: context.tr(
+            'Face check passed for this transfer. Enter your authenticator code within 5 minutes.',
+          ),
         ),
         const SizedBox(height: 16),
       ],
@@ -841,8 +926,11 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
         const SizedBox(height: 20),
         FilledButton(
           onPressed: _busy || _hidden ? null : _confirm,
+          style: approvesMovement
+              ? FilledButton.styleFrom(backgroundColor: NeneColors.transaction)
+              : null,
           child: Text(
-            _send ? _confirmLabel : 'Check authenticator · do not send',
+            _send ? _confirmLabel : context.tr('Check code without sending'),
           ),
         ),
       ],
@@ -857,25 +945,27 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
   }
 
   Widget _codeCard() => _Panel(
+    tone: NeneSurfaceTone.subtle,
     children: [
-      const Center(
-        child: _IconBadge(
-          Icons.lock_outline_rounded,
-          tone: _Tone.info,
-          size: 56,
-          circle: true,
-        ),
+      Row(
+        children: [
+          const _IconBadge(
+            Icons.lock_outline_rounded,
+            tone: _Tone.info,
+            size: 36,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              context.tr('Confirm with your authenticator'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+        ],
       ),
-      const SizedBox(height: 14),
+      const SizedBox(height: 10),
       Text(
-        'Confirm with your authenticator',
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      const SizedBox(height: 6),
-      const Text(
-        'Check the accounts and amount. Enter a fresh code from your registered authenticator. A recovery code cannot confirm this operation.',
-        textAlign: TextAlign.center,
+        context.tr('Enter a fresh 6-digit code from your authenticator.'),
         style: TextStyle(color: NeneColors.muted, fontSize: 13.5),
       ),
       if (!_hidden) ...[
@@ -894,11 +984,11 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
             letterSpacing: 10,
             fontFeatures: neneTabularFigures,
           ),
-          decoration: const InputDecoration(
-            labelText: 'Authenticator code',
+          decoration: InputDecoration(
+            labelText: context.tr('Authenticator code'),
             floatingLabelBehavior: FloatingLabelBehavior.always,
             floatingLabelAlignment: FloatingLabelAlignment.center,
-            hintText: '6-digit code',
+            hintText: context.tr('6-digit code'),
             hintStyle: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w400,
@@ -906,7 +996,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
               color: NeneColors.muted,
             ),
             filled: true,
-            fillColor: NeneColors.pale,
+            fillColor: NeneColors.surfaceSubtle,
           ),
         ),
       ],
@@ -1184,15 +1274,17 @@ class _FaceStepState extends State<_FaceStep> {
         ),
         const SizedBox(height: 14),
         Text(
-          'Face check required',
+          context.tr('Face check required'),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 6),
         Text(
-          _device
-              ? 'This transfer is over 10,000,000 VND, or takes today\'s transfers over 20,000,000 VND. Take two selfies with the front camera. Only photo 1 is sent: Nene compares it with your accepted reference photo on its server, then discards it.'
-              : 'This transfer is over 10,000,000 VND, or takes today\'s transfers over 20,000,000 VND. Take or choose one clear, recent photo of your face. Nene compares it with your accepted reference photo on its server, then discards it. Head-movement checks run only in the Android app.',
+          context.tr(
+            _device
+                ? 'This transfer is over 10,000,000 VND, or takes today\'s transfers over 20,000,000 VND. Take two selfies with the front camera. Only photo 1 is sent: Nene compares it with your accepted reference photo on its server, then discards it.'
+                : 'This transfer is over 10,000,000 VND, or takes today\'s transfers over 20,000,000 VND. Take or choose one clear, recent photo of your face. Nene compares it with your accepted reference photo on its server, then discards it. Head-movement checks run only in the Android app.',
+          ),
           textAlign: TextAlign.center,
           style: const TextStyle(color: NeneColors.muted, fontSize: 13.5),
         ),
@@ -1200,13 +1292,13 @@ class _FaceStepState extends State<_FaceStep> {
           const SizedBox(height: 16),
           _FaceStepRow(
             number: 1,
-            text: 'Look straight at the camera with both eyes open',
+            text: context.tr('Look straight at the camera with both eyes open'),
             done: photoOneDone,
           ),
           const SizedBox(height: 10),
           _FaceStepRow(
             number: 2,
-            text: 'Turn your head to the left or right',
+            text: context.tr('Turn your head to the left or right'),
             done: _device && _phase == _FacePhase.sending,
           ),
         ],
@@ -1214,13 +1306,13 @@ class _FaceStepState extends State<_FaceStep> {
           const SizedBox(height: 18),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(semanticsLabel: working),
+            child: LinearProgressIndicator(semanticsLabel: context.tr(working)),
           ),
           const SizedBox(height: 8),
           Semantics(
             liveRegion: true,
             child: Text(
-              working,
+              context.tr(working),
               textAlign: TextAlign.center,
               style: const TextStyle(color: NeneColors.muted, fontSize: 13),
             ),
@@ -1229,14 +1321,16 @@ class _FaceStepState extends State<_FaceStep> {
         if (_message != null) ...[
           const SizedBox(height: 16),
           _Alert(
-            _message!,
+            context.tr(_message!),
             tone: _phase == _FacePhase.stopped ? _Tone.error : _Tone.warning,
           ),
         ],
         if (_failures > 0 && _phase != _FacePhase.stopped) ...[
           const SizedBox(height: 8),
           Text(
-            'Attempts left for this review: ${maximumFaceCheckFailures - _failures}',
+            context.tr('Attempts left for this review: {count}', {
+              'count': maximumFaceCheckFailures - _failures,
+            }),
             textAlign: TextAlign.center,
             style: const TextStyle(color: NeneColors.muted, fontSize: 13),
           ),
@@ -1251,14 +1345,14 @@ class _FaceStepState extends State<_FaceStep> {
                   : Icons.photo_camera_front_outlined,
               size: 20,
             ),
-            label: Text(action.$1),
+            label: Text(context.tr(action.$1)),
           ),
         ],
         if (_phase == _FacePhase.resend) ...[
           const SizedBox(height: 4),
           TextButton(
             onPressed: ready ? _take : null,
-            child: const Text('Take new photos'),
+            child: Text(context.tr('Take new photos')),
           ),
         ],
       ],
@@ -1295,7 +1389,7 @@ class _FaceStepRow extends StatelessWidget {
                   Icons.check_rounded,
                   size: 18,
                   color: _Tone.success.foreground,
-                  semanticLabel: 'Done',
+                  semanticLabel: context.tr('Done'),
                 )
               : Text(
                   '$number',
@@ -1319,14 +1413,18 @@ class _FaceStepRow extends StatelessWidget {
 
 /// Tinted color pairs for icons, pills and callouts on this flow.
 enum _Tone {
-  info(NeneColors.pale, NeneColors.action),
-  success(Color(0xFFE3F3EA), NeneColors.positive),
-  warning(NeneColors.apricotSoft, NeneColors.deep),
-  error(Color(0xFFFBEAEA), Color(0xFF9B3434)),
+  info(NeneColors.surfaceSubtle, NeneColors.ink),
+  success(NeneColors.successSurface, NeneColors.positive),
+  warning(NeneColors.warningSurface, NeneColors.warning),
+  error(NeneColors.errorSurface, null),
   neutral(NeneColors.line, NeneColors.muted);
 
   const _Tone(this.background, this.foreground);
-  final Color background, foreground;
+  final Color background;
+  final Color? foreground;
+
+  Color color(BuildContext context) =>
+      foreground ?? Theme.of(context).colorScheme.error;
 }
 
 class _IconBadge extends StatelessWidget {
@@ -1350,7 +1448,7 @@ class _IconBadge extends StatelessWidget {
       shape: circle ? BoxShape.circle : BoxShape.rectangle,
       borderRadius: circle ? null : BorderRadius.circular(size * .32),
     ),
-    child: Icon(icon, color: tone.foreground, size: size * .5),
+    child: Icon(icon, color: tone.color(context), size: size * .5),
   );
 }
 
@@ -1362,7 +1460,7 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(
-      color: _Tone.warning.background,
+      color: _Tone.neutral.background,
       borderRadius: BorderRadius.circular(99),
     ),
     child: Text(
@@ -1371,25 +1469,20 @@ class _Pill extends StatelessWidget {
       style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: _Tone.warning.foreground,
+        color: _Tone.neutral.color(context),
       ),
     ),
   );
 }
 
-/// White bordered surface matching the workspace cards.
 class _Panel extends StatelessWidget {
-  const _Panel({required this.children});
+  const _Panel({required this.children, this.tone = NeneSurfaceTone.neutral});
   final List<Widget> children;
+  final NeneSurfaceTone tone;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: NeneColors.line),
-    ),
+  Widget build(BuildContext context) => NeneSurface(
+    tone: tone,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
@@ -1398,21 +1491,22 @@ class _Panel extends StatelessWidget {
 }
 
 class _Note extends StatelessWidget {
-  const _Note({required this.icon, required this.text});
+  const _Note({required this.icon, required this.text, this.tone = _Tone.info});
   final IconData icon;
   final String text;
+  final _Tone tone;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: NeneColors.pale,
-      borderRadius: BorderRadius.circular(16),
+      color: tone.background,
+      borderRadius: BorderRadius.circular(12),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: NeneColors.action),
+        Icon(icon, size: 20, color: tone.color(context)),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
@@ -1451,7 +1545,7 @@ class _Alert extends StatelessWidget {
                 ? Icons.error_outline_rounded
                 : Icons.warning_amber_rounded,
             size: 20,
-            color: tone.foreground,
+            color: tone.color(context),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1473,11 +1567,10 @@ class _SourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: NeneColors.line),
+      color: NeneColors.surfaceSubtle,
+      borderRadius: BorderRadius.circular(14),
     ),
     child: Row(
       children: [
@@ -1485,9 +1578,9 @@ class _SourceCard extends StatelessWidget {
           account.type == 'saving'
               ? Icons.savings_outlined
               : Icons.account_balance_wallet_outlined,
-          tone: _Tone.info,
+          tone: _Tone.neutral,
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1498,10 +1591,10 @@ class _SourceCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                account.typeLabel,
+                context.tr(account.typeLabel),
                 style: const TextStyle(
                   fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
               Text(
@@ -1513,10 +1606,13 @@ class _SourceCard extends StatelessWidget {
                   fontFeatures: neneTabularFigures,
                 ),
               ),
+              if (account.isDemo) ...[
+                const SizedBox(height: 5),
+                _Pill(context.tr('Test account')),
+              ],
             ],
           ),
         ),
-        if (account.isDemo) const _Pill('Demo'),
       ],
     ),
   );
@@ -1538,7 +1634,11 @@ class _StatusHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Center(child: _IconBadge(icon, tone: tone, size: 64, circle: true)),
+      Center(
+        child: tone == _Tone.success
+            ? const NeneSuccessBadge()
+            : _IconBadge(icon, tone: tone, size: 64, circle: true),
+      ),
       const SizedBox(height: 14),
       Text(
         title,
@@ -1580,51 +1680,60 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final receipt = header != null;
     final align = receipt ? TextAlign.center : TextAlign.start;
-    const muted = TextStyle(color: NeneColors.muted, fontSize: 13);
+    final muted = Theme.of(context).textTheme.bodySmall;
     return _Panel(
+      tone: receipt ? NeneSurfaceTone.subtle : NeneSurfaceTone.neutral,
       children: [
-        if (receipt) ...[header!, const SizedBox(height: 20)],
-        if (!receipt)
-          // Wraps the label under the caption at narrow widths or large text.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 6,
+        if (receipt) ...[header!, const SizedBox(height: 18)],
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: receipt ? NeneColors.surface : NeneColors.surfaceSubtle,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(caption, style: muted),
-              _Pill(badge),
+              if (receipt && amount != null)
+                Text(caption, textAlign: align, style: muted)
+              else if (!receipt)
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Text(caption, style: muted),
+                    _Pill(badge),
+                  ],
+                ),
+              if (amount != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  amount!,
+                  textAlign: align,
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.7,
+                    color: NeneColors.ink,
+                    fontFeatures: neneTabularFigures,
+                  ),
+                ),
+              ],
+              if (note != null) ...[
+                const SizedBox(height: 2),
+                Text(note!, textAlign: align, style: muted),
+              ],
+              if (receipt) ...[
+                const SizedBox(height: 8),
+                Center(child: _Pill(badge)),
+              ],
             ],
-          )
-        else if (amount != null)
-          Text(caption, textAlign: align, style: muted),
-        if (amount != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            amount!,
-            textAlign: align,
-            style: const TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.6,
-              color: NeneColors.ink,
-              fontFeatures: neneTabularFigures,
-            ),
           ),
-        ],
-        if (note != null) ...[
-          const SizedBox(height: 2),
-          Text(note!, textAlign: align, style: muted),
-        ],
-        if (receipt) ...[
-          const SizedBox(height: 12),
-          Center(child: _Pill(badge)),
-        ],
+        ),
         if (rows.isNotEmpty) ...[
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Divider(),
-          ),
+          const SizedBox(height: 12),
           for (final (label, value) in rows) _DetailRow(label, value),
         ],
       ],
@@ -1653,7 +1762,7 @@ class _DetailRow extends StatelessWidget {
             value,
             textAlign: TextAlign.end,
             style: const TextStyle(
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
               fontFeatures: neneTabularFigures,
             ),
           ),

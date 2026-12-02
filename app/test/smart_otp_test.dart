@@ -217,7 +217,7 @@ void main() {
       await confirmation.prepare(tester);
       await confirmation.tap(tester, 'Confirm with Smart OTP');
       expect(sentCode, h.expected(rfcSecret));
-      expect(find.textContaining('Demo transfer sent.'), findsOneWidget);
+      expect(find.textContaining('Test funds sent.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
@@ -352,7 +352,7 @@ void main() {
       await tester.tap(find.text('Use Smart OTP on this phone'));
       await tester.pumpAndSettle();
       expect(h.keys.values, isEmpty);
-      expect(find.textContaining('That code was not accepted'), findsOneWidget);
+      expect(find.textContaining('Code not accepted.'), findsOneWidget);
     });
 
     testWidgets('setup: web and desktop previews never offer Smart OTP', (
@@ -550,7 +550,7 @@ void main() {
       await confirmation.prepare(tester);
       await tapThroughPrompt(tester, 'Confirm with Smart OTP');
       expect(sentCode, h.expected(rfcSecret));
-      expect(find.textContaining('Demo transfer sent.'), findsOneWidget);
+      expect(find.textContaining('Test funds sent.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });

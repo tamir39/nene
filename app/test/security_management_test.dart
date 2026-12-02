@@ -109,7 +109,7 @@ void main() {
       );
       expect(find.text('Replace authenticator'), findsOneWidget);
       expect(
-        find.textContaining('password alone cannot reset'),
+        find.textContaining('Losing both the codes and your authenticator'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -136,7 +136,12 @@ void main() {
         (_) async =>
             json({'remaining': 0, 'recoveryCodes': false, 'management': null}),
       );
-      expect(find.text('Not available here'), findsOneWidget);
+      expect(
+        find.text('Recovery and device changes unavailable'),
+        findsOneWidget,
+      );
+      expect(find.text('Check status'), findsNothing);
+      expect(find.textContaining('5 minutes'), findsNothing);
       expect(find.text('Replace authenticator'), findsNothing);
       expect(find.text('Use a recovery code'), findsNothing);
       expect(find.text('Create / replace recovery codes'), findsNothing);
@@ -222,7 +227,7 @@ void main() {
       expect(find.text('Resume with fresh proof'), findsNothing);
       expect(find.text('Create new recovery codes'), findsNothing);
       expect(
-        find.textContaining('provider request may have completed'),
+        find.textContaining('This change may have finished'),
         findsOneWidget,
       );
       await tester.pumpWidget(const SizedBox());

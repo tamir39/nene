@@ -1,8 +1,22 @@
 # Nene UI direction study
 
-Status: lighter visual direction approved on 2026-10-19; implementation status updated 2026-10-20. Flutter uses it on sign-in, role-specific workspaces, profile/checking-account display, customer contact edits, officer creation/search/detail/requested edits, and loading/unavailable states, with an Android launcher icon. The wider home/workspace layouts below remain design studies. All sample identities, references, dates, amounts and rates in the HTML study are synthetic fixtures, not app data or integration evidence.
+The current Flutter direction uses teal-and-apricot Open Pocket branding with neutral forms and detail pages. The layout references and HTML study below document earlier iterations. The HTML study uses fictional identities, references, dates, amounts and rates. [Current brand palette](BRANDING.md)
 
-Revision 02 follows the user's request to lighten both the screens and logo; the user approved this version. [View the lighter logo](ui/logo.html).
+## Open Pocket branding, 1 December 2026
+
+Home puts the available balance on a compact deep-teal card with an outline of the Open Pocket mark. Transfer, History and Bills appear below it when available. The checking-account row opens account details and has its own copy control. Services highlights Transfer in pale teal and groups the remaining actions into regular-weight rows. The active tab uses deep teal. Most controls use ink, and enabled final transfer, cash and checkout buttons use transaction teal. This pass applies the hierarchy to screens supporting BR-01–BR-13 and TR-06.
+
+Assistant opens with a short explanation and a list of suggested questions above a single message field. During a conversation, the same suggestions are available from the header. Payment confirmations remain in the relevant banking screens. The privacy reminder stays below the message field.
+
+## Flutter layout revision, 1 December 2026
+
+The second Flutter pass applies the surface, typography and navigation choices to the inner screens for BR-01–BR-13 and TR-06. Transfer and cash forms group the source account, recipient and amount. Review and receipt surfaces lead with the amount and outcome. Activity groups posted entries by Vietnam date and brings the account and month controls together. Customers can expand an entry to see its full reference. Payments distinguish service selection, bill amounts and ticket details. Security, identity and officer forms use a short page introduction and a focused surface for the current step. Profile, offices and the assistant use layouts specific to those tasks.
+
+The design references were the recipient and confirmation screens in [Techcombank’s transfer guide](https://techcombank.com/thong-tin/thong-bao/ra-mat-tinh-nang-dat-lich-chuyen-tien-tren-techcombank-mobile), the review sequence in [Wise’s transfer guide](https://wise.com/help/articles/2977959/how-do-i-send-money), the date controls in [Starling’s Spending Insights](https://www.starlingbank.com/features/spending-insights/), and Monzo’s [account activity](https://monzo.com/blog/2019/09/20/the-monzo-app-is-changing) and [security setup](https://monzo.com/blog/introducing-our-industry-first-security-tools) screens. Nene uses its own Open pocket artwork, teal and apricot palette and Vietnamese typography.
+
+This revision reorganizes the Flutter screens for BR-01, BR-05–BR-11, BR-13 and TR-06. The balance sits on a raised surface against the Open pocket artwork. Home shows the checking balance, transfer and history shortcuts, and compact summaries. Accounts lets customers switch between their account details. Services puts transfers first and groups cash, bills, tickets and offices below. The officer home puts customer search first. Customer and officer sign-out opens a confirmation.
+
+The layout draws on [Techcombank Mobile’s published 2026 screens](https://techcombank.com/thong-tin/thong-bao/techcombank-ra-mat-giao-dien-hoan-toan-moi-nang-tam-trai-nghiem-tai-chinh-so) for branded surfaces and task destinations, and [Monzo’s Home design notes](https://monzo.com/blog/how-we-built-the-new-home-screen) for balance and activity hierarchy. The artwork is drawn from Nene's own pocket mark. The HTML study below remains a historical reference.
 
 [Open the interactive study](ui/index.html) · [Complete screen map](SCREEN_MAP.md) · [Brand reference](BRANDING.md)
 

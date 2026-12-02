@@ -305,10 +305,10 @@ void main() {
         );
       });
       await showScreen(tester, api, open: (_) async => fail('must not open'));
-      expect(find.text('Sandbox setup pending'), findsOneWidget);
-      expect(find.text('Demo electricity bill'), findsOneWidget);
-      expect(find.text('Demo water bill'), findsOneWidget);
-      expect(find.text('Demo phone top-up'), findsOneWidget);
+      expect(find.text('Checkout unavailable'), findsOneWidget);
+      expect(find.text('Electricity bill'), findsOneWidget);
+      expect(find.text('Water bill'), findsOneWidget);
+      expect(find.text('Test mobile service'), findsOneWidget);
       expect(
         tester
             .widget<OutlinedButton>(
@@ -362,23 +362,22 @@ void main() {
       expect(opened, 0);
       expect(find.text('200,000 VND'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '123456');
-      await tap(tester, 'Confirm sandbox checkout');
+      await tap(tester, 'Confirm test payment');
       expect(posts.length, 2);
       expect(opened, 0);
-      expect(find.text('Waiting for sandbox payment'), findsOneWidget);
+      expect(find.text('Waiting for payment'), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
-      await tap(tester, 'Open VNPay sandbox');
+      await tap(tester, 'Open VNPay');
       expect(opened, 1);
-      expect(find.text('Sandbox payment successful'), findsNothing);
+      expect(find.text('Test payment complete'), findsNothing);
       await tap(tester, 'Check payment status');
-      expect(find.text('Sandbox payment successful'), findsOneWidget);
+      expect(find.text('Test payment complete'), findsOneWidget);
+      expect(find.text('Check payment status'), findsNothing);
       expect(
-        find.textContaining(
-          'this did not settle a bill or deliver phone credit',
-        ),
+        find.textContaining('No bill was paid or phone credit added.'),
         findsOneWidget,
       );
-      expect(find.text('Open VNPay sandbox'), findsNothing);
+      expect(find.text('Open VNPay'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
@@ -401,12 +400,12 @@ void main() {
       await showScreen(tester, api);
       await tap(tester, 'Review electricity bill');
       await tester.enterText(find.byType(TextField), '123456');
-      await tap(tester, 'Confirm sandbox checkout');
+      await tap(tester, 'Confirm test payment');
       expect(confirms, 1);
-      expect(find.text('Confirmation outcome unknown'), findsOneWidget);
-      expect(find.text('Confirm sandbox checkout'), findsNothing);
-      expect(find.text('Back to demo services'), findsNothing);
-      expect(find.text('Open VNPay sandbox'), findsNothing);
+      expect(find.text('Payment status unknown'), findsOneWidget);
+      expect(find.text('Confirm test payment'), findsNothing);
+      expect(find.text('Back to services'), findsNothing);
+      expect(find.text('Open VNPay'), findsNothing);
       expect(api.security.owner.session, isNull);
       await tester.pumpWidget(const SizedBox());
     },
@@ -431,7 +430,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '123456');
     await tester.pump(const Duration(seconds: 3));
     expect(find.textContaining('This review expired.'), findsOneWidget);
-    expect(find.text('Confirm sandbox checkout'), findsNothing);
+    expect(find.text('Confirm test payment'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('disposal and sign-out discard a late review', (tester) async {

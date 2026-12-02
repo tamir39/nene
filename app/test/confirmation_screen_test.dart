@@ -118,7 +118,7 @@ Future<SessionOwner> showScreen(
 Future<void> prepare(WidgetTester tester) async {
   await tester.enterText(find.byType(TextField).at(0), '100000000002');
   await tester.enterText(find.byType(TextField).at(1), '100000');
-  await tap(tester, 'Review confirmation');
+  await tap(tester, 'Review details');
 }
 
 Future<void> captureTransfer(WidgetTester tester, String name) async {
@@ -191,23 +191,19 @@ void main() {
             'replay': false,
           });
         }, cashOperation: operation);
-        expect(
-          find.text('Simulated cash outside accounts: 3,000,000 VND'),
-          findsOneWidget,
-        );
-        expect(find.byType(TextField), findsOneWidget);
-        await tester.enterText(find.byType(TextField), '100000');
-        await tap(tester, 'Review confirmation');
+        expect(find.textContaining('Test cash available'), findsNothing);
+        final amount = find.byType(TextField);
+        expect(amount, findsOneWidget);
+        await tester.enterText(amount, deposit ? '100000' : '100.000');
+        expect(tester.widget<TextField>(amount).controller!.text, '100.000');
+        await tap(tester, 'Review details');
         expect(
           detail(deposit ? 'From' : 'To', 'Simulated cash'),
           findsOneWidget,
         );
         await captureTransfer(tester, 'cash-${operation.name}-review');
         await tester.enterText(find.byType(TextField), '123456');
-        await tap(
-          tester,
-          deposit ? 'Confirm demo deposit' : 'Confirm demo withdrawal',
-        );
+        await tap(tester, deposit ? 'Confirm deposit' : 'Confirm withdrawal');
         expect(owner.session, isNotNull);
         expect(find.textContaining('No real cash moved.'), findsOneWidget);
         expect(find.text('Cancel confirmation'), findsNothing);
@@ -215,9 +211,84 @@ void main() {
         await tap(tester, 'Start another ${operation.name}');
         expect(
           find.text(
-            '${deposit ? 'Deposited' : 'Withdrawn'} 100,000 VND · demo funds',
+            '${deposit ? 'Deposited' : 'Withdrawn'} 100,000 VND · test funds',
           ),
           findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+    testWidgets(
+      '${operation.name} rate limit retains session and returns to fresh details',
+      (tester) async {
+        final confirm = operation == CashOperation.deposit
+            ? 'Confirm deposit'
+            : 'Confirm withdrawal';
+        var confirmations = 0, cancellations = 0;
+        final owner = await showScreen(tester, (req) async {
+          if (req.url.path.endsWith('/configuration')) {
+            return json({'enabled': true, 'cashBalanceMinor': '10000000'});
+          }
+          if (req.url.path.endsWith('/${operation.name}/')) {
+            return json({'operations': <Map<String, dynamic>>[]});
+          }
+          if (req.url.path.endsWith('/security')) {
+            return json({'state': 'ready'});
+          }
+          if (req.url.path.endsWith('/review')) {
+            return json({
+              ...review(),
+              'accountNumber': account.accountNumber,
+              'sufficientFunds': true,
+              'executionAvailable': true,
+            });
+          }
+          if (req.url.path.endsWith('/cancel')) {
+            cancellations++;
+            expect(jsonDecode(req.body), {'reviewToken': 'synthetic-review'});
+            return json({'state': 'cancelled'});
+          }
+          expect(req.url.path, endsWith('/cash/${operation.name}/confirm'));
+          confirmations++;
+          return http.Response('{}', 429);
+        }, cashOperation: operation);
+
+        await tester.enterText(find.byType(TextField), '100000');
+        await tap(tester, 'Review details');
+        await tester.enterText(find.byType(TextField), '123456');
+        await tap(tester, confirm);
+
+        expect(owner.session, isNotNull);
+        expect(confirmations, 1);
+        expect(find.text('Too many verification attempts'), findsOneWidget);
+        expect(
+          find.text(
+            'Wait 15 minutes, then start a new review with a fresh authenticator code.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Code not accepted'), findsNothing);
+        expect(find.text(confirm), findsNothing);
+        expect(find.byType(TextField), findsNothing);
+        expect(
+          find.widgetWithText(FilledButton, 'Back to details'),
+          findsOneWidget,
+        );
+        expect(find.byType(FilledButton), findsOneWidget);
+        await tester.ensureVisible(find.text('Too many verification attempts'));
+        await tester.pumpAndSettle();
+        await captureTransfer(tester, 'cash-${operation.name}-rate-limited');
+
+        await tap(tester, 'Back to details');
+        expect(cancellations, 1);
+        expect(confirmations, 1);
+        expect(owner.session, isNotNull);
+        expect(find.text('Too many verification attempts'), findsNothing);
+        expect(find.text('Review details'), findsOneWidget);
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          '100.000',
         );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
@@ -247,14 +318,18 @@ void main() {
         return http.Response('{}', 503);
       }, cashOperation: CashOperation.deposit);
       await tester.enterText(find.byType(TextField), '100000');
-      await tap(tester, 'Review confirmation');
+      await tap(tester, 'Review details');
       await tester.enterText(find.byType(TextField), '123456');
-      await tap(tester, 'Confirm demo deposit');
+      await tap(tester, 'Confirm deposit');
       expect(owner.session, isNull);
-      expect(find.textContaining('Outcome is unconfirmed.'), findsOneWidget);
+      expect(find.text('Status unknown'), findsOneWidget);
+      expect(
+        find.text('Sign in again to check this transaction.'),
+        findsOneWidget,
+      );
       expect(find.textContaining('completed.'), findsNothing);
       expect(find.textContaining('not posted'), findsNothing);
-      expect(find.text('Confirm demo deposit'), findsNothing);
+      expect(find.text('Confirm deposit'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -304,12 +379,12 @@ void main() {
       await prepare(tester);
       await captureTransfer(tester, 'demo-transfer-review');
       await tester.enterText(find.byType(TextField), '123456');
-      await tap(tester, 'Confirm and send demo funds');
-      expect(find.textContaining('Demo transfer sent.'), findsOneWidget);
+      await tap(tester, 'Confirm transfer');
+      expect(find.textContaining('Test funds sent.'), findsOneWidget);
       expect(find.text('Cancel confirmation'), findsNothing);
       await captureTransfer(tester, 'demo-transfer-sent');
       await tap(tester, 'Start another transfer');
-      expect(find.text('Sent 100,000 VND · demo funds'), findsOneWidget);
+      expect(find.text('Sent 100,000 VND · test funds'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
@@ -332,14 +407,11 @@ void main() {
       }, sendMoney: true);
       await prepare(tester);
       await tester.enterText(find.byType(TextField), '123456');
-      await tap(tester, 'Confirm and send demo funds');
+      await tap(tester, 'Confirm transfer');
       expect(owner.session, isNull);
-      expect(
-        find.textContaining('Transfer outcome is unconfirmed.'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Transfer status unknown.'), findsOneWidget);
       expect(find.textContaining('Transfer not sent'), findsNothing);
-      expect(find.text('Confirm and send demo funds'), findsNothing);
+      expect(find.text('Confirm transfer'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -354,12 +426,12 @@ void main() {
     expect(
       tester
           .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'Review confirmation'),
+            find.widgetWithText(FilledButton, 'Review details'),
           )
           .onPressed,
       isNull,
     );
-    expect(find.textContaining('not enabled'), findsOneWidget);
+    expect(find.text('Transfers are unavailable.'), findsOneWidget);
   });
   setUpAll(() async {
     if (!const bool.fromEnvironment('CAPTURE_CONFIRMATION_UI')) return;
@@ -367,6 +439,12 @@ void main() {
     await (FontLoader('ConfirmationTestFont')..addFont(
           File(
             '$sdk/bin/cache/artifacts/material_fonts/roboto-regular.ttf',
+          ).readAsBytes().then(ByteData.sublistView),
+        ))
+        .load();
+    await (FontLoader('MaterialIcons')..addFont(
+          File(
+            '$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
           ).readAsBytes().then(ByteData.sublistView),
         ))
         .load();
@@ -422,7 +500,7 @@ void main() {
         });
       }
       await tester.enterText(find.byType(TextField), '123456');
-      await tap(tester, 'Check authenticator · do not send');
+      await tap(tester, 'Check code without sending');
       expect(confirmations, 1);
       expect(owner.session, isNotNull);
       expect(
@@ -431,7 +509,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Check authenticator · do not send'), findsNothing);
+      expect(find.text('Check code without sending'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
@@ -448,10 +526,10 @@ void main() {
       return json({'state': 'cancelled'});
     });
     await prepare(tester);
-    await tap(tester, 'Edit details / new review');
+    await tap(tester, 'Edit details');
     expect(cancelled, true);
     expect(find.byType(TextField), findsNWidgets(2));
-    expect(find.text('100000'), findsOneWidget);
+    expect(find.text('100.000'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
@@ -483,13 +561,15 @@ void main() {
         isEmpty,
       );
       await tester.enterText(find.byType(TextField), '123456');
-      await tap(tester, 'Check authenticator · do not send');
+      await tap(tester, 'Check code without sending');
       expect(owner.session, isNotNull);
       expect(attempts, 1);
-      expect(find.text('Check authenticator · do not send'), findsNothing);
-      await tap(tester, 'Check confirmation status');
+      expect(find.text('Check code without sending'), findsNothing);
+      await tap(tester, 'Check status');
       expect(
-        find.text('Code not accepted. Start a new review with a fresh code.'),
+        find.text(
+          'Start a new review with a fresh code. If you reached the attempt limit, wait 15 minutes.',
+        ),
         findsOneWidget,
       );
       await tester.pumpWidget(const SizedBox());
@@ -535,6 +615,39 @@ void main() {
       throwsA(isA<SessionCoordinationException>()),
     );
     expect(owner.session, isNull);
+  });
+  test('transfer confirmation allows a slower session handoff', () async {
+    final owner = SessionOwner(
+      Port(),
+      timeout: const Duration(milliseconds: 5),
+    );
+    await owner.signIn('', '');
+    addTearDown(owner.dispose);
+    final api = ConfirmationApi(
+      SecurityApi(
+        baseUrl: Uri.parse('http://localhost/'),
+        owner: owner,
+        client: MockClient((_) async {
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          return json({
+            'requestId': 'request',
+            'revision': 2,
+            'purpose': 'same-bank-transfer',
+            'accessToken': 'test',
+            'refreshToken': 'test',
+            'state': 'posted',
+            'sent': true,
+            'executionAvailable': true,
+            'replay': false,
+          });
+        }),
+      ),
+      sendMoney: true,
+    );
+
+    await api.confirm(review(), '123456');
+
+    expect(owner.session, isNotNull);
   });
   test('delayed review after logout is not delivered to the screen', () async {
     final owner = SessionOwner(Port());

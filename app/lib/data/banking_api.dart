@@ -107,21 +107,29 @@ class BankingApi implements BankingRepository {
   );
 
   @override
-  Future<List<CustomerSummary>> findCustomers(String token, String query) =>
-      _request(token, 'GET', 'officer/customers', (json) {
-        final items = json['customers'];
-        if (items is! List) {
-          throw const FormatException('Missing customer list.');
-        }
-        return List.unmodifiable(
-          items.map((entry) {
-            if (entry is! Map<String, dynamic>) {
-              throw const FormatException('Invalid customer.');
-            }
-            return CustomerSummary.fromJson(entry);
-          }),
-        );
-      }, query: {'query': query});
+  Future<CustomerPage> findCustomers(
+    String token,
+    String query, {
+    int? offset,
+  }) => _request(token, 'GET', 'officer/customers', (json) {
+    final items = json['customers'];
+    final next = json['nextOffset'];
+    if (items is! List ||
+        (next != null && (next is! int || next <= (offset ?? 0)))) {
+      throw const FormatException('Invalid customer page.');
+    }
+    return CustomerPage(
+      List.unmodifiable(
+        items.map((entry) {
+          if (entry is! Map<String, dynamic>) {
+            throw const FormatException('Invalid customer.');
+          }
+          return CustomerSummary.fromJson(entry);
+        }),
+      ),
+      next as int?,
+    );
+  }, query: {'query': query, if (offset != null) 'offset': '$offset'});
 
   @override
   Future<CustomerDetail> getCustomer(String token, String id) => _request(

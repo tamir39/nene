@@ -223,7 +223,7 @@ Future<void> _mountSecurity(
   await tester.pumpAndSettle();
   await tester.tap(find.text('Transaction security'));
   await tester.pumpAndSettle();
-  if (manage) await _tap(tester, 'Manage authenticator and recovery');
+  if (manage) await _tap(tester, 'Manage transaction codes');
 }
 
 Future<void> _tap(WidgetTester tester, String label) async {
@@ -323,6 +323,14 @@ void main() {
       settle: false,
     );
     await _shoot(tester, 'auth-loading', settle: false);
+    await tester.pump(const Duration(milliseconds: 900));
+    await _shoot(tester, 'auth-loading-motion', settle: false);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpAndSettle();
+    await _shoot(tester, 'auth-loading-reduced-motion');
   });
 
   testWidgets('capture unconfigured build', (tester) async {
@@ -394,7 +402,7 @@ void main() {
     final backend = _Security()..state = 'ready';
     await _mountSecurity(tester, backend, height: 1000);
     backend.management = _Security.change('proof', purpose: 'replace');
-    await _tap(tester, 'Manage authenticator and recovery');
+    await _tap(tester, 'Manage transaction codes');
     await _shoot(tester, 'auth-manage-proof');
     await tester.pumpWidget(const SizedBox());
   });
@@ -408,7 +416,7 @@ void main() {
       purpose: 'replace',
       proofKind: 'new_authenticator',
     );
-    await _tap(tester, 'Manage authenticator and recovery');
+    await _tap(tester, 'Manage transaction codes');
     await _shoot(tester, 'auth-manage-authorized');
     await _tap(tester, 'Set up replacement');
     await _top(tester);
@@ -421,7 +429,7 @@ void main() {
     final backend = _Security()..state = 'restricted';
     await _mountSecurity(tester, backend, height: 1300);
     backend.management = _Security.change('verified');
-    await _tap(tester, 'Manage authenticator and recovery');
+    await _tap(tester, 'Manage transaction codes');
     await _shoot(tester, 'auth-manage-verified');
     await _tap(tester, 'Replace the previous recovery-code set.');
     await tester.enterText(find.byType(TextField), '123456');
@@ -436,7 +444,7 @@ void main() {
     final backend = _Security()..state = 'restricted';
     await _mountSecurity(tester, backend, height: 1100);
     backend.management = _Security.change('codes_shown');
-    await _tap(tester, 'Manage authenticator and recovery');
+    await _tap(tester, 'Manage transaction codes');
     await _shoot(tester, 'auth-manage-resume');
     backend.management = _Security.change('issuing', canResume: false);
     await _tap(tester, 'Check status');

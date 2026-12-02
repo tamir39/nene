@@ -15,9 +15,12 @@ import '../data/demo_accounts_api.dart';
 import '../data/savings_policy_api.dart';
 import 'security_screen.dart';
 import '../data/security_api.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/services.dart';
 
 import '../customer_flow_controller.dart';
 import '../data/banking_repository.dart';
@@ -25,13 +28,18 @@ import '../data/face_check.dart';
 import '../data/identity_repository.dart';
 import '../data/reference_photo_source.dart';
 import '../data/user_profile.dart';
+import '../l10n/nene_language.dart';
 import '../session_controller.dart';
+import 'language_dialog.dart';
 import 'nene_brand.dart';
 import 'nene_components.dart';
 import 'identity_reference_screen.dart';
+import 'sign_out_dialog.dart';
 
 enum _Page {
   home,
+  accounts,
+  services,
   branches,
   assistant,
   assistantAccounts,
@@ -66,6 +74,7 @@ class CustomerWorkspace extends StatefulWidget {
     this.history,
     this.branches,
     this.assistant,
+    this.onLanguageChanged,
   });
 
   final SessionController session;
@@ -79,6 +88,7 @@ class CustomerWorkspace extends StatefulWidget {
   final AccountHistoryApi? history;
   final BranchesApi? branches;
   final AssistantApi? assistant;
+  final ValueChanged<NeneLanguage>? onLanguageChanged;
 
   @override
   State<CustomerWorkspace> createState() => _CustomerWorkspaceState();
@@ -97,11 +107,11 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
   AssistantController? _assistant;
   AssistantAction? _assistantAction;
   bool _assistantDestination = false;
-  String? _historyMonth;
   String? _paymentService;
   bool _moviePayments = false;
   bool _hideBalance = false;
   _Page _tabOrigin = _Page.home;
+  String? _focusedAccountId;
 
   @override
   void initState() {
@@ -131,8 +141,9 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
   // Customer tabs plus the officer-only Customers and Rates tabs.
   static const _tabPages = {
     _Page.home,
+    _Page.accounts,
+    _Page.services,
     _Page.assistant,
-    _Page.branches,
     _Page.profile,
     _Page.search,
     _Page.savingsPolicy,
@@ -146,6 +157,9 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
       _page = page;
       _notice = notice;
     });
+    if (page == _Page.search && _flow.customers == null && !_flow.searching) {
+      unawaited(_flow.search(_flow.searchQuery));
+    }
   }
 
   void _openCustomer(String id) {
@@ -197,8 +211,10 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
       final tabs = customer
           ? [
               _Page.home,
+              _Page.accounts,
+              if (widget.security != null || widget.branches != null)
+                _Page.services,
               if (_assistant != null) _Page.assistant,
-              if (widget.branches != null) _Page.branches,
               _Page.profile,
             ]
           : [
@@ -216,158 +232,238 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
         child: Scaffold(
           bottomNavigationBar: tabIndex < 0
               ? null
-              : NavigationBar(
-                  selectedIndex: tabIndex,
-                  onDestinationSelected: (index) => _go(tabs[index]),
-                  destinations: [
-                    for (final tab in tabs)
-                      switch (tab) {
-                        _Page.assistant => const NavigationDestination(
-                          icon: Icon(Icons.chat_bubble_outline),
-                          selectedIcon: Icon(Icons.chat_bubble),
-                          label: 'Assistant',
+              : DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x0C000000),
+                        offset: Offset(0, -5),
+                        blurRadius: 18,
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Divider(),
+                      Center(
+                        heightFactor: 1,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: nenePageWidth,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              NavigationBar(
+                                height:
+                                    (NavigationBarTheme.of(context).height ??
+                                        64.0) +
+                                    (MediaQuery.textScalerOf(
+                                              context,
+                                            ).scale(22) -
+                                            22)
+                                        .clamp(0.0, 40.0),
+                                selectedIndex: tabIndex,
+                                onDestinationSelected: (index) {
+                                  final destination = tabs[index];
+                                  if (destination == _Page.accounts) {
+                                    _openAccounts();
+                                  } else {
+                                    _go(destination);
+                                  }
+                                },
+                                destinations: [
+                                  for (final tab in tabs)
+                                    switch (tab) {
+                                      _Page.assistant => NavigationDestination(
+                                        icon: Icon(Icons.chat_bubble_outline),
+                                        selectedIcon: Icon(Icons.chat_bubble),
+                                        label: context.tr('Assistant'),
+                                      ),
+                                      _Page.accounts => NavigationDestination(
+                                        icon: Icon(
+                                          Icons.account_balance_wallet_outlined,
+                                        ),
+                                        selectedIcon: Icon(
+                                          Icons.account_balance_wallet,
+                                        ),
+                                        label: context.tr('Accounts'),
+                                      ),
+                                      _Page.services => NavigationDestination(
+                                        icon: Icon(Icons.grid_view_outlined),
+                                        selectedIcon: Icon(
+                                          Icons.grid_view_rounded,
+                                        ),
+                                        label: context.tr('Services'),
+                                      ),
+                                      _Page.search => NavigationDestination(
+                                        icon: Icon(Icons.people_outline),
+                                        selectedIcon: Icon(Icons.people),
+                                        label: context.tr('Customers'),
+                                      ),
+                                      _Page.savingsPolicy =>
+                                        NavigationDestination(
+                                          icon: Icon(Icons.percent_rounded),
+                                          label: context.tr('Rates'),
+                                        ),
+                                      _Page.profile => NavigationDestination(
+                                        icon: Icon(Icons.person_outline),
+                                        selectedIcon: Icon(Icons.person),
+                                        label: context.tr('Profile'),
+                                      ),
+                                      _ => NavigationDestination(
+                                        icon: Icon(Icons.home_outlined),
+                                        selectedIcon: Icon(Icons.home),
+                                        label: context.tr('Home'),
+                                      ),
+                                    },
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                        _Page.branches => const NavigationDestination(
-                          icon: Icon(Icons.map_outlined),
-                          selectedIcon: Icon(Icons.map),
-                          label: 'Offices',
-                        ),
-                        _Page.search => const NavigationDestination(
-                          icon: Icon(Icons.people_outline),
-                          selectedIcon: Icon(Icons.people),
-                          label: 'Customers',
-                        ),
-                        _Page.savingsPolicy => const NavigationDestination(
-                          icon: Icon(Icons.percent_rounded),
-                          label: 'Rates',
-                        ),
-                        _Page.profile => const NavigationDestination(
-                          icon: Icon(Icons.person_outline),
-                          selectedIcon: Icon(Icons.person),
-                          label: 'Profile',
-                        ),
-                        _ => const NavigationDestination(
-                          icon: Icon(Icons.home_outlined),
-                          selectedIcon: Icon(Icons.home),
-                          label: 'Home',
-                        ),
-                      },
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
-          appBar: AppBar(
-            automaticallyImplyLeading: false,
-            leading: canBack && tabIndex < 0
-                ? IconButton(
-                    tooltip: 'Back',
-                    onPressed: _back,
-                    icon: const Icon(Icons.arrow_back),
-                  )
-                : null,
-            title: const NeneLogo(size: 30),
-            actions: [
-              IconButton(
-                tooltip: 'Sign out',
-                onPressed: widget.session.signOut,
-                icon: const Icon(Icons.logout),
-              ),
-            ],
-          ),
-          body: switch (_page) {
-            _Page.home =>
-              customer ? _customerHome(profile) : _officerHome(profile),
-            _Page.profile => _profilePage(profile),
-            _Page.assistant => AssistantScreen(
-              controller: _assistant!,
-              onAction: _openAssistantAction,
-            ),
-            _Page.assistantAccounts => _assistantAccounts(),
-            _Page.payments =>
-              widget.security == null
-                  ? const WorkspaceContent(
-                      children: [
-                        Text('This activity is unavailable in this build.'),
-                      ],
+          body: _WorkspaceBody(
+            page: _page,
+            header: AppBar(
+              automaticallyImplyLeading: false,
+              primary: false,
+              centerTitle: tabIndex < 0,
+              leading: canBack && tabIndex < 0
+                  ? IconButton(
+                      tooltip: context.tr('Back'),
+                      onPressed: _back,
+                      icon: const Icon(Icons.arrow_back),
                     )
-                  : PaymentsScreen(
-                      api: PaymentsApi(widget.security!),
-                      initialService: _paymentService,
-                      movies: _moviePayments,
-                    ),
-            _Page.branches => BranchMapScreen(
-              session: widget.session,
-              api: widget.branches!,
-            ),
-            _Page.contact => ContactForm(
-              key: const ValueKey('own-contact'),
-              profile: profile,
-              flow: _flow,
-              onSaved: () =>
-                  _go(_Page.profile, notice: 'Contact details saved.'),
-            ),
-            _Page.create => CreateCustomerForm(
-              flow: _flow,
-              onCreated: (customer) {
-                _customerId = customer.id;
-                _go(
-                  _Page.detail,
-                  notice:
-                      'Customer created. Share the sign-in email and the initial '
-                      'password you entered through a private channel. The password '
-                      'is no longer shown or retained by this form.',
-                );
-              },
-            ),
-            _Page.search => _SearchCustomers(
-              flow: _flow,
-              onOpen: _openCustomer,
-            ),
-            _Page.detail => _detail(),
-            _Page.confirmation => ConfirmationScreen(
-              key: ValueKey(_confirmationAccount!.id),
-              api: ConfirmationApi(
-                widget.security!,
-                sendMoney: _sendDemoMoney,
-                cashOperation: _cashOperation,
-                interbank: _interbank,
+                  : null,
+              title: NeneLogo(
+                size: tabIndex < 0 ? 22 : 25,
+                wordmark: tabIndex >= 0,
               ),
-              account: _confirmationAccount!,
-              photos: widget.photos,
+              actions: [
+                if (customer &&
+                    (_page == _Page.home || _page == _Page.accounts))
+                  IconButton(
+                    tooltip: context.tr('Refresh accounts'),
+                    onPressed: _flow.loadingAccounts
+                        ? null
+                        : _flow.loadAccounts,
+                    icon: const Icon(Icons.refresh_rounded, size: 22),
+                  ),
+              ],
             ),
-            _Page.history => AccountHistoryScreen(
-              key: ValueKey(_historyAccount!.id),
-              session: widget.session,
-              api: widget.history!,
-              account: _historyAccount!,
-              initialMonth: _historyMonth,
-            ),
-            _Page.demoAccount => DemoAccountScreen(
-              session: widget.session,
-              api: widget.demoAccounts!,
-              customerId: _customerId!,
-              customerName: _flow.selectedCustomer!.displayName,
-              onDone: () => _openCustomer(_customerId!),
-            ),
-            _Page.savingsPolicy => SavingsPolicyScreen(
-              session: widget.session,
-              api: widget.savingsPolicy!,
-            ),
-            _Page.security => SecurityScreen(api: widget.security!),
-            _Page.identity => IdentityReferenceScreen(
-              key: ValueKey(_customerId ?? profile.id),
-              session: widget.session,
-              repository: widget.identity!,
-              photos: widget.photos ?? DeviceReferencePhotoSource(),
-              faceCheck: widget.faceCheck ?? createDeviceFaceCheck(),
-              customerId: profile.role == AppRole.officer ? _customerId : null,
-            ),
-            _Page.editCustomer => _OfficerEditForm(
-              key: ValueKey(_flow.selectedCustomer!.id),
-              customer: _flow.selectedCustomer!,
-              flow: _flow,
-              onSaved: () =>
-                  _go(_Page.detail, notice: 'Requested changes saved.'),
-            ),
-          },
+            child: switch (_page) {
+              _Page.home =>
+                customer ? _customerHome(profile) : _officerHome(profile),
+              _Page.accounts => _accountsPage(),
+              _Page.services => _servicesPage(),
+              _Page.profile => _profilePage(profile),
+              _Page.assistant => AssistantScreen(
+                controller: _assistant!,
+                onAction: _openAssistantAction,
+              ),
+              _Page.assistantAccounts => _assistantAccounts(),
+              _Page.payments =>
+                widget.security == null
+                    ? WorkspaceContent(
+                        children: [
+                          Text(
+                            context.tr(
+                              'This feature isn’t available right now.',
+                            ),
+                          ),
+                        ],
+                      )
+                    : PaymentsScreen(
+                        api: PaymentsApi(widget.security!),
+                        initialService: _paymentService,
+                        movies: _moviePayments,
+                      ),
+              _Page.branches => BranchMapScreen(
+                session: widget.session,
+                api: widget.branches!,
+              ),
+              _Page.contact => ContactForm(
+                key: const ValueKey('own-contact'),
+                profile: profile,
+                flow: _flow,
+                onSaved: () => _go(
+                  _Page.profile,
+                  notice: context.tr('Contact details saved.'),
+                ),
+              ),
+              _Page.create => CreateCustomerForm(
+                flow: _flow,
+                onCreated: (customer) {
+                  _customerId = customer.id;
+                  _go(
+                    _Page.detail,
+                    notice: context.tr(
+                      'Customer created. Share their sign-in details privately.',
+                    ),
+                  );
+                },
+              ),
+              _Page.search => _SearchCustomers(
+                flow: _flow,
+                onOpen: _openCustomer,
+              ),
+              _Page.detail => _detail(),
+              _Page.confirmation => ConfirmationScreen(
+                key: ValueKey(_confirmationAccount!.id),
+                api: ConfirmationApi(
+                  widget.security!,
+                  sendMoney: _sendDemoMoney,
+                  cashOperation: _cashOperation,
+                  interbank: _interbank,
+                ),
+                account: _confirmationAccount!,
+                photos: widget.photos,
+              ),
+              _Page.history => AccountHistoryScreen(
+                key: ValueKey(_historyAccount!.id),
+                session: widget.session,
+                api: widget.history!,
+                account: _historyAccount!,
+              ),
+              _Page.demoAccount => DemoAccountScreen(
+                session: widget.session,
+                api: widget.demoAccounts!,
+                customerId: _customerId!,
+                customerName: _flow.selectedCustomer!.displayName,
+                onDone: () => _openCustomer(_customerId!),
+              ),
+              _Page.savingsPolicy => SavingsPolicyScreen(
+                session: widget.session,
+                api: widget.savingsPolicy!,
+              ),
+              _Page.security => SecurityScreen(api: widget.security!),
+              _Page.identity => IdentityReferenceScreen(
+                key: ValueKey(_customerId ?? profile.id),
+                session: widget.session,
+                repository: widget.identity!,
+                photos: widget.photos ?? DeviceReferencePhotoSource(),
+                faceCheck: widget.faceCheck ?? createDeviceFaceCheck(),
+                customerId: profile.role == AppRole.officer
+                    ? _customerId
+                    : null,
+              ),
+              _Page.editCustomer => _OfficerEditForm(
+                key: ValueKey(_flow.selectedCustomer!.id),
+                customer: _flow.selectedCustomer!,
+                flow: _flow,
+                onSaved: () => _go(
+                  _Page.detail,
+                  notice: context.tr('Requested changes saved.'),
+                ),
+              ),
+            },
+          ),
         ),
       );
     },
@@ -404,8 +500,12 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
 
   void _openHistory(BankAccount account) {
     _historyAccount = account;
-    _historyMonth = null;
     _go(_Page.history);
+  }
+
+  void _openAccounts({BankAccount? account}) {
+    _focusedAccountId = account?.id;
+    _go(_Page.accounts);
   }
 
   void _openPayments({String? service, bool movies = false}) {
@@ -417,329 +517,663 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
 
   String get _greeting {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
+    if (hour < 12) return context.tr('Good morning');
+    if (hour < 18) return context.tr('Good afternoon');
+    return context.tr('Good evening');
   }
 
-  Widget _header(UserProfile profile, String subtitle, {Widget? trailing}) =>
-      Row(
-        children: [
-          NeneAvatar(profile.displayName),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(subtitle, style: const TextStyle(color: NeneColors.muted)),
-                const SizedBox(height: 2),
-                Text(
-                  profile.displayName,
-                  style: Theme.of(context).textTheme.titleLarge,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          ?trailing,
-        ],
-      );
-
-  Widget _customerHome(UserProfile profile) {
-    final accounts = _flow.accounts;
-    final primary = _primaryAccount;
-    final others = [
-      for (final account in accounts ?? const <BankAccount>[])
-        if (account.id != primary?.id) account,
-    ];
-    final send = primary != null && _canMoveMoney(primary);
-    return WorkspaceContent(
+  Widget _header(
+    UserProfile profile, {
+    String? subtitle,
+    bool compact = false,
+  }) {
+    final text = Theme.of(context).textTheme;
+    return Row(
       children: [
-        _header(
-          profile,
-          _greeting,
-          trailing: IconButton(
-            tooltip: 'Refresh accounts',
-            onPressed: _flow.loadingAccounts ? null : _flow.loadAccounts,
-            icon: const Icon(Icons.refresh_rounded),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (subtitle != null) ...[
+                Text(
+                  subtitle,
+                  style: text.bodySmall?.copyWith(color: NeneColors.muted),
+                ),
+                const SizedBox(height: 5),
+              ],
+              Semantics(
+                header: true,
+                child: Text(
+                  profile.displayName,
+                  style: compact
+                      ? text.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        )
+                      : text.headlineMedium,
+                ),
+              ),
+            ],
           ),
         ),
-        if (_notice != null) ...[
-          const SizedBox(height: 16),
-          _Message(_notice!),
+        if (!compact || MediaQuery.textScalerOf(context).scale(14) <= 21) ...[
+          const SizedBox(width: 16),
+          NeneAvatar(profile.displayName, size: compact ? 38 : 42),
         ],
-        const SizedBox(height: 20),
-        if (_flow.loadingAccounts && accounts == null)
-          const _Loading('Loading your accounts'),
-        if (_flow.accountsError != null) ...[
-          _Message(_flow.accountsError!, error: true),
+      ],
+    );
+  }
+
+  bool get _hasAccounts =>
+      _flow.accountsError == null && (_flow.accounts?.isNotEmpty ?? false);
+
+  Widget? _accountReadState() {
+    if (_flow.accountsError case final error?) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Message(error, error: true),
           TextButton(
             onPressed: _flow.loadAccounts,
-            child: const Text('Retry accounts'),
+            child: Text(context.tr('Retry accounts')),
           ),
-        ] else if (accounts != null && accounts.isEmpty)
-          const _Message(
-            'No accounts are linked yet. Your bank officer can help.',
-          )
-        else if (accounts != null) ...[
-          if (primary != null) ...[
-            BalanceCard(
+        ],
+      );
+    }
+    if (_flow.loadingAccounts && _flow.accounts == null) {
+      return _Loading(context.tr('Loading your accounts'));
+    }
+    if (_flow.accounts?.isEmpty == true) {
+      return _Message(
+        context.tr('No accounts yet. Contact your bank officer.'),
+      );
+    }
+    return null;
+  }
+
+  Widget _customerHome(UserProfile profile) {
+    final primary = _hasAccounts ? _primaryAccount : null;
+    final otherAccounts = _hasAccounts
+        ? _flow.accounts!.where((account) => account.id != primary?.id).take(3)
+        : const <BankAccount>[];
+    final actions = <Widget>[
+      if (primary != null && _canMoveMoney(primary))
+        _HomeShortcut(
+          emphasized: true,
+          onPressed: () => _openConfirmation(primary),
+          icon: Icons.north_east_rounded,
+          label: context.tr('Transfer'),
+        ),
+      if (primary != null && widget.history != null)
+        _HomeShortcut(
+          onPressed: () => _openHistory(primary),
+          icon: Icons.history_rounded,
+          label: context.tr('History'),
+        ),
+      if (_hasAccounts && widget.security != null)
+        _HomeShortcut(
+          onPressed: _openPayments,
+          icon: Icons.receipt_long_outlined,
+          label: context.tr('Bills'),
+        ),
+    ];
+    return _WorkspaceOverview(
+      key: const ValueKey(_Page.home),
+      heading: _header(profile, subtitle: _greeting, compact: true),
+      highlight: primary == null
+          ? null
+          : BalanceCard(
               account: primary,
               hidden: _hideBalance,
               onToggleHidden: () =>
                   setState(() => _hideBalance = !_hideBalance),
             ),
-            const SizedBox(height: 20),
-          ],
-          const SectionTitle('Quick actions'),
-          QuickActionGrid(
-            actions: [
-              if (widget.security != null) ...[
-                QuickAction(
-                  icon: Icons.send_rounded,
-                  label: 'Transfer',
-                  onTap: send ? () => _openConfirmation(primary) : null,
-                ),
-                QuickAction(
-                  icon: Icons.account_balance_outlined,
-                  label: 'Other bank',
-                  onTap: send
-                      ? () => _openConfirmation(primary, interbank: true)
-                      : null,
-                ),
-                QuickAction(
-                  icon: Icons.add_card_outlined,
-                  label: 'Deposit',
-                  onTap: send
-                      ? () => _openConfirmation(
-                          primary,
-                          cash: CashOperation.deposit,
-                        )
-                      : null,
-                ),
-                QuickAction(
-                  icon: Icons.payments_outlined,
-                  label: 'Withdraw',
-                  onTap: send
-                      ? () => _openConfirmation(
-                          primary,
-                          cash: CashOperation.withdrawal,
-                        )
-                      : null,
-                ),
-                QuickAction(
-                  icon: Icons.receipt_long_outlined,
-                  label: 'Bills',
-                  onTap: () => _openPayments(),
-                ),
-                QuickAction(
-                  icon: Icons.phone_iphone_rounded,
-                  label: 'Top-up',
-                  onTap: () => _openPayments(service: 'phone'),
-                ),
-                QuickAction(
-                  icon: Icons.local_movies_outlined,
-                  label: 'Movies',
-                  onTap: () => _openPayments(movies: true),
-                ),
-              ],
-              if (widget.history != null)
-                QuickAction(
-                  icon: Icons.history_rounded,
-                  label: 'History',
-                  onTap: primary == null ? null : () => _openHistory(primary),
-                ),
-            ],
-          ),
-          if (others.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            SectionTitle(primary == null ? 'Your accounts' : 'Other accounts'),
-            for (final account in others) ...[
-              AccountCard(
-                account,
-                actions: [
-                  if (widget.history != null)
-                    TextButton.icon(
-                      onPressed: () => _openHistory(account),
-                      icon: const Icon(Icons.history_rounded, size: 18),
-                      label: const Text('History'),
-                    ),
-                  if (account.type == 'saving' && _canMoveMoney(account)) ...[
-                    TextButton.icon(
-                      onPressed: () => _openConfirmation(
-                        account,
-                        cash: CashOperation.deposit,
-                      ),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Deposit'),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _openConfirmation(
-                        account,
-                        cash: CashOperation.withdrawal,
-                      ),
-                      icon: const Icon(Icons.remove_rounded, size: 18),
-                      label: const Text('Withdraw'),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 12),
-            ],
-          ],
+      children: [
+        if (_notice != null) ...[
+          _Message(_notice!),
+          const SizedBox(height: 16),
         ],
-        if (widget.security != null) ...[
-          const SizedBox(height: 12),
-          NeneBanner(
-            icon: Icons.verified_user_outlined,
-            title: 'Transaction security',
-            body: 'Your authenticator approves every transfer and payment.',
-            onTap: () => _go(_Page.security),
-          ),
+        ?_accountReadState(),
+        if (actions.isNotEmpty) ...[
+          _OverviewShortcuts(actions),
+          const SizedBox(height: 24),
         ],
-        const SizedBox(height: 20),
-        const Text(
-          'Educational banking project · synthetic money only. Identity '
-          'verification (eKYC) is not completed in this demo. Bills, top-ups '
-          'and tickets use the VNPay sandbox and never settle real services.',
+        if (_hasAccounts) ...[
+          SectionTitle(
+            context.tr('Your accounts'),
+            trailing: otherAccounts.isEmpty
+                ? null
+                : TextButton(
+                    onPressed: _openAccounts,
+                    child: Text(context.tr('View accounts')),
+                  ),
+          ),
+          _actionGroup([
+            if (primary != null) _checkingOverviewTile(primary),
+            for (final account in otherAccounts) _accountOverviewTile(account),
+          ]),
+        ],
+        const SizedBox(height: 22),
+        Text(
+          context.tr('Test funds only'),
           textAlign: TextAlign.center,
-          style: TextStyle(color: NeneColors.muted, fontSize: 12),
+          style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
     );
   }
 
-  Widget _officerHome(UserProfile profile) => WorkspaceContent(
-    children: [
-      _header(profile, 'Officer workspace'),
-      if (_notice != null) ...[const SizedBox(height: 16), _Message(_notice!)],
-      const SizedBox(height: 24),
-      const SectionTitle('Help a customer'),
-      ActionTile(
-        icon: Icons.person_add_alt_1_outlined,
-        title: 'Create customer',
-        body: 'Open a customer profile and their first checking account.',
-        emphasized: true,
-        onTap: () => _go(_Page.create),
+  Widget _checkingOverviewTile(BankAccount account) {
+    final text = Theme.of(context).textTheme;
+    return ListTile(
+      leading: _IconBadge(_accountIcon(account.type)),
+      title: Text(context.tr(account.typeLabel), style: text.titleMedium),
+      subtitle: Text(
+        account.accountNumber,
+        style: text.bodySmall?.copyWith(fontFeatures: neneTabularFigures),
       ),
-      const SizedBox(height: 12),
-      ActionTile(
-        icon: Icons.manage_search_rounded,
-        title: 'Find a customer',
-        body: 'Edit requested details, review a photo or add demo accounts.',
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: context.tr('Copy account number'),
+            onPressed: () {
+              unawaited(
+                Clipboard.setData(ClipboardData(text: account.accountNumber)),
+              );
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                SnackBar(content: Text(context.tr('Account number copied'))),
+              );
+            },
+            icon: const Icon(Icons.copy_outlined, size: 18),
+          ),
+          const Icon(Icons.chevron_right, size: 18),
+        ],
+      ),
+      onTap: () => _openAccounts(account: account),
+    );
+  }
+
+  Widget _accountOverviewTile(BankAccount account) {
+    final mortgage = account.type == 'mortgage';
+    final due = account.monthlyDueMinor;
+    final amount = mortgage
+        ? (due == null ? null : account.amountLabel(due))
+        : account.balanceLabel;
+
+    return ListTile(
+      leading: _IconBadge(_accountIcon(account.type)),
+      title: Text(
+        context.tr(account.typeLabel),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      subtitle: Wrap(
+        spacing: 10,
+        runSpacing: 3,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            mortgage ? context.tr('Monthly repayment') : context.tr('Balance'),
+          ),
+          if (_hideBalance)
+            Semantics(
+              label: context.tr('Balance hidden'),
+              child: const Text('••••••'),
+            )
+          else if (amount != null)
+            NeneAmount(
+              amount,
+              currency: account.currency,
+              style: const TextStyle(
+                color: NeneColors.ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                fontFeatures: neneTabularFigures,
+              ),
+            ),
+        ],
+      ),
+      trailing: const Icon(Icons.chevron_right, size: 19),
+      onTap: () => _openAccounts(account: account),
+      subtitleTextStyle: Theme.of(context).textTheme.bodySmall,
+    );
+  }
+
+  Widget _accountsPage() {
+    final checking = _primaryAccount;
+    final accounts = _hasAccounts ? _flow.accounts! : const <BankAccount>[];
+    final selected =
+        accounts
+            .where((account) => account.id == _focusedAccountId)
+            .firstOrNull ??
+        (_hasAccounts ? checking : null) ??
+        accounts.firstOrNull;
+    final accountLabelCounts = <String, int>{};
+    for (final account in accounts) {
+      accountLabelCounts.update(
+        account.typeLabel,
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
+    }
+    return _WorkspaceOverview(
+      key: const ValueKey(_Page.accounts),
+      heading: _overviewTitle('Your accounts'),
+      highlight: accounts.length < 2
+          ? null
+          : NeneSurface(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  for (final account in accounts)
+                    ChoiceChip(
+                      label: Text(
+                        [
+                          context.tr(switch (account.type) {
+                            'checking' => 'Everyday',
+                            'saving' => 'Savings',
+                            'mortgage' => 'Mortgage',
+                            _ => account.typeLabel,
+                          }),
+                          if (accountLabelCounts[account.typeLabel]! > 1)
+                            account.accountNumber,
+                        ].join(' · '),
+                      ),
+                      selected: account.id == selected?.id,
+                      selectedColor: NeneColors.ink,
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: account.id == selected?.id
+                            ? Colors.white
+                            : NeneColors.ink,
+                      ),
+                      showCheckmark: false,
+                      side: BorderSide(
+                        color: account.id == selected?.id
+                            ? NeneColors.ink
+                            : NeneColors.border,
+                      ),
+                      onSelected: (_) =>
+                          setState(() => _focusedAccountId = account.id),
+                    ),
+                ],
+              ),
+            ),
+      children: [
+        ?_accountReadState(),
+        if (selected != null)
+          AccountCard(
+            selected,
+            actions: [
+              if (widget.history != null)
+                TextButton.icon(
+                  onPressed: () => _openHistory(selected),
+                  icon: const Icon(Icons.history_rounded, size: 18),
+                  label: Text(context.tr('History')),
+                ),
+              if (_canMoveMoney(selected) &&
+                  (selected.type == 'saving' ||
+                      selected.id == checking?.id)) ...[
+                TextButton.icon(
+                  onPressed: () =>
+                      _openConfirmation(selected, cash: CashOperation.deposit),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(context.tr('Deposit')),
+                ),
+                TextButton.icon(
+                  onPressed: () => _openConfirmation(
+                    selected,
+                    cash: CashOperation.withdrawal,
+                  ),
+                  icon: const Icon(Icons.remove_rounded, size: 18),
+                  label: Text(context.tr('Withdraw')),
+                ),
+              ],
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _servicesPage() {
+    final primary = _hasAccounts ? _primaryAccount : null;
+    final canMove = primary != null && _canMoveMoney(primary);
+    return WorkspaceContent(
+      key: const ValueKey(_Page.services),
+      children: [
+        _overviewTitle('Services'),
+        const SizedBox(height: 16),
+        if (widget.security != null) ...[
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: NeneColors.brandDeep,
+              foregroundColor: Colors.white,
+              elevation: 2,
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
+            ),
+            onPressed: canMove ? () => _openConfirmation(primary) : null,
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: 28,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: canMove ? Colors.white24 : Colors.transparent,
+                    ),
+                    child: Icon(
+                      Icons.north_east_rounded,
+                      size: 16,
+                      color: canMove ? Colors.white : NeneColors.muted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(context.tr('Transfer'))),
+                if (canMove) ...[
+                  const SizedBox(width: 8),
+                  const Icon(Icons.chevron_right, size: 17),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          _actionGroup([
+            _serviceRow(
+              Icons.account_balance_outlined,
+              'Other bank',
+              canMove
+                  ? () => _openConfirmation(primary, interbank: true)
+                  : null,
+            ),
+          ]),
+          const SizedBox(height: 18),
+          SectionTitle(context.tr('Cash')),
+          _actionGroup([
+            _serviceRow(
+              Icons.south_west_rounded,
+              'Deposit',
+              canMove
+                  ? () =>
+                        _openConfirmation(primary, cash: CashOperation.deposit)
+                  : null,
+            ),
+            _serviceRow(
+              Icons.payments_outlined,
+              'Withdraw',
+              canMove
+                  ? () => _openConfirmation(
+                      primary,
+                      cash: CashOperation.withdrawal,
+                    )
+                  : null,
+            ),
+          ]),
+          const SizedBox(height: 18),
+          SectionTitle(context.tr('Payments')),
+          _actionGroup([
+            _serviceRow(
+              Icons.receipt_long_outlined,
+              'Bills',
+              _hasAccounts ? () => _openPayments() : null,
+            ),
+            _serviceRow(
+              Icons.phone_iphone_rounded,
+              'Top-up',
+              _hasAccounts ? () => _openPayments(service: 'phone') : null,
+            ),
+            _serviceRow(
+              Icons.local_movies_outlined,
+              'Movies',
+              _hasAccounts ? () => _openPayments(movies: true) : null,
+            ),
+          ]),
+        ],
+        if (widget.branches != null) ...[
+          if (widget.security != null) const SizedBox(height: 16),
+          _actionGroup([
+            _serviceRow(
+              Icons.location_on_outlined,
+              'Offices',
+              () => _go(_Page.branches),
+            ),
+          ]),
+        ],
+      ],
+    );
+  }
+
+  Widget _serviceRow(IconData icon, String title, VoidCallback? onTap) =>
+      ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        minTileHeight: 48,
+        iconColor: NeneColors.muted,
+        leading: Icon(icon, size: 20),
+        title: Text(
+          context.tr(title),
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w400,
+            letterSpacing: 0,
+            color: onTap == null ? NeneColors.muted : NeneColors.ink,
+          ),
+        ),
+        trailing: onTap == null
+            ? null
+            : const Icon(Icons.chevron_right, size: 17),
+        enabled: onTap != null,
+        onTap: onTap,
+      );
+
+  Widget _overviewTitle(String title) => Semantics(
+    header: true,
+    child: Text(
+      context.tr(title),
+      style: Theme.of(context).textTheme.headlineMedium,
+    ),
+  );
+
+  Widget _actionGroup(List<Widget> actions) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        for (final (index, action) in actions.indexed) ...[
+          if (index > 0) const Divider(indent: 66, endIndent: 12),
+          action,
+        ],
+      ],
+    ),
+  );
+
+  Widget _officerHome(UserProfile profile) => _WorkspaceOverview(
+    key: const ValueKey(_Page.home),
+    heading: _header(profile, subtitle: context.tr('Officer workspace')),
+    highlight: Card(
+      color: NeneColors.brandDeep,
+      elevation: 4,
+      shadowColor: const Color(0x44154B53),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        minVerticalPadding: 18,
+        leading: ExcludeSemantics(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .13),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const SizedBox.square(
+              dimension: 44,
+              child: Icon(
+                Icons.manage_search_rounded,
+                color: NeneColors.brandTint,
+              ),
+            ),
+          ),
+        ),
+        title: Text(
+          context.tr('Find a customer'),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          context.tr('Search by name or sign-in email.'),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: NeneColors.brandTint),
+        ),
+        trailing: const Icon(
+          Icons.chevron_right_rounded,
+          color: NeneColors.brandTint,
+        ),
         onTap: () => _go(_Page.search),
       ),
-      if (widget.savingsPolicy != null) ...[
-        const SizedBox(height: 24),
-        const SectionTitle('Bank policy'),
+    ),
+    children: [
+      if (_notice != null) ...[_Message(_notice!), const SizedBox(height: 16)],
+      SectionTitle(context.tr('Customer tasks')),
+      _actionGroup([
         ActionTile(
-          icon: Icons.percent_rounded,
-          title: 'Manage savings rate',
-          body: 'Change the annual savings rate under the bank policy.',
-          onTap: () => _go(_Page.savingsPolicy),
+          icon: Icons.person_add_alt_1_outlined,
+          title: context.tr('Create customer'),
+          body: context.tr('Open a profile and a checking account.'),
+          onTap: () => _go(_Page.create),
         ),
+      ]),
+      if (widget.savingsPolicy != null) ...[
+        const SizedBox(height: 20),
+        SectionTitle(context.tr('Bank policy')),
+        _actionGroup([
+          ActionTile(
+            icon: Icons.percent_rounded,
+            title: context.tr('Manage savings rate'),
+            body: context.tr('Set the annual rate used in estimates.'),
+            onTap: () => _go(_Page.savingsPolicy),
+          ),
+        ]),
       ],
     ],
   );
 
   Widget _profilePage(UserProfile profile) => WorkspaceContent(
+    key: const ValueKey(_Page.profile),
     children: [
-      if (_notice != null) ...[_Message(_notice!), const SizedBox(height: 16)],
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+      NenePageIntro(title: context.tr('Your profile')),
+      NeneSurface(
+        tone: NeneSurfaceTone.subtle,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            NeneAvatar(profile.displayName, size: 52),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  NeneAvatar(profile.displayName, size: 56),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile.displayName,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          profile.email ?? 'Not provided',
-                          style: const TextStyle(color: NeneColors.muted),
-                        ),
-                        if (profile.role == AppRole.officer) ...[
-                          const SizedBox(height: 8),
-                          const Chip(
-                            avatar: Icon(Icons.badge_outlined, size: 18),
-                            label: Text('Bank officer'),
-                            backgroundColor: NeneColors.apricotSoft,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
-                      ],
-                    ),
+                  Text(
+                    profile.displayName,
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
+                  const SizedBox(height: 3),
+                  SelectableText(
+                    profile.email ?? context.tr('Not provided'),
+                    style: const TextStyle(color: NeneColors.muted),
+                  ),
+                  if (profile.role == AppRole.officer) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      context.tr('Bank officer'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ],
               ),
-              if (profile.role == AppRole.customer) ...[
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Divider(),
-                ),
-                _Info('Phone', profile.phone ?? 'Not provided'),
-                _Info('Address', profile.address ?? 'Not provided'),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 20),
+      if (_notice != null) ...[_Message(_notice!), const SizedBox(height: 16)],
       if (profile.role == AppRole.customer) ...[
-        _customerSettings(),
-        const SizedBox(height: 16),
+        SectionTitle(context.tr('Contact information')),
+        _actionGroup([
+          ListTile(
+            leading: const Icon(Icons.call_outlined, size: 21),
+            title: Text(context.tr('Phone')),
+            subtitle: SelectableText(
+              profile.phone ?? context.tr('Not provided'),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.location_on_outlined, size: 21),
+            title: Text(context.tr('Address')),
+            subtitle: SelectableText(
+              profile.address ?? context.tr('Not provided'),
+            ),
+          ),
+        ]),
       ],
+      if (profile.role == AppRole.customer ||
+          widget.onLanguageChanged != null) ...[
+        const SizedBox(height: 20),
+        SectionTitle(context.tr('Settings')),
+        _profileSettings(customer: profile.role == AppRole.customer),
+      ],
+      const SizedBox(height: 20),
       OutlinedButton.icon(
-        onPressed: widget.session.signOut,
+        onPressed: () => confirmSignOut(context, widget.session.signOut),
         style: OutlinedButton.styleFrom(
           foregroundColor: Theme.of(context).colorScheme.error,
         ),
-        icon: const Icon(Icons.logout),
-        label: const Text('Sign out of Nene'),
+        icon: const Icon(Icons.logout, size: 20),
+        label: Text(context.tr('Sign out of Nene')),
       ),
     ],
   );
 
-  Widget _customerSettings() => Card(
+  Widget _profileSettings({required bool customer}) => Card(
     clipBehavior: Clip.antiAlias,
     child: Column(
       children: [
-        ListTile(
-          leading: const Icon(Icons.edit_outlined),
-          title: const Text('Edit contact details'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () {
-            _flow.clearContactError();
-            _go(_Page.contact);
-          },
-        ),
-        if (widget.security != null) ...[
+        if (customer)
+          ListTile(
+            leading: const Icon(Icons.edit_outlined),
+            title: Text(context.tr('Edit contact details')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              _flow.clearContactError();
+              _go(_Page.contact);
+            },
+          ),
+        if (customer && widget.security != null) ...[
           const Divider(),
           ListTile(
             leading: const Icon(Icons.verified_user_outlined),
-            title: const Text('Transaction security'),
+            title: Text(context.tr('Transaction security')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _go(_Page.security),
           ),
         ],
-        if (widget.identity != null) ...[
+        if (customer && widget.identity != null) ...[
           const Divider(),
           ListTile(
             leading: const Icon(Icons.portrait_outlined),
-            title: const Text('Identity reference'),
+            title: Text(context.tr('Identity reference')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _go(_Page.identity),
+          ),
+        ],
+        if (widget.onLanguageChanged case final change?) ...[
+          if (customer) const Divider(),
+          ListTile(
+            leading: const Icon(Icons.language_outlined),
+            title: Text(context.tr('Language')),
+            subtitle: Text(NeneLanguage.of(context).label),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => chooseNeneLanguage(context, change),
           ),
         ],
       ],
@@ -762,58 +1196,90 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
     }
     _assistantAction = action;
     _go(_Page.assistantAccounts);
-    unawaited(_flow.loadAccounts());
+    if (action.activity != AssistantActivity.history || !_hasAccounts) {
+      unawaited(_flow.loadAccounts());
+    }
+  }
+
+  Widget _assistantHistory(AssistantAction action) {
+    final api = widget.history;
+    final account =
+        _primaryAccount ??
+        _flow.accounts?.where((item) => item.status == 'active').firstOrNull;
+    if (api != null && account != null && _hasAccounts) {
+      return AccountHistoryScreen(
+        key: ValueKey(account.id),
+        session: widget.session,
+        api: api,
+        account: account,
+        initialMonth: action.month,
+      );
+    }
+    return WorkspaceContent(
+      children: [
+        NenePageIntro(title: context.tr('Transaction history')),
+        if (api == null)
+          _Message(context.tr('This feature isn’t available right now.'))
+        else if (_flow.loadingAccounts || _flow.accountsError != null)
+          ?_accountReadState()
+        else
+          _EmptyState(
+            icon: Icons.account_balance_wallet_outlined,
+            title: context.tr('No accounts available'),
+            body: context.tr('Return to the assistant and try another task.'),
+          ),
+      ],
+    );
   }
 
   Widget _assistantAccounts() {
     final action = _assistantAction!;
-    final history = action.activity == AssistantActivity.history;
-    final available = history
-        ? widget.history != null
-        : widget.security != null;
+    if (action.activity == AssistantActivity.history) {
+      return _assistantHistory(action);
+    }
+    final available = widget.security != null;
     final accounts = (_flow.accounts ?? <BankAccount>[])
         .where(
           (a) =>
-              history ||
-              (a.status == 'active' &&
-                  a.currency == 'VND' &&
-                  ([
-                        AssistantActivity.transfer,
-                        AssistantActivity.interbankTransfer,
-                      ].contains(action.activity)
-                      ? a.type == 'checking'
-                      : ['checking', 'saving'].contains(a.type))),
+              a.status == 'active' &&
+              a.currency == 'VND' &&
+              ([
+                    AssistantActivity.transfer,
+                    AssistantActivity.interbankTransfer,
+                  ].contains(action.activity)
+                  ? a.type == 'checking'
+                  : ['checking', 'saving'].contains(a.type)),
         )
         .toList();
     return WorkspaceContent(
       children: [
-        const _Heading('Choose your account'),
-        _Lead(
-          history
-              ? 'Transaction history for ${action.month}'
-              : 'Open the normal ${action.activity == AssistantActivity.interbankTransfer ? 'other-bank demo transfer' : action.activity.name} flow. Nothing has been submitted.',
+        NenePageIntro(
+          title: context.tr('Choose your account'),
+          description: context.tr(
+            'Choose an account to continue. You’ll review the details first.',
+          ),
         ),
         if (!available)
-          const _Message('This activity is unavailable in this build.'),
+          _Message(context.tr('This feature isn’t available right now.')),
         if (available && _flow.loadingAccounts)
-          const _Loading('Loading your accounts'),
+          _Loading(context.tr('Loading your accounts')),
         if (available && _flow.accountsError != null) ...[
           _Message(_flow.accountsError!, error: true),
           const SizedBox(height: 8),
           TextButton.icon(
             onPressed: _flow.loadingAccounts ? null : _flow.loadAccounts,
             icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Retry accounts'),
+            label: Text(context.tr('Retry accounts')),
           ),
         ],
         if (available &&
             !_flow.loadingAccounts &&
             _flow.accountsError == null) ...[
           if (accounts.isEmpty)
-            const _EmptyState(
+            _EmptyState(
               icon: Icons.account_balance_wallet_outlined,
-              title: 'No eligible accounts are available for this activity.',
-              body: 'Go back to the assistant to choose another activity.',
+              title: context.tr('No accounts available'),
+              body: context.tr('Return to the assistant and try another task.'),
             ),
           for (final account in accounts) ...[
             _TapCard(
@@ -822,29 +1288,23 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
               chevron: false,
               onTap: () {
                 _assistantDestination = true;
-                if (history) {
-                  _historyAccount = account;
-                  _historyMonth = action.month;
-                  _go(_Page.history);
-                } else {
-                  _confirmationAccount = account;
-                  _sendDemoMoney = true;
-                  _interbank =
-                      action.activity == AssistantActivity.interbankTransfer;
-                  _cashOperation = switch (action.activity) {
-                    AssistantActivity.deposit => CashOperation.deposit,
-                    AssistantActivity.withdrawal => CashOperation.withdrawal,
-                    _ => null,
-                  };
-                  _go(_Page.confirmation);
-                }
+                _confirmationAccount = account;
+                _sendDemoMoney = true;
+                _interbank =
+                    action.activity == AssistantActivity.interbankTransfer;
+                _cashOperation = switch (action.activity) {
+                  AssistantActivity.deposit => CashOperation.deposit,
+                  AssistantActivity.withdrawal => CashOperation.withdrawal,
+                  _ => null,
+                };
+                _go(_Page.confirmation);
               },
               children: [
                 Text.rich(
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: account.typeLabel,
+                        text: context.tr(account.typeLabel),
                         style: const TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
@@ -874,73 +1334,78 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
     final customer = _flow.selectedCustomer;
     return WorkspaceContent(
       children: [
-        const _Heading('Customer details'),
-        const _Lead('Profile, accounts and requested changes.'),
+        NenePageIntro(title: context.tr('Customer details')),
         if (_notice != null) ...[
           _Message(_notice!),
           const SizedBox(height: 16),
         ],
-        if (_flow.loadingCustomer) const _Loading('Loading customer'),
+        if (_flow.loadingCustomer) _Loading(context.tr('Loading customer')),
         if (_flow.customerError != null) ...[
           _Message(_flow.customerError!, error: true),
           const SizedBox(height: 8),
           TextButton.icon(
             onPressed: () => _flow.loadCustomer(_customerId!),
             icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Retry customer'),
+            label: Text(context.tr('Retry customer')),
           ),
         ],
         if (customer != null) ...[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      NeneAvatar(customer.displayName, size: 56),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              customer.displayName,
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 2),
-                            SelectableText(
-                              customer.email ?? 'Not provided',
-                              style: const TextStyle(color: NeneColors.muted),
-                            ),
-                          ],
-                        ),
+          NeneSurface(
+            tone: NeneSurfaceTone.subtle,
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    NeneAvatar(customer.displayName, size: 56),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            customer.displayName,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 2),
+                          SelectableText(
+                            customer.email ?? context.tr('Not provided'),
+                            style: const TextStyle(color: NeneColors.muted),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Divider(),
-                  ),
-                  _Info('Phone', customer.phone ?? 'Not provided'),
-                  _Info('Address', customer.address ?? 'Not provided'),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Divider(),
+                ),
+                _Info(
+                  context.tr('Phone'),
+                  customer.phone ?? context.tr('Not provided'),
+                ),
+                _Info(
+                  context.tr('Address'),
+                  customer.address ?? context.tr('Not provided'),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
-          const _Message(
-            'Identity is unverified. Creating a customer does not complete eKYC '
-            'or enable money movements.',
+          _Message(
+            context.tr('Transfers are locked until the customer is set up.'),
           ),
           const SizedBox(height: 24),
-          const SectionTitle('Accounts'),
+          SectionTitle(context.tr('Accounts')),
           if (customer.accounts.isEmpty)
-            const _EmptyState(
+            _EmptyState(
               icon: Icons.account_balance_wallet_outlined,
-              title: 'No linked accounts.',
-              body: 'Accounts opened for this customer appear here.',
+              title: context.tr('No linked accounts.'),
+              body: context.tr(
+                'Accounts opened for this customer appear here.',
+              ),
             )
           else
             for (final account in customer.accounts) ...[
@@ -948,40 +1413,40 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
               const SizedBox(height: 12),
             ],
           const SizedBox(height: 12),
-          const SectionTitle('Officer actions'),
-          ActionTile(
-            icon: Icons.edit_note_rounded,
-            title: 'Make a requested change',
-            body: 'Update the name, phone or address the customer asked for.',
-            emphasized: true,
-            onTap: () {
-              _flow.clearCustomerSaveError();
-              _go(_Page.editCustomer);
-            },
-          ),
-          if (widget.identity != null) ...[
-            const SizedBox(height: 12),
+          SectionTitle(context.tr('Officer actions')),
+          _actionGroup([
             ActionTile(
-              icon: Icons.portrait_outlined,
-              title: 'Assist / review reference',
-              body: 'Help capture or review the private reference photo.',
-              onTap: () => _go(_Page.identity),
+              icon: Icons.edit_note_rounded,
+              title: context.tr('Make a requested change'),
+              body: context.tr('Edit the customer’s name, phone or address.'),
+              emphasized: true,
+              onTap: () {
+                _flow.clearCustomerSaveError();
+                _go(_Page.editCustomer);
+              },
             ),
-          ],
-          if (widget.demoAccounts != null) ...[
-            const SizedBox(height: 12),
-            ActionTile(
-              icon: Icons.add_card_outlined,
-              title: 'Add demo account',
-              body: 'Add a synthetic savings or mortgage account for testing.',
-              onTap: () => _go(_Page.demoAccount),
-            ),
-          ],
+            if (widget.identity != null)
+              ActionTile(
+                icon: Icons.portrait_outlined,
+                title: context.tr('Review reference photo'),
+                body: context.tr('Capture or review the customer’s photo.'),
+                onTap: () => _go(_Page.identity),
+              ),
+            if (widget.demoAccounts != null)
+              ActionTile(
+                icon: Icons.add_card_outlined,
+                title: context.tr('Add test account'),
+                body: context.tr(
+                  'Open a savings or mortgage account for testing.',
+                ),
+                onTap: () => _go(_Page.demoAccount),
+              ),
+          ]),
           const SizedBox(height: 16),
           TextButton.icon(
             onPressed: () => _go(_Page.search),
             icon: const Icon(Icons.manage_search_rounded),
-            label: const Text('Find another customer'),
+            label: Text(context.tr('Find another customer')),
           ),
         ],
       ],
@@ -1029,10 +1494,9 @@ class _ContactFormState extends State<ContactForm> {
   @override
   Widget build(BuildContext context) => WorkspaceContent(
     children: [
-      const _Heading('Edit contact details'),
-      const _Lead(
-        'You can update your phone and address. Leave a field blank to '
-        'remove it.',
+      NenePageIntro(
+        title: context.tr('Edit contact details'),
+        description: context.tr('Leave a field blank to remove it.'),
       ),
       Form(
         key: _form,
@@ -1049,9 +1513,9 @@ class _ContactFormState extends State<ContactForm> {
               ],
             ),
             const SizedBox(height: 16),
-            const _Note(
+            _Note(
               Icons.support_agent_outlined,
-              'Contact your officer for a name or sign-in email correction.',
+              context.tr('Ask your bank officer to fix your name or email.'),
             ),
             if (widget.flow.contactError != null) ...[
               const SizedBox(height: 16),
@@ -1061,7 +1525,9 @@ class _ContactFormState extends State<ContactForm> {
             FilledButton(
               onPressed: widget.flow.savingContact ? null : _save,
               child: Text(
-                widget.flow.savingContact ? 'Saving…' : 'Save contact details',
+                widget.flow.savingContact
+                    ? context.tr('Saving…')
+                    : context.tr('Save contact details'),
               ),
             ),
           ],
@@ -1148,55 +1614,59 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
     return WorkspaceContent(
       key: ValueKey(reviewing ? 'creation-review' : 'creation-fields'),
       children: [
-        _Heading(reviewing ? 'Review customer' : 'Create customer'),
-        _Lead(
-          reviewing
-              ? 'Check the details before you confirm.'
-              : 'Open a profile and a first checking account.',
+        NenePageIntro(
+          title: reviewing
+              ? context.tr('Review customer')
+              : context.tr('Create customer'),
+          description: reviewing
+              ? context.tr('Check the details before you confirm.')
+              : context.tr('Set up a profile and checking account.'),
         ),
         _Steps(reviewing ? 1 : 0),
         const SizedBox(height: 20),
-        const _Message(
-          'This demo creates one VND checking account with a zero balance. '
-          'Money movements stay locked until a reference photo is accepted '
-          'and the customer sets up an authenticator.',
+        _Message(
+          context.tr(
+            'To unlock transfers, approve the reference photo and have the customer set up an authenticator.',
+          ),
         ),
         const SizedBox(height: 16),
         if (reviewing) ...[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _SummaryRow('Name', _name.text.trim()),
-                  const Divider(),
-                  _SummaryRow(
-                    'Sign-in email',
-                    _email.text.trim().toLowerCase(),
-                  ),
-                  const Divider(),
-                  _SummaryRow(
-                    'Phone',
-                    _nullable(_phone.text) ?? 'Not provided',
-                  ),
-                  const Divider(),
-                  _SummaryRow(
-                    'Address',
-                    _nullable(_address.text) ?? 'Not provided',
-                  ),
-                  const Divider(),
-                  const _SummaryRow('Initial password', 'Set · hidden'),
-                ],
-              ),
+          NeneSurface(
+            tone: NeneSurfaceTone.subtle,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SummaryRow(context.tr('Name'), _name.text.trim()),
+                const Divider(),
+                _SummaryRow(
+                  context.tr('Sign-in email'),
+                  _email.text.trim().toLowerCase(),
+                ),
+                const Divider(),
+                _SummaryRow(
+                  context.tr('Phone'),
+                  _nullable(_phone.text) ?? context.tr('Not provided'),
+                ),
+                const Divider(),
+                _SummaryRow(
+                  context.tr('Address'),
+                  _nullable(_address.text) ?? context.tr('Not provided'),
+                ),
+                const Divider(),
+                _SummaryRow(
+                  context.tr('Initial password'),
+                  context.tr('Set · hidden'),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
-          const _Note(
+          _Note(
             Icons.privacy_tip_outlined,
-            'Use synthetic details for this project demo. Share the access '
-            'details privately with the customer. There is no invitation email '
-            'or password-reset flow in this slice.',
+            context.tr(
+              'Use test details. Share the sign-in privately, as Nene sends no invitation.',
+            ),
           ),
           if (widget.flow.creationError != null) ...[
             const SizedBox(height: 16),
@@ -1204,11 +1674,11 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
           ],
           if (widget.flow.hasCreationAttempt) ...[
             const SizedBox(height: 12),
-            const _Note(
+            _Note(
               Icons.warning_amber_rounded,
-              'Do not close or sign out until the outcome is confirmed. Pending '
-              'request details are kept only in memory. If the session ends, '
-              'find the customer by email before attempting another creation.',
+              context.tr(
+                'Stay signed in while we create the customer. If you sign out, search by email before retrying.',
+              ),
               caution: true,
             ),
           ],
@@ -1217,17 +1687,20 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
             onPressed: widget.flow.creating ? null : _create,
             child: Text(
               widget.flow.creating
-                  ? 'Creating customer…'
+                  ? context.tr('Creating customer…')
                   : widget.flow.hasCreationAttempt
-                  ? 'Retry same request'
-                  : 'Confirm and create',
+                  ? context.tr('Retry same request')
+                  : context.tr('Confirm and create'),
             ),
           ),
           if (!widget.flow.creating &&
               (!widget.flow.hasCreationAttempt ||
                   widget.flow.canCorrectCreation)) ...[
             const SizedBox(height: 8),
-            TextButton(onPressed: _edit, child: const Text('Edit details')),
+            TextButton(
+              onPressed: _edit,
+              child: Text(context.tr('Edit details')),
+            ),
           ],
         ] else
           Form(
@@ -1236,15 +1709,17 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _FormCard(
-                  title: 'Personal details',
+                  title: context.tr('Personal details'),
                   children: [
                     _NameField(controller: _name),
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _email,
-                      decoration: const InputDecoration(
-                        labelText: 'Sign-in email',
-                        helperText: 'The customer signs in with this email.',
+                      decoration: InputDecoration(
+                        labelText: context.tr('Sign-in email'),
+                        helperText: context.tr(
+                          'The customer signs in with this email.',
+                        ),
                         prefixIcon: Icon(Icons.alternate_email_rounded),
                         counterText: '',
                       ),
@@ -1260,18 +1735,18 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
                               ).hasMatch(value.trim()) &&
                               !_hasControl(value)
                           ? null
-                          : 'Enter a valid email address.',
+                          : context.tr('Enter a valid email address.'),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 _FormCard(
-                  title: 'Contact',
+                  title: context.tr('Contact'),
                   children: [_ContactFields(phone: _phone, address: _address)],
                 ),
                 const SizedBox(height: 16),
                 _FormCard(
-                  title: 'Sign-in',
+                  title: context.tr('Sign-in'),
                   children: [
                     TextFormField(
                       controller: _password,
@@ -1282,13 +1757,13 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
                       textInputAction: TextInputAction.done,
                       maxLength: 128,
                       decoration: InputDecoration(
-                        labelText: 'Initial password',
-                        helperText: 'Use 12–128 characters.',
+                        labelText: context.tr('Initial password'),
+                        helperText: context.tr('Use 12–128 characters.'),
                         prefixIcon: const Icon(Icons.lock_outline_rounded),
                         suffixIcon: IconButton(
                           tooltip: _hidePassword
-                              ? 'Show password'
-                              : 'Hide password',
+                              ? context.tr('Show password')
+                              : context.tr('Hide password'),
                           onPressed: () =>
                               setState(() => _hidePassword = !_hidePassword),
                           icon: Icon(
@@ -1304,14 +1779,16 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
                               value.length <= 128 &&
                               !_hasControl(value)
                           ? null
-                          : 'Enter 12–128 characters without control characters.',
+                          : context.tr(
+                              'Enter 12–128 characters without control characters.',
+                            ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: _prepareReview,
-                  child: const Text('Review customer'),
+                  child: Text(context.tr('Review customer')),
                 ),
               ],
             ),
@@ -1338,6 +1815,11 @@ class _SearchCustomersState extends State<_SearchCustomers> {
     unawaited(widget.flow.search(_query.text));
   }
 
+  void _clearSearch() {
+    _query.clear();
+    unawaited(widget.flow.search(''));
+  }
+
   @override
   void dispose() {
     _query.dispose();
@@ -1346,83 +1828,125 @@ class _SearchCustomersState extends State<_SearchCustomers> {
 
   @override
   Widget build(BuildContext context) {
-    final customers = widget.flow.customers;
+    final flow = widget.flow;
+    final customers = flow.customers;
+    final hasQuery = flow.searchQuery.isNotEmpty;
+    final loadingLabel = hasQuery ? 'Searching customers' : 'Loading customers';
+    final text = Theme.of(context).textTheme;
     return WorkspaceContent(
       children: [
-        const _Heading('Find a customer'),
-        const _Lead('Search by name or sign-in email.'),
-        TextField(
-          controller: _query,
-          decoration: const InputDecoration(
-            labelText: 'Name or email',
-            prefixIcon: Icon(Icons.search_rounded),
-            counterText: '',
+        NenePageIntro(title: context.tr('Customer directory')),
+        NeneSurface(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _query,
+                builder: (context, value, _) => TextField(
+                  controller: _query,
+                  decoration: InputDecoration(
+                    labelText: context.tr('Name or email'),
+                    prefixIcon: Icon(Icons.search_rounded),
+                    suffixIcon: value.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: context.tr('Clear search'),
+                            onPressed: _clearSearch,
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                    counterText: '',
+                  ),
+                  textInputAction: TextInputAction.search,
+                  maxLength: 100,
+                  onSubmitted: (_) => _search(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: flow.searching ? null : _search,
+                child: Text(context.tr('Search customers')),
+              ),
+            ],
           ),
-          textInputAction: TextInputAction.search,
-          maxLength: 100,
-          onSubmitted: (_) => _search(),
-        ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: widget.flow.searching ? null : _search,
-          child: const Text('Search customers'),
         ),
         const SizedBox(height: 24),
-        if (widget.flow.searching)
-          const _Loading('Searching customers')
-        else if (widget.flow.searchError != null)
-          _Message(widget.flow.searchError!, error: true)
-        else if (customers == null)
-          const _EmptyState(
-            icon: Icons.manage_search_rounded,
-            title: 'Search to get started',
-            body: 'Enter a name or email to find a customer.',
-          )
-        else if (customers.isEmpty)
-          const _EmptyState(
+        if (customers == null) ...[
+          if (flow.searching)
+            _Loading(context.tr(loadingLabel))
+          else if (flow.searchError case final error?) ...[
+            _Message(error, error: true),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: _search,
+              child: Text(context.tr('Retry customers')),
+            ),
+          ],
+        ] else if (customers.isEmpty)
+          _EmptyState(
             icon: Icons.person_search_outlined,
-            title: 'No customers found',
-            body: 'Check the name or email and try again.',
+            title: context.tr(
+              hasQuery ? 'No customers found' : 'No customers yet',
+            ),
+            body: context.tr(
+              hasQuery
+                  ? 'Check the name or email and try again.'
+                  : 'New customers will appear here.',
+            ),
           )
         else ...[
           SectionTitle(
-            customers.length == 1
-                ? '1 customer'
-                : '${customers.length} customers',
+            context.tr(hasQuery ? 'Search results' : 'Customer list'),
           ),
-          for (final customer in customers) ...[
-            _TapCard(
-              leading: NeneAvatar(customer.displayName),
-              onTap: () => widget.onOpen(customer.id),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
               children: [
-                Text(
-                  customer.displayName,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  customer.email ?? 'No email available',
-                  style: const TextStyle(color: NeneColors.muted, fontSize: 13),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'View customer',
-                  style: TextStyle(
-                    color: NeneColors.action,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                for (final (index, customer) in customers.indexed) ...[
+                  if (index > 0) const Divider(indent: 72, endIndent: 14),
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    minVerticalPadding: 12,
+                    leading: NeneAvatar(customer.displayName, size: 40),
+                    title: Text(customer.displayName, style: text.titleMedium),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          customer.email ?? context.tr('No email available'),
+                          style: text.bodySmall,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          context.tr('View customer'),
+                          style: text.labelMedium?.copyWith(
+                            color: NeneColors.brandDeep,
+                          ),
+                        ),
+                      ],
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: NeneColors.muted,
+                    ),
+                    onTap: () => widget.onOpen(customer.id),
                   ),
-                ),
+                ],
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          if (flow.searchError case final error?) ...[
+            _Message(error, error: true),
             const SizedBox(height: 12),
           ],
-          const SizedBox(height: 4),
-          const _Note(
-            Icons.info_outline_rounded,
-            'Showing up to 20 matches. Use a more specific name or email if '
-            'needed.',
-          ),
+          if (flow.hasMoreCustomers)
+            OutlinedButton(
+              onPressed: flow.searching ? null : flow.loadMoreCustomers,
+              child: Text(
+                context.tr(flow.searching ? loadingLabel : 'Load more'),
+              ),
+            ),
         ],
       ],
     );
@@ -1474,12 +1998,16 @@ class _OfficerEditFormState extends State<_OfficerEditForm> {
   @override
   Widget build(BuildContext context) => WorkspaceContent(
     children: [
-      const _Heading('Requested profile change'),
-      const _Lead('Make only the changes the customer requested.'),
+      NenePageIntro(
+        title: context.tr('Requested profile change'),
+        description: context.tr(
+          'Make only the changes the customer requested.',
+        ),
+      ),
       Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: NeneColors.pale,
+          color: NeneColors.surfaceSubtle,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -1491,18 +2019,18 @@ class _OfficerEditFormState extends State<_OfficerEditForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Sign-in email',
+                  Text(
+                    context.tr('Sign-in email'),
                     style: TextStyle(color: NeneColors.muted, fontSize: 13),
                   ),
                   const SizedBox(height: 2),
                   SelectableText(
-                    widget.customer.email ?? 'Not provided',
+                    widget.customer.email ?? context.tr('Not provided'),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Sign-in email changes are not supported in this demo.',
+                  Text(
+                    context.tr('The sign-in email can’t be changed here.'),
                     style: TextStyle(color: NeneColors.muted, fontSize: 13),
                   ),
                 ],
@@ -1518,7 +2046,7 @@ class _OfficerEditFormState extends State<_OfficerEditForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _FormCard(
-              title: 'Requested details',
+              title: context.tr('Requested details'),
               children: [
                 _NameField(
                   controller: _name,
@@ -1534,16 +2062,17 @@ class _OfficerEditFormState extends State<_OfficerEditForm> {
             ),
             const SizedBox(height: 16),
             _FormCard(
-              title: 'Customer request',
+              title: context.tr('Customer request'),
               children: [
                 TextFormField(
                   controller: _reason,
                   enabled: !widget.flow.savingCustomer,
                   maxLength: 500,
-                  decoration: const InputDecoration(
-                    labelText: 'Customer request / reason',
-                    helperText:
-                        'Describe the requested change (5–500 characters).',
+                  decoration: InputDecoration(
+                    labelText: context.tr('Customer request / reason'),
+                    helperText: context.tr(
+                      'Describe the requested change (5–500 characters).',
+                    ),
                     helperMaxLines: 4,
                     prefixIcon: Icon(Icons.notes_rounded),
                   ),
@@ -1553,7 +2082,7 @@ class _OfficerEditFormState extends State<_OfficerEditForm> {
                           value.trim().length <= 500 &&
                           !_hasControl(value)
                       ? null
-                      : 'Enter a reason of 5–500 characters.',
+                      : context.tr('Enter a reason of 5–500 characters.'),
                 ),
               ],
             ),
@@ -1566,8 +2095,8 @@ class _OfficerEditFormState extends State<_OfficerEditForm> {
               onPressed: widget.flow.savingCustomer ? null : _save,
               child: Text(
                 widget.flow.savingCustomer
-                    ? 'Saving…'
-                    : 'Save requested changes',
+                    ? context.tr('Saving…')
+                    : context.tr('Save requested changes'),
               ),
             ),
           ],
@@ -1594,9 +2123,9 @@ class _ContactFields extends StatelessWidget {
       TextFormField(
         controller: phone,
         enabled: enabled,
-        decoration: const InputDecoration(
-          labelText: 'Phone (optional)',
-          helperText: 'Digits, spaces, +, (, ) or -.',
+        decoration: InputDecoration(
+          labelText: context.tr('Phone (optional)'),
+          helperText: context.tr('Digits, spaces, +, (, ) or -.'),
           prefixIcon: Icon(Icons.phone_outlined),
           counterText: '',
         ),
@@ -1611,15 +2140,17 @@ class _ContactFields extends StatelessWidget {
                   RegExp(r'[0-9]').hasMatch(text) &&
                   RegExp(r'^\+?[0-9 ()-]+$').hasMatch(text)
               ? null
-              : 'Use 5–32 characters: digits, spaces, +, (, ) or -.';
+              : context.tr(
+                  'Use 5–32 characters: digits, spaces, +, (, ) or -.',
+                );
         },
       ),
       const SizedBox(height: 16),
       TextFormField(
         controller: address,
         enabled: enabled,
-        decoration: const InputDecoration(
-          labelText: 'Address (optional)',
+        decoration: InputDecoration(
+          labelText: context.tr('Address (optional)'),
           prefixIcon: Icon(Icons.home_outlined),
         ),
         textInputAction: TextInputAction.next,
@@ -1627,7 +2158,9 @@ class _ContactFields extends StatelessWidget {
         validator: (value) =>
             value == null || (value.trim().length <= 300 && !_hasControl(value))
             ? null
-            : 'Use up to 300 characters without control characters.',
+            : context.tr(
+                'Use up to 300 characters without control characters.',
+              ),
       ),
     ],
   );
@@ -1642,8 +2175,8 @@ class _NameField extends StatelessWidget {
   Widget build(BuildContext context) => TextFormField(
     controller: controller,
     enabled: enabled,
-    decoration: const InputDecoration(
-      labelText: 'Full name',
+    decoration: InputDecoration(
+      labelText: context.tr('Full name'),
       prefixIcon: Icon(Icons.person_outline_rounded),
       counterText: '',
     ),
@@ -1655,7 +2188,7 @@ class _NameField extends StatelessWidget {
             value.trim().length <= 120 &&
             !_hasControl(value)
         ? null
-        : 'Enter a name of 1–120 characters.',
+        : context.tr('Enter a name of 1–120 characters.'),
   );
 }
 
@@ -1674,7 +2207,7 @@ class AccountCard extends StatelessWidget {
   Widget build(BuildContext context) {
     const muted = TextStyle(color: NeneColors.muted, fontSize: 13);
     const amount = TextStyle(
-      fontSize: 24,
+      fontSize: 30,
       fontWeight: FontWeight.w700,
       letterSpacing: -0.4,
       fontFeatures: neneTabularFigures,
@@ -1682,20 +2215,21 @@ class AccountCard extends StatelessWidget {
     final mortgage = account.type == 'mortgage';
     return Card(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: NeneColors.pale,
-                    borderRadius: BorderRadius.circular(14),
+                    color: NeneColors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(9),
                   ),
-                  child: Icon(_icon, color: NeneColors.action),
+                  child: Icon(_icon, size: 20, color: NeneColors.ink),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1703,73 +2237,107 @@ class AccountCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        account.typeLabel,
+                        context.tr(account.typeLabel),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      SelectableText(
-                        account.accountNumber,
-                        style: muted.copyWith(
-                          letterSpacing: 0.8,
-                          fontFeatures: neneTabularFigures,
-                        ),
+                      const SizedBox(height: 3),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          SelectableText(
+                            account.accountNumber,
+                            style: muted.copyWith(
+                              letterSpacing: 0.8,
+                              fontFeatures: neneTabularFigures,
+                            ),
+                          ),
+                          _AccountStatus(account.status),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                _AccountStatus(account.status),
               ],
             ),
             const SizedBox(height: 16),
-            if (mortgage) ...[
-              _MortgageRepayment(
-                account,
-                key: ValueKey(account.id),
-                labelStyle: muted,
-                amountStyle: amount,
+
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: NeneColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(14),
               ),
-              const SizedBox(height: 8),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: mortgage
+                    ? _MortgageRepayment(
+                        account,
+                        key: ValueKey(account.id),
+                        labelStyle: muted,
+                        amountStyle: amount,
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(context.tr('Balance'), style: muted),
+                          const SizedBox(height: 3),
+                          NeneAmount(
+                            account.balanceLabel,
+                            currency: account.currency,
+                            style: amount,
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+            if (mortgage) ...[
+              const SizedBox(height: 12),
               if (account.nextDueOn != null)
-                Text('Next due: ${account.nextDueOn}'),
+                Text(
+                  context.tr('Next due: {date}', {'date': account.nextDueOn!}),
+                ),
               if (account.principalRemainingMinor != null)
                 Text(
-                  'Principal remaining: ${account.amountLabel(account.principalRemainingMinor!)}',
+                  context.tr('Principal remaining: {amount}', {
+                    'amount': account.amountLabel(
+                      account.principalRemainingMinor!,
+                    ),
+                  }),
                   style: muted,
                 ),
-              const Text(
-                'Monthly schedule. Repayment is not available yet.',
-                style: muted,
-              ),
-            ] else ...[
-              const Text('Balance', style: muted),
-              const SizedBox(height: 2),
-              Text(account.balanceLabel, style: amount),
+              Text(context.tr('Repayments are view only.'), style: muted),
             ],
             if (account.type == 'saving') ...[
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: NeneColors.pale,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              const Divider(),
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       account.annualRateBps == null
-                          ? 'Savings rate unavailable'
-                          : 'Annual rate: ${(account.annualRateBps! / 100).toStringAsFixed(2)}%',
+                          ? context.tr('Savings rate unavailable')
+                          : context.tr('Annual rate: {rate}%', {
+                              'rate': (account.annualRateBps! / 100)
+                                  .toStringAsFixed(2),
+                            }),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       account.monthlyProfitMinor == null
-                          ? 'Monthly estimate unavailable'
-                          : 'Estimated monthly profit: ${account.amountLabel(account.monthlyProfitMinor!)}',
+                          ? context.tr('Monthly estimate unavailable')
+                          : context.tr('Estimated monthly profit: {amount}', {
+                              'amount': account.amountLabel(
+                                account.monthlyProfitMinor!,
+                              ),
+                            }),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Estimate at the current balance and rate. No interest has been credited.',
+                    Text(
+                      context.tr('An estimate. No interest has been paid.'),
                       style: muted,
                     ),
                   ],
@@ -1780,8 +2348,8 @@ class AccountCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 mortgage
-                    ? 'Synthetic demo · 0% sample schedule · no loan issued'
-                    : 'Synthetic demo account · no money deposited',
+                    ? context.tr('Sample schedule · No loan issued')
+                    : context.tr('Test account'),
                 style: muted,
               ),
             ],
@@ -1791,8 +2359,8 @@ class AccountCard extends StatelessWidget {
               TextButtonTheme(
                 data: TextButtonThemeData(
                   style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 7),
                   ),
                 ),
                 child: Wrap(children: actions),
@@ -1844,21 +2412,22 @@ class _MortgageRepaymentState extends State<_MortgageRepayment> {
           const SizedBox(height: 12),
         ],
         Text(
-          showTwoWeeks ? 'Repayment every 2 weeks' : 'Monthly repayment',
+          context.tr(
+            showTwoWeeks ? 'Repayment every 2 weeks' : 'Monthly repayment',
+          ),
           style: widget.labelStyle,
         ),
         const SizedBox(height: 2),
         Text(
           monthly == null
-              ? 'Repayment schedule unavailable'
+              ? context.tr('Repayment schedule unavailable')
               : account.amountLabel(showTwoWeeks ? twoWeek : monthly),
           style: widget.amountStyle,
         ),
         if (showTwoWeeks) ...[
           const SizedBox(height: 4),
           Text(
-            'Equivalent of the monthly schedule: the same yearly total '
-            'over 26 payments, rounded up.',
+            context.tr('Same yearly total over 26 payments, rounded up.'),
             style: widget.labelStyle,
           ),
         ],
@@ -1870,7 +2439,7 @@ class _MortgageRepaymentState extends State<_MortgageRepayment> {
     // Stack the segments when large text would not fit them side by side.
     final label = TextPainter(
       text: TextSpan(
-        text: _twoWeekOption,
+        text: context.tr(_twoWeekOption),
         style: Theme.of(context).textTheme.labelLarge,
       ),
       textScaler: MediaQuery.textScalerOf(context),
@@ -1884,14 +2453,14 @@ class _MortgageRepaymentState extends State<_MortgageRepayment> {
       showSelectedIcon: false,
       style: SegmentedButton.styleFrom(
         foregroundColor: NeneColors.muted,
-        selectedForegroundColor: NeneColors.action,
-        selectedBackgroundColor: NeneColors.pale,
+        selectedForegroundColor: NeneColors.brandDeep,
+        selectedBackgroundColor: NeneColors.brandTint,
         side: const BorderSide(color: NeneColors.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
-      segments: const [
-        ButtonSegment(value: false, label: Text('Monthly')),
-        ButtonSegment(value: true, label: Text(_twoWeekOption)),
+      segments: [
+        ButtonSegment(value: false, label: Text(context.tr('Monthly'))),
+        ButtonSegment(value: true, label: Text(context.tr(_twoWeekOption))),
       ],
       selected: {_twoWeeks},
       onSelectionChanged: (selection) =>
@@ -1911,22 +2480,207 @@ class _AccountStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = status == 'active';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: active ? const Color(0xFFE3F3EA) : NeneColors.line,
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Text(
-        active ? 'Active' : status,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: active ? NeneColors.positive : NeneColors.muted,
+    final color = active ? NeneColors.positive : NeneColors.muted;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.circle, color: color, size: 6),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            active ? context.tr('Active') : status,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
+}
+
+class _OverviewShortcuts extends StatelessWidget {
+  const _OverviewShortcuts(this.actions);
+
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const gap = 10.0;
+      final width = constraints.maxWidth;
+      final minimumWidth = 56 + MediaQuery.textScalerOf(context).scale(32);
+      final columns = ((width + gap) / (minimumWidth + gap)).floor().clamp(
+        1,
+        actions.length,
+      );
+      final itemWidth = (width - gap * (columns - 1)) / columns;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final action in actions)
+            SizedBox(width: itemWidth, child: action),
+        ],
+      );
+    },
+  );
+}
+
+class _HomeShortcut extends StatelessWidget {
+  const _HomeShortcut({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.emphasized = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: onPressed,
+    style: TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+      textStyle: Theme.of(context).textTheme.titleSmall,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: emphasized ? NeneColors.brandTint : NeneColors.surfaceSubtle,
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: SizedBox.square(
+            dimension: 48,
+            child: Icon(
+              icon,
+              size: 22,
+              color: emphasized ? NeneColors.brandDeep : NeneColors.muted,
+            ),
+          ),
+        ),
+        const SizedBox(height: 7),
+        Text(label, textAlign: TextAlign.center),
+      ],
+    ),
+  );
+}
+
+class _WorkspaceBody extends StatefulWidget {
+  const _WorkspaceBody({
+    required this.page,
+    required this.header,
+    required this.child,
+  });
+
+  final _Page page;
+  final AppBar header;
+  final Widget child;
+
+  @override
+  State<_WorkspaceBody> createState() => _WorkspaceBodyState();
+}
+
+class _WorkspaceBodyState extends State<_WorkspaceBody> {
+  bool _collapsed = false;
+
+  @override
+  void didUpdateWidget(_WorkspaceBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.page != oldWidget.page) _collapsed = false;
+  }
+
+  bool _onUserScroll(UserScrollNotification notification) {
+    final metrics = notification.metrics;
+    if (notification.depth != 0 ||
+        metrics.axisDirection != AxisDirection.down ||
+        notification.direction == ScrollDirection.idle) {
+      return false;
+    }
+    final collapse = notification.direction == ScrollDirection.reverse;
+    if (collapse == _collapsed) return false;
+    // Keep the toolbar reachable on pages too short to scroll back once hidden.
+    if (collapse &&
+        metrics.maxScrollExtent - metrics.minScrollExtent <=
+            widget.header.preferredSize.height) {
+      return false;
+    }
+    setState(() => _collapsed = collapse);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value:
+        Theme.of(context).appBarTheme.systemOverlayStyle ??
+        SystemUiOverlayStyle.dark,
+    child: SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          ClipRect(
+            child: AnimatedAlign(
+              alignment: Alignment.bottomCenter,
+              heightFactor: _collapsed ? 0 : 1,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 160),
+              curve: Curves.easeOut,
+              child: ExcludeFocus(
+                excluding: _collapsed,
+                child: ExcludeSemantics(
+                  excluding: _collapsed,
+                  child: IgnorePointer(
+                    ignoring: _collapsed,
+                    child: SizedBox(
+                      height: widget.header.preferredSize.height,
+                      child: widget.header,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: NotificationListener<UserScrollNotification>(
+              onNotification: _onUserScroll,
+              child: widget.child,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _WorkspaceOverview extends StatelessWidget {
+  const _WorkspaceOverview({
+    super.key,
+    required this.heading,
+    this.highlight,
+    required this.children,
+  });
+
+  final Widget heading;
+  final Widget? highlight;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => WorkspaceContent(
+    children: [
+      heading,
+      if (highlight != null) ...[const SizedBox(height: 18), highlight!],
+      const SizedBox(height: 18),
+      ...children,
+    ],
+  );
 }
 
 class WorkspaceContent extends StatelessWidget {
@@ -1938,9 +2692,9 @@ class WorkspaceContent extends StatelessWidget {
     child: Align(
       alignment: Alignment.topCenter,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
+          constraints: const BoxConstraints(maxWidth: nenePageWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: children,
@@ -1970,29 +2724,6 @@ class _Info extends StatelessWidget {
   );
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Text(text, style: Theme.of(context).textTheme.headlineSmall),
-  );
-}
-
-/// One-line explanation under a page [_Heading].
-class _Lead extends StatelessWidget {
-  const _Lead(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 20),
-    child: Text(text, style: const TextStyle(color: NeneColors.muted)),
-  );
-}
-
 /// Tinted banner: pale teal with an info icon, or soft red for errors.
 class _Message extends StatelessWidget {
   const _Message(this.text, {this.error = false});
@@ -2007,7 +2738,7 @@ class _Message extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
         decoration: BoxDecoration(
-          color: error ? const Color(0xFFFBEDEC) : NeneColors.pale,
+          color: error ? NeneColors.errorSurface : NeneColors.surfaceSubtle,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -2016,12 +2747,12 @@ class _Message extends StatelessWidget {
             Icon(
               error ? Icons.error_outline_rounded : Icons.info_outline_rounded,
               size: 20,
-              color: error ? errorColor : NeneColors.action,
+              color: error ? errorColor : NeneColors.ink,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                text,
+                context.tr(text),
                 style: TextStyle(
                   color: error ? errorColor : NeneColors.ink,
                   fontSize: 13.5,
@@ -2070,22 +2801,20 @@ class _FormCard extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (title != null) ...[
-            Text(
-              title!,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 16),
-          ],
-          ...children,
+  Widget build(BuildContext context) => NeneSurface(
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null) ...[
+          Text(
+            title!,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 16),
         ],
-      ),
+        ...children,
+      ],
     ),
   );
 }
@@ -2105,7 +2834,7 @@ class _Note extends StatelessWidget {
         Icon(
           icon,
           size: caution ? 20 : 18,
-          color: caution ? NeneColors.deep : NeneColors.muted,
+          color: caution ? NeneColors.ink : NeneColors.muted,
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -2123,7 +2852,7 @@ class _Note extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
       decoration: BoxDecoration(
-        color: NeneColors.apricotSoft,
+        color: NeneColors.surfaceSubtle,
         borderRadius: BorderRadius.circular(16),
       ),
       child: row,
@@ -2140,7 +2869,10 @@ class _Steps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Step ${current + 1} of 2: ${_labels[current]}',
+    label: context.tr('Step {step} of 2: {label}', {
+      'step': current + 1,
+      'label': context.tr(_labels[current]),
+    }),
     child: ExcludeSemantics(
       child: Row(
         children: [
@@ -2153,19 +2885,17 @@ class _Steps extends StatelessWidget {
                   Container(
                     height: 4,
                     decoration: BoxDecoration(
-                      color: i <= current ? NeneColors.action : NeneColors.line,
+                      color: i <= current ? NeneColors.ink : NeneColors.line,
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '${i + 1}. ${_labels[i]}',
+                    '${i + 1}. ${context.tr(_labels[i])}',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: i == current
-                          ? NeneColors.action
-                          : NeneColors.muted,
+                      color: i == current ? NeneColors.ink : NeneColors.muted,
                     ),
                   ),
                 ],
@@ -2260,10 +2990,10 @@ class _EmptyState extends StatelessWidget {
           width: 64,
           height: 64,
           decoration: BoxDecoration(
-            color: NeneColors.pale,
+            color: NeneColors.surfaceSubtle,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: Icon(icon, size: 30, color: NeneColors.action),
+          child: Icon(icon, size: 30, color: NeneColors.ink),
         ),
         const SizedBox(height: 16),
         Text(
@@ -2302,12 +3032,12 @@ class _TapCard extends StatelessWidget {
       child: Material(
         color: Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: NeneColors.line),
         ),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(14),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -2344,10 +3074,10 @@ class _IconBadge extends StatelessWidget {
     width: 44,
     height: 44,
     decoration: BoxDecoration(
-      color: light ? Colors.white : NeneColors.pale,
+      color: light ? Colors.white : NeneColors.surfaceSubtle,
       borderRadius: BorderRadius.circular(14),
     ),
-    child: Icon(icon, color: NeneColors.action),
+    child: Icon(icon, color: NeneColors.ink),
   );
 }
 

@@ -1,3 +1,5 @@
+import '../l10n/nene_language.dart';
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/security_api.dart';
@@ -77,8 +79,9 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
     } on SessionMutationRejected {
       if (mounted) {
         setState(
-          () => _message =
-              'Code not accepted or recently used. Wait for a new authenticator code, use another recovery code, or wait 15 minutes after too many attempts.',
+          () => _message = context.tr(
+            'Code not accepted. Try a fresh authenticator code or an unused recovery code. If you reached the attempt limit, wait 15 minutes.',
+          ),
         );
       }
     } catch (_) {
@@ -86,8 +89,9 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
       _codes = null;
       if (mounted) {
         setState(
-          () => _message =
-              'This change could not be confirmed. Check status after signing in again. Do not repeat an uncertain code request.',
+          () => _message = context.tr(
+            'Sign in again and check status before requesting more codes.',
+          ),
         );
       }
     } finally {
@@ -151,8 +155,9 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
     if (!mounted) return;
     if (code == null) {
       setState(
-        () => _message =
-            'Smart OTP was not turned on. Try again, or add the key to an authenticator app.',
+        () => _message = context.tr(
+          'Couldn’t turn on Smart OTP. Try again or use an authenticator app.',
+        ),
       );
       return;
     }
@@ -171,8 +176,8 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
         .hasMatch(raw)) {
       setState(
         () => _message = recovery
-            ? 'Enter one saved recovery code.'
-            : 'Enter a six-digit authenticator code.',
+            ? context.tr('Enter one saved recovery code.')
+            : context.tr('Enter a six-digit authenticator code.'),
       );
       return;
     }
@@ -243,8 +248,12 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
       /* local ownership already cleared */
     }
   });
-  Widget _input(String label, {double top = 18, bool smart = true}) {
-    final recovery = label.contains('Recovery');
+  Widget _input(
+    String label, {
+    double top = 18,
+    bool smart = true,
+    bool recovery = false,
+  }) {
     final field = Padding(
       padding: EdgeInsets.only(top: top),
       child: TextField(
@@ -274,7 +283,7 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
           key: ValueKey('smart-$label-${_management?['step']}'),
           api: widget.api,
           enabled: !_busy && !_hidden,
-          label: 'Fill with Smart OTP',
+          label: context.tr('Fill with Smart OTP'),
           onCode: (code) {
             if (mounted) setState(() => _code.text = code);
           },
@@ -300,7 +309,7 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
           onChanged: onChanged,
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-          tileColor: NeneColors.pale,
+          tileColor: NeneColors.surfaceSubtle,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -335,19 +344,18 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
             ),
           ],
         ),
         if (body != null) ...[
           const SizedBox(height: 14),
-          Text(body, style: const TextStyle(color: NeneColors.muted)),
+          Text(
+            body,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: NeneColors.muted),
+          ),
         ],
         ...children,
       ],
@@ -363,174 +371,200 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
             m['expired'] == true ||
             (step == 'codes_shown' && _codes == null) ||
             step == 'verifying');
-    final proofLabel = m?['proofKind'] == 'recovery_code'
-        ? 'Recovery code'
+    final needsRecoveryProof = m?['proofKind'] == 'recovery_code';
+    final proofLabel = needsRecoveryProof
+        ? context.tr('Recovery code')
         : m?['proofKind'] == 'new_authenticator'
-        ? 'New authenticator code'
-        : 'Current authenticator code';
+        ? context.tr('New authenticator code')
+        : context.tr('Current authenticator code');
     final locked = _busy || _hidden;
+    final recoveryUnavailable = _loaded && m == null && !_recoveryCodes;
     return WorkspaceContent(
       children: [
-        Text(
-          'Authenticator and recovery',
-          style: Theme.of(context).textTheme.headlineMedium,
+        NenePageIntro(
+          title: context.tr('Recover transaction codes'),
+          description: _loaded && !recoveryUnavailable
+              ? context.tr('Sign in again if more than 5 minutes have passed.')
+              : null,
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'These actions change your security settings only. They never approve a payment. Start within five minutes of password sign-in.',
-          style: TextStyle(color: NeneColors.muted),
+        SecurityProgressSlot(
+          busy: _busy,
+          label: context.tr('Updating security'),
         ),
-        const SizedBox(height: 16),
-        SecurityProgressSlot(busy: _busy, label: 'Updating security'),
         if (_message != null) ...[
           const SizedBox(height: 12),
           SecurityNotice(_message!, live: true),
         ],
         const SizedBox(height: 12),
-        if (_loaded && m == null && !_recoveryCodes) ...[
-          const SecurityNotice(
-            'Recovery codes and replacing the authenticator are not available on this demo server. Keep the phone that holds your authenticator or Smart OTP: if you lose it, this account can no longer confirm payments.',
+        if (recoveryUnavailable) ...[
+          SecurityNotice(
+            context.tr(
+              'Keep using your current authenticator to confirm transactions.',
+            ),
             tone: SecurityTone.warning,
-            title: 'Not available here',
+            title: context.tr('Recovery and device changes unavailable'),
           ),
         ] else if (_loaded && m == null) ...[
-          _RecoveryCodeCount(_remaining),
-          const SizedBox(height: 12),
-          const SecurityNotice(
-            'Save backup codes before you lose access. If both your authenticator and codes are lost, recovery is blocked; an officer or password alone cannot reset it.',
-            tone: SecurityTone.warning,
-            title: 'Keep a backup',
-          ),
-          const SizedBox(height: 20),
-          const SectionTitle('Recovery codes'),
+          SectionTitle(context.tr('Recovery codes')),
           SecurityPanel(
             padding: EdgeInsets.zero,
+            tone: NeneSurfaceTone.subtle,
             children: [
+              _RecoveryCodeCount(_remaining),
+              const Divider(indent: 16, endIndent: 16),
               _OptionTile(
                 icon: Icons.key_rounded,
-                title: 'Create / replace recovery codes',
-                body: 'Get a fresh set of one-time backup codes.',
+                title: context.tr('Create / replace recovery codes'),
+                body: context.tr('Get new one-time recovery codes.'),
                 onTap: locked ? null : () => _start('codes'),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          const SectionTitle('Authenticator'),
+          const SizedBox(height: 12),
+          SecurityNotice(
+            context.tr(
+              'Save your recovery codes. Losing both the codes and your authenticator can lock you out.',
+            ),
+            tone: SecurityTone.warning,
+            title: context.tr('Keep a backup'),
+          ),
+          const SizedBox(height: 24),
+          SectionTitle(context.tr('Authenticator')),
           SecurityPanel(
             padding: EdgeInsets.zero,
             children: [
               _OptionTile(
                 icon: Icons.phonelink_setup_rounded,
-                title: 'Replace authenticator',
-                body: 'Switch to a new authenticator using your current one.',
+                title: context.tr('Replace authenticator'),
+                body: context.tr('Use your current authenticator to switch.'),
                 onTap: locked ? null : () => _start('replace'),
               ),
               const Divider(height: 1, indent: 74),
               _OptionTile(
                 icon: Icons.lock_reset_rounded,
-                title: 'Use a recovery code',
-                body: 'Lost your authenticator? Use a saved recovery code.',
+                title: context.tr('Use a recovery code'),
+                body: context.tr('Use a saved code if you lost access.'),
                 onTap: locked ? null : () => _start('recover'),
               ),
             ],
           ),
         ],
         if (m != null) ...[
-          const SecurityStatusCard(
+          SecurityStatusCard(
             icon: Icons.lock_clock_outlined,
             tone: SecurityTone.warning,
-            title: 'Security change in progress',
-            body: 'Transaction confirmation is restricted.',
+            title: context.tr('Security change in progress'),
+            body: context.tr('You can confirm transactions after this change.'),
           ),
           const SizedBox(height: 16),
           if (needsResume && m['canResume'] == true)
             _step(
               icon: Icons.login_rounded,
-              title: 'Prove access again',
-              body:
-                  'Sign in again with your password, then prove access to continue. If a recovery code was consumed before a reply was lost, use another unused code. A verified replacement requires its new authenticator code. Lost backup-code displays require deliberate regeneration.',
+              title: context.tr('Prove access again'),
+              body: context.tr(
+                'Sign in again, then enter the code requested below. If you lost the new recovery codes, create another set.',
+              ),
               children: [
-                _input(proofLabel),
-                _button('Resume with fresh proof', () => _proof('resume')),
+                _input(proofLabel, recovery: needsRecoveryProof),
+                _button(
+                  context.tr('Resume with fresh proof'),
+                  () => _proof('resume'),
+                ),
               ],
             )
           else if (step == 'proof')
             _step(
               icon: Icons.password_rounded,
-              title: 'Prove access',
+              title: context.tr('Prove access'),
               body: m['purpose'] == 'recover'
-                  ? 'Use one previously saved recovery code to replace your lost authenticator.'
-                  : 'Enter a fresh code from the authenticator you are replacing.',
+                  ? context.tr('Use one saved recovery code.')
+                  : context.tr(
+                      'Use a fresh code from your current authenticator.',
+                    ),
               children: [
-                _input(proofLabel),
-                _button('Verify access', () => _proof('prove')),
+                _input(proofLabel, recovery: needsRecoveryProof),
+                _button(context.tr('Verify access'), () => _proof('prove')),
               ],
             )
           else if (step == 'authorized')
             _step(
               icon: Icons.check_circle_outline_rounded,
               tone: SecurityTone.positive,
-              title: 'Access confirmed',
-              body:
-                  'Keep the old authenticator until the replacement is verified.',
-              children: [_button('Set up replacement', _enroll)],
+              title: context.tr('Access confirmed'),
+              body: context.tr(
+                'Keep your old authenticator until setup is done.',
+              ),
+              children: [_button(context.tr('Set up replacement'), _enroll)],
             )
           else if (step == 'pending' && _secret != null)
             _step(
               icon: Icons.phonelink_setup_rounded,
-              title: 'Add your new authenticator',
+              title: context.tr('Add your new authenticator'),
               children: [
                 if (_smartAvailable && !_hidden) ...[
                   const SizedBox(height: 18),
-                  const Text(
-                    'Quickest: Nene keeps the new key on this phone and fills each code after your fingerprint or screen lock.',
+                  Text(
+                    context.tr(
+                      'Your key stays on this phone. Unlock it to fill each code.',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: locked ? null : _smartVerify,
                     icon: const Icon(Icons.fingerprint_rounded),
-                    label: const Text('Use Smart OTP on this phone'),
+                    label: Text(context.tr('Use Smart OTP on this phone')),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    'Or add the key to an authenticator app:',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                  Text(
+                    context.tr('Or add the key to an authenticator app:'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ],
                 const SizedBox(height: 18),
                 SecurityStep(
                   number: 1,
-                  title: 'Add a new Nene account',
-                  body:
-                      'Add this private key to a new time-based Nene account in your authenticator.',
+                  title: context.tr('Add a new Nene account'),
+                  body: context.tr(
+                    'Add this key to a time-based Nene account.',
+                  ),
                   child: _hidden
                       ? const SecurityHiddenNotice()
                       : SecurityKeyBlock(
                           secret: _secret!,
-                          semanticsLabel: 'Private replacement setup key',
+                          semanticsLabel: context.tr(
+                            'Private replacement setup key',
+                          ),
                         ),
                 ),
                 const SizedBox(height: 22),
                 SecurityStep(
                   number: 2,
-                  title: 'Enter the 6-digit code',
-                  body: 'Type the code your new authenticator shows for Nene.',
+                  title: context.tr('Enter the 6-digit code'),
+                  body: context.tr('Use the code from your new authenticator.'),
                   child: _hidden
                       ? null
-                      : _input('New authenticator code', top: 6, smart: false),
+                      : _input(
+                          context.tr('New authenticator code'),
+                          top: 6,
+                          smart: false,
+                        ),
                 ),
-                _button('Verify replacement', () => _proof('verify')),
+                _button(
+                  context.tr('Verify replacement'),
+                  () => _proof('verify'),
+                ),
               ],
             )
           else if (step == 'verified')
             _step(
               icon: Icons.key_rounded,
-              title: 'Issue new recovery codes',
-              body:
-                  'Wait for a new code from your active authenticator. This step retires the old authenticator when replacing and invalidates all previously unused recovery codes. New codes are displayed once.',
+              title: context.tr('Issue new recovery codes'),
+              body: context.tr(
+                'Enter a fresh code to replace your recovery codes and finish any authenticator change. You’ll see the new codes once.',
+              ),
               children: [
                 _checkbox(
-                  'Replace the previous recovery-code set.',
+                  context.tr('Replace the previous recovery-code set.'),
                   _rotate,
                   _busy
                       ? null
@@ -538,11 +572,11 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
                 ),
                 _input(
                   m['purpose'] == 'codes'
-                      ? 'Current authenticator code'
-                      : 'New authenticator code',
+                      ? context.tr('Current authenticator code')
+                      : context.tr('New authenticator code'),
                 ),
                 _button(
-                  'Create new recovery codes',
+                  context.tr('Create new recovery codes'),
                   () => _proof('issue-codes'),
                   enabled: _rotate,
                 ),
@@ -551,13 +585,15 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
           else if (step == 'codes_shown' && _codes != null)
             _step(
               icon: Icons.key_rounded,
-              title: 'Your new recovery codes',
+              title: context.tr('Your new recovery codes'),
               children: [
                 const SizedBox(height: 16),
-                const SecurityNotice(
-                  'Save these codes privately outside Nene. Each works once for authenticator recovery only. They cannot be retrieved again.',
+                SecurityNotice(
+                  context.tr(
+                    'Save these codes privately outside Nene. Each works once and appears only here.',
+                  ),
                   tone: SecurityTone.warning,
-                  title: 'Save these privately now',
+                  title: context.tr('Save these privately now'),
                 ),
                 const SizedBox(height: 16),
                 if (_hidden)
@@ -565,14 +601,14 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
                 else
                   _RecoveryCodeGrid(_codes!),
                 _checkbox(
-                  'I saved my new recovery codes.',
+                  context.tr('I saved my new recovery codes.'),
                   _saved,
                   locked
                       ? null
                       : (value) => setState(() => _saved = value ?? false),
                 ),
                 _button(
-                  'Finish and sign out everywhere',
+                  context.tr('Finish and sign out everywhere'),
                   _finish,
                   enabled: _saved,
                 ),
@@ -581,18 +617,20 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
           else if (step == 'finishing')
             _step(
               icon: Icons.logout_rounded,
-              title: 'Almost done',
-              body:
-                  'Final sign-out needs confirmation. Sign in again, then finish. This will revoke existing sessions.',
-              children: [_button('Finish sign-out', _finish)],
+              title: context.tr('Almost done'),
+              body: context.tr(
+                'Sign in again, then finish to sign out on all devices.',
+              ),
+              children: [_button(context.tr('Finish sign-out'), _finish)],
             )
           else if (step == 'pending')
             _step(
               icon: Icons.key_off_rounded,
               tone: SecurityTone.danger,
-              title: 'Setup key unavailable',
-              body:
-                  'The private setup key is no longer available. Cancel this unverified replacement, sign in again and start over.',
+              title: context.tr('Setup key unavailable'),
+              body: context.tr(
+                'Cancel this replacement. Sign in again to start over.',
+              ),
             ),
           if (['proof', 'authorized', 'pending', 'cancelling'].contains(step))
             Padding(
@@ -604,15 +642,17 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
                     foregroundColor: Theme.of(context).colorScheme.error,
                   ),
                   icon: const Icon(Icons.close_rounded),
-                  label: const Text('Cancel change and sign out'),
+                  label: Text(context.tr('Cancel change and sign out')),
                 ),
               ),
             ),
           if (['proving', 'enrolling', 'issuing', 'cancelling'].contains(step))
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
               child: SecurityNotice(
-                'A provider request may have completed without confirmation. Security remains restricted. Check status; if it stays unresolved, ask the project team for synthetic-demo assistance. No reset or payment bypass is available.',
+                context.tr(
+                  'This change may have finished. Check status before trying again. Transactions stay locked until the change is resolved.',
+                ),
                 tone: SecurityTone.warning,
               ),
             ),
@@ -622,15 +662,16 @@ class _SecurityManagementScreenState extends State<SecurityManagementScreen>
           alignment: WrapAlignment.center,
           spacing: 8,
           children: [
-            TextButton.icon(
-              onPressed: _busy ? null : () => _run(_load),
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Check status'),
-            ),
+            if (!recoveryUnavailable)
+              TextButton.icon(
+                onPressed: _busy ? null : () => _run(_load),
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text(context.tr('Check status')),
+              ),
             TextButton.icon(
               onPressed: _busy ? null : widget.onBack,
               icon: const Icon(Icons.arrow_back_rounded),
-              label: const Text('Back to security status'),
+              label: Text(context.tr('Back to security status')),
             ),
           ],
         ),
@@ -644,46 +685,47 @@ class _RecoveryCodeCount extends StatelessWidget {
   final int remaining;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = securityToneColors(
-      context,
-      remaining == 0 ? SecurityTone.warning : SecurityTone.neutral,
-    );
-    return SecurityPanel(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+    child: Row(
       children: [
-        Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: colors.background,
-                borderRadius: BorderRadius.circular(16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.tr('Unused recovery codes'),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: NeneColors.muted,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              child: Icon(Icons.password_rounded, color: colors.foreground),
-            ),
-            const SizedBox(width: 14),
-            const Expanded(
-              child: Text(
-                'Unused recovery codes',
-                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
+              const SizedBox(height: 4),
+              Text(
+                '$remaining',
+                style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                  color: NeneColors.ink,
+                  fontFeatures: neneTabularFigures,
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              '$remaining',
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w700,
-                color: NeneColors.deep,
-                fontFeatures: neneTabularFigures,
-              ),
-            ),
-          ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+          ),
+          child: SizedBox.square(
+            dimension: 47,
+            child: Icon(Icons.password_rounded, color: NeneColors.ink),
+          ),
         ),
       ],
-    );
-  }
+    ),
+  );
 }
 
 class _OptionTile extends StatelessWidget {
@@ -713,12 +755,14 @@ class _OptionTile extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: onTap == null ? NeneColors.line : NeneColors.pale,
+                color: onTap == null
+                    ? NeneColors.line
+                    : NeneColors.surfaceSubtle,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
                 icon,
-                color: onTap == null ? NeneColors.muted : NeneColors.action,
+                color: onTap == null ? NeneColors.muted : NeneColors.ink,
               ),
             ),
             const SizedBox(width: 14),
@@ -744,8 +788,10 @@ class _OptionTile extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            const Icon(Icons.chevron_right, color: NeneColors.muted),
+            if (onTap != null) ...[
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right, color: NeneColors.muted),
+            ],
           ],
         ),
       ),
@@ -762,13 +808,17 @@ class _RecoveryCodeGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
-    label: 'Private recovery codes',
+    label: context.tr('Private recovery codes'),
     child: ExcludeSemantics(
       child: SelectionArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             const gap = 10.0;
-            final columns = constraints.maxWidth >= 260 ? 2 : 1;
+            final columns =
+                constraints.maxWidth >=
+                    MediaQuery.textScalerOf(context).scale(264)
+                ? 2
+                : 1;
             final width =
                 (constraints.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
@@ -783,7 +833,7 @@ class _RecoveryCodeGrid extends StatelessWidget {
                       vertical: 12,
                     ),
                     decoration: BoxDecoration(
-                      color: NeneColors.ivory,
+                      color: NeneColors.surface,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: NeneColors.line),
                     ),
@@ -832,19 +882,19 @@ enum SecurityTone { neutral, positive, warning, danger }
   SecurityTone tone,
 ) => switch (tone) {
   SecurityTone.neutral => (
-    background: NeneColors.pale,
-    foreground: NeneColors.action,
+    background: NeneColors.surfaceSubtle,
+    foreground: NeneColors.ink,
   ),
   SecurityTone.positive => (
-    background: const Color(0xFFE3F3EA),
+    background: NeneColors.successSurface,
     foreground: NeneColors.positive,
   ),
   SecurityTone.warning => (
-    background: NeneColors.apricotSoft,
-    foreground: NeneColors.deep,
+    background: NeneColors.warningSurface,
+    foreground: NeneColors.warning,
   ),
   SecurityTone.danger => (
-    background: const Color(0xFFFBEDEC),
+    background: NeneColors.errorSurface,
     foreground: Theme.of(context).colorScheme.error,
   ),
 };
@@ -888,40 +938,39 @@ InputDecoration securityCodeDecoration(
   ),
   counterText: '',
   filled: true,
-  fillColor: Colors.white,
+  fillColor: NeneColors.surfaceSubtle,
   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(14),
-    borderSide: const BorderSide(color: NeneColors.brand, width: 1.4),
+    borderSide: const BorderSide(color: NeneColors.fieldBorder),
   ),
   focusedBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(14),
-    borderSide: const BorderSide(color: NeneColors.action, width: 2),
+    borderSide: const BorderSide(color: NeneColors.ink, width: 2),
   ),
 );
 
-/// White rounded card with a hairline border, matching workspace cards.
+/// Shared surface that preserves ink feedback for security controls.
 class SecurityPanel extends StatelessWidget {
   const SecurityPanel({
     super.key,
     required this.children,
     this.padding = const EdgeInsets.all(18),
+    this.tone = NeneSurfaceTone.neutral,
   });
   final List<Widget> children;
   final EdgeInsetsGeometry padding;
+  final NeneSurfaceTone tone;
 
   @override
-  Widget build(BuildContext context) => Container(
-    clipBehavior: Clip.antiAlias,
+  Widget build(BuildContext context) => NeneSurface(
     padding: padding,
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: NeneColors.line),
-    ),
+    tone: tone,
     child: Material(
       type: MaterialType.transparency,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -938,16 +987,23 @@ class SecurityStatusCard extends StatelessWidget {
     required this.tone,
     required this.title,
     this.body,
+    this.footer,
   });
   final IconData icon;
   final SecurityTone tone;
   final String title;
   final String? body;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
     final colors = securityToneColors(context, tone);
     return SecurityPanel(
+      tone: switch (tone) {
+        SecurityTone.positive || SecurityTone.warning => NeneSurfaceTone.subtle,
+        SecurityTone.neutral when footer != null => NeneSurfaceTone.subtle,
+        _ => NeneSurfaceTone.neutral,
+      },
       children: [
         Row(
           children: [
@@ -955,8 +1011,10 @@ class SecurityStatusCard extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: colors.background,
-                borderRadius: BorderRadius.circular(16),
+                color: tone == SecurityTone.neutral
+                    ? Colors.white
+                    : colors.background,
+                shape: BoxShape.circle,
               ),
               child: Icon(icon, color: colors.foreground, size: 26),
             ),
@@ -965,13 +1023,7 @@ class SecurityStatusCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  Text(title, style: Theme.of(context).textTheme.titleLarge),
                   if (body != null) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -987,6 +1039,11 @@ class SecurityStatusCard extends StatelessWidget {
             ),
           ],
         ),
+        if (footer != null) ...[
+          const SizedBox(height: 12),
+          const Divider(),
+          Align(alignment: AlignmentDirectional.centerStart, child: footer),
+        ],
       ],
     );
   }
@@ -1019,11 +1076,7 @@ class SecurityNotice extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.background,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: tone == SecurityTone.warning
-                ? NeneColors.apricot
-                : colors.foreground.withValues(alpha: .2),
-          ),
+          border: Border.all(color: colors.foreground.withValues(alpha: .2)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1087,7 +1140,7 @@ class SecurityProgressSlot extends StatelessWidget {
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               minHeight: 4,
-              backgroundColor: NeneColors.pale,
+              backgroundColor: NeneColors.surfaceSubtle,
               semanticsLabel: label,
             ),
           )
@@ -1117,7 +1170,7 @@ class SecurityStep extends StatelessWidget {
         constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
         alignment: Alignment.center,
         decoration: const BoxDecoration(
-          color: NeneColors.action,
+          color: NeneColors.ink,
           shape: BoxShape.circle,
         ),
         child: Text(
@@ -1174,22 +1227,22 @@ class SecurityKeyBlock extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
     decoration: BoxDecoration(
-      color: NeneColors.pale,
+      color: NeneColors.surfaceSubtle,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: NeneColors.brand.withValues(alpha: .35)),
+      border: Border.all(color: NeneColors.line),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const ExcludeSemantics(
+        ExcludeSemantics(
           child: Row(
             children: [
-              Icon(Icons.key_rounded, size: 16, color: NeneColors.action),
+              Icon(Icons.key_rounded, size: 16, color: NeneColors.ink),
               SizedBox(width: 6),
               Text(
-                'SETUP KEY',
+                context.tr('SETUP KEY'),
                 style: TextStyle(
-                  color: NeneColors.action,
+                  color: NeneColors.ink,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.1,
@@ -1218,8 +1271,8 @@ class SecurityHiddenNotice extends StatelessWidget {
   const SecurityHiddenNotice({super.key});
 
   @override
-  Widget build(BuildContext context) => const SecurityNotice(
-    'Hidden until you return to Nene.',
+  Widget build(BuildContext context) => SecurityNotice(
+    context.tr('Hidden until you return to Nene.'),
     tone: SecurityTone.neutral,
     icon: Icons.visibility_off_outlined,
   );

@@ -131,7 +131,7 @@ void main() {
         await tap(tester, 'Pay my electricity bill');
         await tap(tester, AssistantAction(activity).label);
         expect(find.byType(PaymentsScreen), findsOneWidget);
-        expect(find.text('Sandbox setup pending'), findsOneWidget);
+        expect(find.text('Checkout unavailable'), findsOneWidget);
         expect(paths, [
           '/api/v1/me/payments/configuration',
           '/api/v1/me/payments/',
@@ -249,7 +249,7 @@ void main() {
         expect(
           tester
               .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Review confirmation'),
+                find.widgetWithText(FilledButton, 'Review details'),
               )
               .onPressed,
           isNull,
@@ -363,7 +363,7 @@ void main() {
     expect(chat.messages.first.text, 'hello 5');
   });
   testWidgets(
-    'history action preserves month through account selection; back returns to chat; sign-out clears it',
+    'history action opens the checking account and requested month directly',
     (tester) async {
       final session = await owner();
       var historyReads = 0;
@@ -392,7 +392,7 @@ void main() {
           history: history,
           assistant: api(
             (_) async => reply(
-              text: 'Choose your account for 2026-10.',
+              text: 'Open your transaction history for 2026-10.',
               actions: [
                 {'type': 'history', 'month': '2026-10'},
               ],
@@ -402,23 +402,23 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tap(tester, 'Assistant');
+      final send = find.byWidgetPredicate(
+        (widget) => widget is IconButton && widget.tooltip == 'Send message',
+      );
+      expect(tester.widget<IconButton>(send).onPressed, isNull);
       await tester.enterText(find.byType(TextField), 'history October 2026');
-      await tester.tap(find.byTooltip('Send message'));
+      await tester.pump();
+      expect(tester.widget<IconButton>(send).onPressed, isNotNull);
+      await tester.tap(send);
       await tester.pumpAndSettle();
       await tap(tester, 'View history · 2026-10');
-      expect(find.text('Choose your account'), findsOneWidget);
-      expect(historyReads, 0);
-      await tap(
-        tester,
-        '${demoAccount.typeLabel} · ${demoAccount.accountNumber}',
-      );
+      expect(find.text('Choose your account'), findsNothing);
       expect(historyReads, 1);
       expect(find.text('History for 2026-10'), findsOneWidget);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('history October 2026'), findsOneWidget);
-      await tester.tap(find.byTooltip('Sign out'));
-      await tester.pumpAndSettle();
+      await signOutFromProfile(tester);
       expect(find.text('Nene assistant'), findsNothing);
       expect(find.text('history October 2026'), findsNothing);
       await tester.pumpWidget(const SizedBox());
@@ -451,10 +451,7 @@ void main() {
       await tap(tester, 'Assistant');
       await tap(tester, 'Transactions this month');
       await tap(tester, 'View history · 2026-10');
-      expect(
-        find.text('No eligible accounts are available for this activity.'),
-        findsOneWidget,
-      );
+      expect(find.text('No accounts available'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -501,7 +498,7 @@ void main() {
       await tap(tester, 'Transfer money');
       expect(calls, 1);
       expect(opened, 0);
-      await tap(tester, 'Open demo transfer');
+      await tap(tester, 'Open transfers');
       expect(opened, 1);
       expect(calls, 1);
       expect(tester.takeException(), isNull);

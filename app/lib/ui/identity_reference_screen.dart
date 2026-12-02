@@ -1,3 +1,5 @@
+import '../l10n/nene_language.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -11,8 +13,18 @@ import '../session_controller.dart';
 import 'nene_brand.dart';
 import 'nene_components.dart';
 
-const _errorTint = Color(0xFFFBECEC);
-const _positiveTint = Color(0xFFE3F3EA);
+final _referenceNotice = RegExp(
+  r'^This coursework demo stores one private reference photo for officer review(?: and later identity-check development)?\. Acceptance is not completed eKYC or proof of live presence\. Access expires after (\d+) days; expired and abandoned files are removed when local maintenance runs\. Use only agreed test images(?:; do not submit real customer data)?\.$',
+);
+
+String _noticeText(BuildContext context, String notice) {
+  final match = _referenceNotice.firstMatch(notice);
+  if (match == null) return context.tr(notice);
+  return context.tr(
+    'Nene stores one private photo for review and future identity checks. Photo approval alone does not verify your identity or presence. Access ends after {days} days. Maintenance removes expired and unused photos. Use agreed test photos only.',
+    {'days': match[1]!},
+  );
+}
 
 /// This screen stays inside the authenticated workspace; it never pushes a
 /// route above the sign-in boundary or retains images between visits.
@@ -98,46 +110,47 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
         child: Align(
           alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: nenePageWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Identity reference',
-                    style: Theme.of(context).textTheme.headlineSmall,
+                  NenePageIntro(
+                    title: context.tr('Identity reference'),
+                    description: _flow.officer
+                        ? null
+                        : context.tr(
+                            'Your officer reviews this private photo for future checks.',
+                          ),
                   ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'A private photo for officer-assisted enrollment. Reference acceptance is separate from later identity checks.',
-                    style: TextStyle(color: NeneColors.muted),
-                  ),
-                  const SizedBox(height: 20),
                   _statusCard(value),
                   if (_flow.busy || _flow.capturing) ...[
                     const SizedBox(height: 16),
-                    const LinearProgressIndicator(
-                      semanticsLabel: 'Working on identity reference',
+                    LinearProgressIndicator(
+                      semanticsLabel: context.tr('Working on your photo'),
                     ),
                     const SizedBox(height: 10),
                     Text(
                       _flow.checkingFace
-                          ? 'Checking the photo for one clear face…'
+                          ? context.tr('Checking your photo…')
                           : _flow.capturing
-                          ? 'Complete or cancel the device photo picker.'
-                          : 'Please wait…',
+                          ? context.tr('Choose a photo or cancel.')
+                          : context.tr('Please wait…'),
                       style: const TextStyle(color: NeneColors.muted),
                     ),
                   ],
                   if (_flow.message != null) ...[
                     const SizedBox(height: 16),
-                    _Notice(_flow.message!, icon: Icons.info_outline_rounded),
+                    _Notice(
+                      context.tr(_flow.message!),
+                      icon: Icons.info_outline_rounded,
+                    ),
                   ],
                   if (_flow.error != null) ...[
                     const SizedBox(height: 16),
                     _Notice(
-                      _flow.error!,
+                      context.tr(_flow.error!),
                       icon: Icons.error_outline_rounded,
                       error: true,
                     ),
@@ -145,32 +158,28 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
                   if (_flow.canRetry) ...[
                     const SizedBox(height: 16),
                     _Panel(
-                      color: NeneColors.apricotSoft,
+                      tone: NeneSurfaceTone.subtle,
                       children: [
-                        const _IconText(
+                        _IconText(
                           Icons.sync_problem_rounded,
-                          'The last action is not confirmed. Retry sends the same request safely.',
+                          context.tr(
+                            'Can’t confirm the result. Retry the same request.',
+                          ),
                         ),
                         const SizedBox(height: 14),
                         FilledButton(
                           onPressed: _flow.retry,
-                          child: const Text('Retry last action'),
+                          child: Text(context.tr('Retry last action')),
                         ),
                       ],
                     ),
                   ],
                   if (canStart && value != null) ...[
                     const SizedBox(height: 24),
-                    const SectionTitle('Before you begin'),
+                    SectionTitle(context.tr('Privacy notice')),
                     _Panel(
                       children: [
-                        const _IconText(
-                          Icons.privacy_tip_outlined,
-                          'Privacy notice',
-                          strong: true,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(value.noticeText),
+                        Text(_noticeText(context, value.noticeText)),
                         const Divider(height: 28),
                         CheckboxListTile(
                           contentPadding: EdgeInsets.zero,
@@ -182,32 +191,36 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
                                     setState(() => _acknowledged = v ?? false),
                           title: Text(
                             _flow.officer
-                                ? 'The customer requested assistance and acknowledged this notice.'
-                                : 'I understand this notice and agree to submit an agreed test image.',
+                                ? context.tr(
+                                    'The customer asked for help and accepted this notice.',
+                                  )
+                                : context.tr(
+                                    'I accept this notice and will use an approved test photo.',
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: blocked || !_acknowledged
+                              ? null
+                              : () => _flow.start(acknowledged: _acknowledged),
+                          child: Text(
+                            value.status == 'not_started'
+                                ? context.tr('Start reference')
+                                : context.tr('Continue with a new reference'),
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: blocked || !_acknowledged
-                          ? null
-                          : () => _flow.start(acknowledged: _acknowledged),
-                      child: Text(
-                        value.status == 'not_started'
-                            ? 'Start reference'
-                            : 'Continue with a new reference',
-                      ),
                     ),
                   ],
                   if (photo != null || canCapture) ...[
                     const SizedBox(height: 24),
                     SectionTitle(
                       photo == null
-                          ? 'Reference photo'
+                          ? context.tr('Reference photo')
                           : _flow.captured != null
-                          ? 'Photo preview · not uploaded'
-                          : 'Private reference photo',
+                          ? context.tr('Photo preview · not uploaded')
+                          : context.tr('Private reference photo'),
                     ),
                     _Panel(
                       children: [
@@ -217,48 +230,48 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
                         ..._faceCheckFeedback(),
                         if (canCapture) ...[
                           const SizedBox(height: 14),
-                          const _IconText(
+                          _IconText(
                             Icons.photo_size_select_large_rounded,
-                            'Use one clear JPEG or PNG photo. Maximum 10 MiB and 4096 × 4096 pixels.',
+                            context.tr(
+                              'Use a clear JPEG or PNG up to 10 MiB and 4096 × 4096 pixels.',
+                            ),
                             muted: true,
                           ),
                           if (kIsWeb) ...[
                             const SizedBox(height: 8),
-                            const _IconText(
+                            _IconText(
                               Icons.web_rounded,
-                              'Browser preview uses a photo picker. Your browser may offer a camera; selecting a file does not prove live capture.',
+                              context.tr(
+                                'Choose a photo on the web. Uploading does not verify live capture.',
+                              ),
                               muted: true,
                             ),
                           ],
+                          ..._captureActions(value!, photo, blocked),
                         ],
                       ],
                     ),
                   ],
-                  if (canCapture) ..._captureActions(value!, photo, blocked),
                   if (value?.status == 'submitted' && !_flow.officer) ...[
                     const SizedBox(height: 16),
-                    const _Panel(
-                      color: NeneColors.pale,
-                      children: [
-                        _IconText(
-                          Icons.hourglass_top_rounded,
-                          'Your officer will review the reference and confirm that it belongs to you. Check status here for a correction or acceptance.',
-                        ),
-                      ],
+                    _IconText(
+                      Icons.hourglass_top_rounded,
+                      context.tr(
+                        'Your officer will review the photo. Check here for the result.',
+                      ),
+                      muted: true,
                     ),
                   ],
                   if (canReview) ..._officerReview(value!, blocked),
                   if (value?.status == 'reference_accepted' &&
                       !_flow.mustCheckStatus) ...[
                     const SizedBox(height: 16),
-                    const _Panel(
-                      color: _positiveTint,
-                      children: [
-                        _IconText(
-                          Icons.info_outline_rounded,
-                          'Reference accepted for later identity checks. This does not complete eKYC, prove live presence or authorize a transaction.',
-                        ),
-                      ],
+                    _IconText(
+                      Icons.info_outline_rounded,
+                      context.tr(
+                        'Photo accepted for future checks. This does not complete eKYC or approve payments.',
+                      ),
+                      muted: true,
                     ),
                   ],
                   const SizedBox(height: 24),
@@ -274,45 +287,64 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
   /// Current state at a glance, with the status refresh beside it.
   Widget _statusCard(IdentitySummary? value) {
     final label = value == null
-        ? (_flow.busy ? 'Checking status' : 'Status not confirmed')
+        ? (_flow.busy
+              ? context.tr('Checking status')
+              : context.tr('Status not confirmed'))
         : _flow.mustCheckStatus
-        ? 'Status not confirmed'
-        : value.label;
+        ? context.tr('Status not confirmed')
+        : context.tr(value.label);
     final (
       icon,
       background,
       foreground,
+      tone,
     ) = value == null || _flow.mustCheckStatus
-        ? (Icons.sync_problem_rounded, NeneColors.apricotSoft, NeneColors.deep)
+        ? (
+            Icons.sync_problem_rounded,
+            Colors.white,
+            NeneColors.ink,
+            NeneSurfaceTone.subtle,
+          )
         : switch (value.status) {
             'draft' => (
               Icons.photo_camera_outlined,
-              NeneColors.pale,
-              NeneColors.action,
+              Colors.white,
+              NeneColors.ink,
+              NeneSurfaceTone.subtle,
             ),
             'submitted' => (
               Icons.hourglass_top_rounded,
-              NeneColors.apricotSoft,
-              NeneColors.deep,
+              Colors.white,
+              NeneColors.ink,
+              NeneSurfaceTone.subtle,
             ),
             'needs_changes' when value.expired => (
               Icons.timer_off_outlined,
               NeneColors.line,
               NeneColors.muted,
+              NeneSurfaceTone.neutral,
             ),
             'needs_changes' => (
               Icons.edit_note_rounded,
-              _errorTint,
+              NeneColors.errorSurface,
               Theme.of(context).colorScheme.error,
+              NeneSurfaceTone.neutral,
             ),
             'reference_accepted' => (
               Icons.check_circle_outline_rounded,
-              _positiveTint,
+              NeneColors.successSurface,
               NeneColors.positive,
+              NeneSurfaceTone.subtle,
             ),
-            _ => (Icons.portrait_outlined, NeneColors.line, NeneColors.muted),
+            _ => (
+              Icons.portrait_outlined,
+              Colors.white,
+              NeneColors.ink,
+              NeneSurfaceTone.subtle,
+            ),
           };
     return _Panel(
+      tone: tone,
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
       children: [
         Row(
@@ -322,7 +354,7 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
               height: 52,
               decoration: BoxDecoration(
                 color: background,
-                borderRadius: BorderRadius.circular(16),
+                shape: BoxShape.circle,
               ),
               child: Icon(icon, color: foreground, size: 26),
             ),
@@ -344,10 +376,7 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
                     child: Text(
                       label,
                       key: const ValueKey('reference-status'),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
                 ],
@@ -360,14 +389,16 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: value!.expired ? NeneColors.ivory : _errorTint,
+              color: value!.expired
+                  ? NeneColors.surfaceSubtle
+                  : NeneColors.errorSurface,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Correction reason',
+                Text(
+                  context.tr('Correction reason'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -384,7 +415,9 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
           const SizedBox(height: 12),
           _IconText(
             Icons.schedule_rounded,
-            'Photo access expires ${_date(value.expiresAt!)}.',
+            context.tr('Photo access expires {date}.', {
+              'date': _date(value.expiresAt!),
+            }),
             muted: true,
           ),
         ],
@@ -394,7 +427,7 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
           child: TextButton.icon(
             onPressed: _flow.busy || _flow.capturing ? null : _flow.load,
             icon: const Icon(Icons.refresh_rounded, size: 20),
-            label: const Text('Check status'),
+            label: Text(context.tr('Check status')),
           ),
         ),
       ],
@@ -409,21 +442,28 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
       final (icon, reason) = switch (rejection) {
         FaceCheckResult.multipleFaces => (
           Icons.group_outlined,
-          'More than one face found. Only ${_flow.officer ? 'the customer' : 'you'} should be in the photo.',
+          context.tr(
+            'More than one face found. Only {person} should be in the photo.',
+            {'person': context.tr(_flow.officer ? 'the customer' : 'you')},
+          ),
         ),
         FaceCheckResult.faceTooSmall => (
           Icons.zoom_in_rounded,
-          'Face too small. Move closer so ${_flow.officer ? "the customer's" : 'your'} face fills more of the photo.',
+          context.tr(
+            _flow.officer
+                ? 'Face too small. Move closer so the customer\'s face fills more of the photo.'
+                : 'Face too small. Move closer so your face fills more of the photo.',
+          ),
         ),
         _ => (
           Icons.face_retouching_off_outlined,
-          'No face found. Use good light and face the camera.',
+          context.tr('No face found. Use good light and face the camera.'),
         ),
       };
       return [
         const SizedBox(height: 14),
         _Notice(
-          '$reason\nThis photo was not kept. Retake it to continue.',
+          '$reason\n${context.tr('This photo was not kept. Retake it to continue.')}',
           icon: icon,
           error: true,
         ),
@@ -432,10 +472,12 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
     final note = _flow.captured == null
         ? null
         : switch (_flow.capturedFaceCheck) {
-            FaceCheckResult.unavailable =>
+            FaceCheckResult.unavailable => context.tr(
               'The face check runs in the Android app. An officer still reviews this photo.',
-            FaceCheckResult.failed =>
+            ),
+            FaceCheckResult.failed => context.tr(
               'The face check could not run on this photo. An officer still reviews it.',
+            ),
             _ => null,
           };
     return [
@@ -452,10 +494,10 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
     bool blocked,
   ) {
     final captureLabel = kIsWeb
-        ? 'Choose photo'
+        ? context.tr('Choose photo')
         : photo == null && _flow.faceRejection == null
-        ? 'Take photo'
-        : 'Retake photo';
+        ? context.tr('Take photo')
+        : context.tr('Retake photo');
     final captureIcon = Icon(
       kIsWeb ? Icons.add_photo_alternate_outlined : Icons.camera_alt_outlined,
     );
@@ -466,8 +508,10 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
     return [
       const SizedBox(height: 16),
       if (submit) ...[
-        const Text(
-          'Check the customer name and photo before submitting. Name corrections require officer assistance.',
+        Text(
+          context.tr(
+            'Check the name and photo. Ask an officer to correct any name error.',
+          ),
           style: TextStyle(color: NeneColors.muted),
         ),
         const SizedBox(height: 12),
@@ -487,22 +531,24 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
         const SizedBox(height: 10),
         FilledButton(
           onPressed: blocked ? null : _flow.upload,
-          child: const Text('Save photo privately'),
+          child: Text(context.tr('Save photo privately')),
         ),
       ],
       if (submit) ...[
         const SizedBox(height: 10),
         FilledButton(
           onPressed: blocked || _flow.evidence == null ? null : _flow.submit,
-          child: const Text('Submit reference'),
+          child: Text(context.tr('Submit reference')),
         ),
       ],
       const SizedBox(height: 14),
       _IconText(
         Icons.support_agent_rounded,
         _flow.officer
-            ? 'If capture is unavailable, ask the customer to submit from their device and return here to review.'
-            : 'Camera unavailable or name incorrect? Ask your bank officer to assist with this reference.',
+            ? context.tr(
+                'No camera? Ask the customer to submit from their device.',
+              )
+            : context.tr('For help with the photo or name, ask your officer.'),
         muted: true,
       ),
     ];
@@ -510,17 +556,33 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
 
   List<Widget> _officerReview(IdentitySummary value, bool blocked) => [
     const SizedBox(height: 28),
-    const SectionTitle('Officer review', trailing: _OfficerPill()),
+    SectionTitle(context.tr('Officer review'), trailing: _OfficerPill()),
     _Panel(
       children: [
-        const _IconText(
+        _IconText(
           Icons.compare_outlined,
-          'Compare this photo with the customer you are assisting. A name and uploaded photo alone are not sufficient to confirm the association.',
+          context.tr('Compare the photo with the customer in front of you.'),
         ),
         const SizedBox(height: 16),
         if (_confirmingReview != null) ...[
           _Notice(
-            '${_confirmingReview! ? 'Accept reference' : 'Request correction'} for ${value.customerName}, revision ${value.revision}?\n\n${_confirmingReview! ? 'Acceptance records your confirmation of the customer/photo association. It does not complete eKYC.' : _reason.text.trim()}',
+            context.tr(
+              '{decision} for {name}, revision {revision}?\n\n{reason}',
+              {
+                'decision': context.tr(
+                  _confirmingReview!
+                      ? 'Accept reference'
+                      : 'Request correction',
+                ),
+                'name': value.customerName,
+                'revision': value.revision ?? '—',
+                'reason': _confirmingReview!
+                    ? context.tr(
+                        'Accept only if this photo belongs to the customer. This does not complete eKYC.',
+                      )
+                    : _reason.text.trim(),
+              },
+            ),
             icon: _confirmingReview!
                 ? Icons.how_to_reg_outlined
                 : Icons.edit_note_rounded,
@@ -534,18 +596,18 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
                     associationConfirmed: _association,
                     reason: _reason.text.trim(),
                   ),
-            child: const Text('Confirm review decision'),
+            child: Text(context.tr('Confirm review decision')),
           ),
           const SizedBox(height: 6),
           TextButton(
             onPressed: blocked
                 ? null
                 : () => setState(() => _confirmingReview = null),
-            child: const Text('Back to review'),
+            child: Text(context.tr('Back to review')),
           ),
         ] else ...[
           Material(
-            color: NeneColors.pale,
+            color: NeneColors.surfaceSubtle,
             borderRadius: BorderRadius.circular(14),
             child: CheckboxListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 8),
@@ -554,8 +616,10 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
               onChanged: blocked || _flow.evidence == null
                   ? null
                   : (v) => setState(() => _association = v ?? false),
-              title: const Text(
-                'I confirm this reference belongs to the selected customer I assisted.',
+              title: Text(
+                context.tr(
+                  'I’ve checked that the photo belongs to this customer.',
+                ),
               ),
             ),
           ),
@@ -564,32 +628,18 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
             onPressed: blocked || !_association || _flow.evidence == null
                 ? null
                 : () => _confirmReview(true),
-            child: const Text('Accept reference'),
+            child: Text(context.tr('Accept reference')),
           ),
-          const SizedBox(height: 24),
-          const Row(
-            children: [
-              Expanded(child: Divider()),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  'or',
-                  style: TextStyle(color: NeneColors.muted, fontSize: 13),
-                ),
-              ),
-              Expanded(child: Divider()),
-            ],
-          ),
-          const SizedBox(height: 20),
+          const Divider(height: 44),
           TextField(
             controller: _reason,
             enabled: !blocked,
             minLines: 2,
             maxLines: 5,
             maxLength: 500,
-            decoration: const InputDecoration(
-              labelText: 'Correction reason',
-              helperText: 'Give a useful reason, 5–500 characters.',
+            decoration: InputDecoration(
+              labelText: context.tr('Correction reason'),
+              helperText: context.tr('Enter a reason (5–500 characters).'),
               helperMaxLines: 4,
             ),
             onChanged: (_) => setState(() {}),
@@ -600,7 +650,7 @@ class _IdentityReferenceScreenState extends State<IdentityReferenceScreen> {
                 ? null
                 : () => _confirmReview(false),
             icon: const Icon(Icons.edit_note_rounded),
-            label: const Text('Request correction'),
+            label: Text(context.tr('Request correction')),
           ),
         ],
       ],
@@ -613,29 +663,23 @@ String _date(DateTime date) {
   return '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 }
 
-/// White rounded card (or a tinted panel) holding one section.
+/// One identity task or reference status surface.
 class _Panel extends StatelessWidget {
   const _Panel({
     required this.children,
-    this.color = Colors.white,
+    this.tone = NeneSurfaceTone.neutral,
     this.padding = const EdgeInsets.all(18),
   });
   final List<Widget> children;
-  final Color color;
+  final NeneSurfaceTone tone;
   final EdgeInsets padding;
 
-  // A Material (not a decorated box) so checkbox tiles keep their ink.
   @override
-  Widget build(BuildContext context) => Material(
-    color: color,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: color == Colors.white
-          ? const BorderSide(color: NeneColors.line)
-          : BorderSide.none,
-    ),
-    child: Padding(
-      padding: padding,
+  Widget build(BuildContext context) => NeneSurface(
+    tone: tone,
+    padding: padding,
+    child: Material(
+      type: MaterialType.transparency,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -645,16 +689,10 @@ class _Panel extends StatelessWidget {
 }
 
 class _IconText extends StatelessWidget {
-  const _IconText(
-    this.icon,
-    this.text, {
-    this.muted = false,
-    this.strong = false,
-  });
+  const _IconText(this.icon, this.text, {this.muted = false});
   final IconData icon;
   final String text;
   final bool muted;
-  final bool strong;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -663,7 +701,7 @@ class _IconText extends StatelessWidget {
       Icon(
         icon,
         size: muted ? 18 : 20,
-        color: muted ? NeneColors.muted : NeneColors.action,
+        color: muted ? NeneColors.muted : NeneColors.ink,
       ),
       SizedBox(width: muted ? 10 : 12),
       Expanded(
@@ -672,7 +710,6 @@ class _IconText extends StatelessWidget {
           style: TextStyle(
             color: muted ? NeneColors.muted : NeneColors.ink,
             fontSize: muted ? 13 : null,
-            fontWeight: strong ? FontWeight.w700 : null,
           ),
         ),
       ),
@@ -687,13 +724,13 @@ class _Notice extends StatelessWidget {
   final bool error;
   @override
   Widget build(BuildContext context) {
-    final color = error ? Theme.of(context).colorScheme.error : NeneColors.deep;
+    final color = error ? Theme.of(context).colorScheme.error : NeneColors.ink;
     return Semantics(
       liveRegion: true,
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: error ? _errorTint : NeneColors.pale,
+          color: error ? NeneColors.errorSurface : NeneColors.surfaceSubtle,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
@@ -721,20 +758,20 @@ class _OfficerPill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     decoration: BoxDecoration(
-      color: NeneColors.apricotSoft,
+      color: NeneColors.surfaceSubtle,
       borderRadius: BorderRadius.circular(99),
     ),
-    child: const Row(
+    child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.badge_outlined, size: 14, color: NeneColors.deep),
+        Icon(Icons.badge_outlined, size: 14, color: NeneColors.ink),
         SizedBox(width: 5),
         Text(
-          'Officer only',
+          context.tr('Officer only'),
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: NeneColors.deep,
+            color: NeneColors.ink,
           ),
         ),
       ],
@@ -747,20 +784,42 @@ class _EmptyFrame extends StatelessWidget {
   const _EmptyFrame();
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 180,
+  Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: NeneColors.ivory,
+      color: NeneColors.surfaceSubtle,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: NeneColors.line),
     ),
-    child: const Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.add_a_photo_outlined, size: 36, color: NeneColors.brand),
-        SizedBox(height: 10),
-        Text('No photo yet', style: TextStyle(color: NeneColors.muted)),
-      ],
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox.square(
+              dimension: 68,
+              child: Icon(
+                Icons.center_focus_weak_rounded,
+                size: 34,
+                color: NeneColors.ink,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            context.tr('No photo yet'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: NeneColors.muted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -793,7 +852,7 @@ class _PrivatePhotoState extends State<_PrivatePhoto> {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: NeneColors.ivory,
+      color: NeneColors.surfaceSubtle,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: NeneColors.line),
     ),
@@ -803,23 +862,25 @@ class _PrivatePhotoState extends State<_PrivatePhoto> {
         image: _provider,
         height: 240,
         fit: BoxFit.contain,
-        semanticLabel: 'Private reference photo for the selected customer',
+        semanticLabel: context.tr(
+          'Private reference photo for the selected customer',
+        ),
         frameBuilder: (_, child, frame, wasSynchronouslyLoaded) =>
             frame != null || wasSynchronouslyLoaded
             ? child
-            : const SizedBox(
+            : SizedBox(
                 height: 240,
                 child: Center(
                   child: CircularProgressIndicator(
-                    semanticsLabel: 'Loading private photo',
+                    semanticsLabel: context.tr('Loading private photo'),
                   ),
                 ),
               ),
-        errorBuilder: (_, _, _) => const SizedBox(
+        errorBuilder: (_, _, _) => SizedBox(
           height: 120,
           child: Center(
             child: Text(
-              'Photo preview unavailable. Check status before reviewing.',
+              context.tr('Photo unavailable. Check status before reviewing.'),
               textAlign: TextAlign.center,
             ),
           ),

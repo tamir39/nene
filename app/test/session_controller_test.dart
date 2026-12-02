@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nene_app/data/auth_repository.dart';
 import 'package:nene_app/data/profile_api.dart';
+import 'package:nene_app/data/session_owner.dart';
 import 'package:nene_app/data/user_profile.dart';
 import 'package:nene_app/session_controller.dart';
 
@@ -21,6 +23,63 @@ void main() {
     controller.dispose();
     await auth.events.close();
   });
+
+  test(
+    'resume refreshes an expired token before profile and API work',
+    () async {
+      var now = DateTime.utc(2030);
+      final port = _ResumePort(() => now);
+      final owner = SessionOwner(port, clock: () => now);
+      final lifecycleAuth = OwnedAuthRepository(owner, clock: () => now);
+      final resumedProfiles = FakeProfiles();
+      final session = SessionController(
+        auth: lifecycleAuth,
+        profiles: resumedProfiles,
+      );
+      addTearDown(() {
+        session.dispose();
+        lifecycleAuth.dispose();
+      });
+      final profileRequests = <String>[];
+      resumedProfiles.fetch = (token) async {
+        profileRequests.add(token);
+        if (now.isAfter(DateTime.utc(2030, 1, 1, 0, 10)) &&
+            token != 'new-token') {
+          throw const ApiException(ApiFailure.unauthorized);
+        }
+        return demoProfile;
+      };
+
+      await session.signIn('student@example.test', 'password');
+      final originalGeneration = session.generation;
+      session.pause();
+      now = now.add(const Duration(minutes: 30));
+      final resumed = session.resume();
+      final operation = session.authorized(
+        (token) async => token,
+        role: demoProfile.role,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(profileRequests, ['old-token']);
+      expect(port.refreshCalls, 1);
+      port.refreshed.complete(
+        const AuthPair(accessToken: 'new-token', refreshToken: 'new-refresh'),
+      );
+      await resumed;
+      expect(await operation, 'new-token');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(profileRequests, ['old-token', 'new-token']);
+      expect(session.status, SessionStatus.ready);
+      expect(session.generation, originalGeneration);
+      expect(port.signOutCalls, 0);
+      await session.signOut();
+      await session.resume();
+      expect(session.status, SessionStatus.signedOut);
+      expect(port.refreshCalls, 1);
+      expect(port.signOutCalls, 1);
+    },
+  );
 
   test('does not use authentication alone as an application role', () async {
     profiles.fetch = (_) async =>
@@ -96,4 +155,36 @@ void main() {
       expect(controller.profile, isNull);
     },
   );
+}
+
+class _ResumePort implements AuthPort {
+  _ResumePort(this.clock);
+
+  final DateTime Function() clock;
+  final refreshed = Completer<AuthPair>();
+  int refreshCalls = 0;
+  int signOutCalls = 0;
+
+  @override
+  Future<AuthPair> signIn(String email, String password) async =>
+      const AuthPair(accessToken: 'old-token', refreshToken: 'old-refresh');
+
+  @override
+  Future<AuthPair> refresh(OwnedSession session) {
+    refreshCalls++;
+    return refreshed.future;
+  }
+
+  @override
+  Future<OwnedSession> validate(AuthPair pair) async => OwnedSession(
+    pair: pair,
+    userId: demoProfile.id,
+    sessionId: 'resume-session',
+    expiresAt: clock().add(const Duration(minutes: 10)),
+  );
+
+  @override
+  Future<void> signOut(OwnedSession session) async {
+    signOutCalls++;
+  }
 }

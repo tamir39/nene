@@ -1,9 +1,39 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:nene_app/data/auth_repository.dart';
 import 'package:nene_app/data/banking_repository.dart';
 import 'package:nene_app/data/profile_api.dart';
 import 'package:nene_app/data/user_profile.dart';
+
+Future<void> openProfileSignOut(
+  WidgetTester tester, {
+  String profileLabel = 'Profile',
+  String actionLabel = 'Sign out of Nene',
+}) async {
+  await tester.tap(find.widgetWithText(NavigationDestination, profileLabel));
+  await tester.pumpAndSettle();
+  final signOut = find.widgetWithText(OutlinedButton, actionLabel);
+  await tester.ensureVisible(signOut);
+  await tester.tap(signOut);
+  await tester.pumpAndSettle();
+}
+
+Future<void> signOutFromProfile(
+  WidgetTester tester, {
+  String label = 'Sign out',
+  String profileLabel = 'Profile',
+  String actionLabel = 'Sign out of Nene',
+}) async {
+  await openProfileSignOut(
+    tester,
+    profileLabel: profileLabel,
+    actionLabel: actionLabel,
+  );
+  await tester.tap(find.widgetWithText(FilledButton, label));
+  await tester.pumpAndSettle();
+}
 
 const demoProfile = UserProfile(
   id: 'user-id',
@@ -95,6 +125,7 @@ class FakeBanking implements BankingRepository {
   Future<List<CustomerSummary>> Function(String) search = (_) async => [
     demoCustomer,
   ];
+  Future<CustomerPage> Function(String, int?)? searchPage;
   Future<CustomerDetail> Function(String) detail = (_) async => demoCustomer;
   Future<CustomerDetail> Function(String, String?, String?, String) update =
       (name, phone, address, reason) async => CustomerDetail(
@@ -140,8 +171,15 @@ class FakeBanking implements BankingRepository {
   }
 
   @override
-  Future<List<CustomerSummary>> findCustomers(String token, String query) =>
-      search(query);
+  Future<CustomerPage> findCustomers(
+    String token,
+    String query, {
+    int? offset,
+  }) async {
+    final page = searchPage;
+    if (page != null) return page(query, offset);
+    return CustomerPage(await search(query), null);
+  }
 
   @override
   Future<CustomerDetail> getCustomer(String token, String id) => detail(id);
