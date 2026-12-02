@@ -479,7 +479,7 @@ void main() {
     testWidgets('demo point and walking route', (tester) async {
       if (!_capture) return;
       await _offices(tester, handler: _catalog, height: 1700);
-      await _tapText(tester, 'Use TDTU demo starting point');
+      await _tapText(tester, 'Start at TDTU');
       await _tapText(tester, 'Walking route to nearest');
       await tester.drag(
         find.byType(SingleChildScrollView).first,
@@ -491,7 +491,7 @@ void main() {
     testWidgets('demo point and walking route, phone height', (tester) async {
       if (!_capture) return;
       await _offices(tester, handler: _catalog);
-      await _tapText(tester, 'Use TDTU demo starting point');
+      await _tapText(tester, 'Start at TDTU');
       await _tapText(tester, 'Walking route to nearest');
       await _shoot(tester, 'offices-route');
     });
@@ -508,7 +508,7 @@ void main() {
           ),
       );
       await _tapText(tester, 'Use my location');
-      await _reveal(tester, 'Use TDTU demo starting point');
+      await _reveal(tester, 'Start at TDTU');
       await _shoot(tester, 'offices-denied');
     });
 
@@ -532,7 +532,7 @@ void main() {
     testWidgets('route at 200% text', (tester) async {
       if (!_capture) return;
       await _offices(tester, handler: _catalog, height: 844, scale: 2);
-      await _tapText(tester, 'Use TDTU demo starting point');
+      await _tapText(tester, 'Start at TDTU');
       await _tapText(tester, 'Walking route to nearest');
       await _shoot(tester, 'offices-route-text200');
     });
@@ -550,7 +550,7 @@ void main() {
       await _identity(tester, height: 1300);
       await _identityTap(
         tester,
-        'I understand this notice and agree to submit an agreed test image.',
+        'I accept this notice and will use an approved test photo.',
       );
       await _identityTap(tester, 'Start reference');
       await _shoot(tester, 'identity-draft');
@@ -620,7 +620,7 @@ void main() {
       );
       await _identityTap(
         tester,
-        'I confirm this reference belongs to the selected customer I assisted.',
+        'I’ve checked that the photo belongs to this customer.',
       );
       await _identityTap(tester, 'Accept reference');
       await tester.drag(

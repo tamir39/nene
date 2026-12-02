@@ -109,7 +109,7 @@ void main() {
       );
       expect(find.text('Replace authenticator'), findsOneWidget);
       expect(
-        find.textContaining('password alone cannot reset'),
+        find.textContaining('Losing both the codes and your authenticator'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -222,7 +222,7 @@ void main() {
       expect(find.text('Resume with fresh proof'), findsNothing);
       expect(find.text('Create new recovery codes'), findsNothing);
       expect(
-        find.textContaining('provider request may have completed'),
+        find.textContaining('This change may have finished'),
         findsOneWidget,
       );
       await tester.pumpWidget(const SizedBox());

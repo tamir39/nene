@@ -1,3 +1,5 @@
+import '../l10n/nene_language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -13,6 +15,11 @@ import 'nene_components.dart';
 /// Where a status message belongs on screen, so it appears next to the
 /// action that produced it.
 enum _Topic { offices, location, route, link }
+
+String _officeName(DemoBranch branch) => branch.name.replaceFirst(
+  RegExp(r' (?:· )?demo$', caseSensitive: false),
+  '',
+);
 
 final _compact = TextButton.styleFrom(
   visualDensity: VisualDensity.compact,
@@ -71,7 +78,7 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
       if (mounted) {
         setState(() {
           _topic = _Topic.offices;
-          _message = 'Could not load demo offices. Try again.';
+          _message = context.tr('Couldn’t load the offices. Try again.');
         });
       }
     } finally {
@@ -123,14 +130,26 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
       if (mounted) {
         setState(() {
           _topic = _Topic.location;
-          _message = e.message;
+          _message = switch (e.message) {
+            'Location services are off. Enable them, or use the demo starting point.' =>
+              context.tr('Turn on location services, or start at TDTU.'),
+            'Location permission is blocked. Allow it in browser or device settings, or use the demo starting point.' =>
+              context.tr('Allow location in settings, or start at TDTU.'),
+            'Could not get your location. On a phone, an HTTP LAN address may block location access. Use the demo starting point, or test location on localhost in Edge.' =>
+              context.tr(
+                'Can’t find your location. Try the TDTU starting point.',
+              ),
+            _ => e.message,
+          };
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
           _topic = _Topic.location;
-          _message = 'Location unavailable. Try the demo starting point.';
+          _message = context.tr(
+            'Can’t find your location. Try the TDTU starting point.',
+          );
         });
       }
     } finally {
@@ -152,7 +171,7 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
       );
       if (!mounted) return;
       if (route.branchId != _catalog!.nearby(origin).first.id) {
-        throw const FormatException('Destination changed');
+        throw FormatException(context.tr('Destination changed'));
       }
       setState(() => _route = route);
       _fit();
@@ -160,15 +179,19 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
       if (mounted) {
         setState(() {
           _topic = _Topic.route;
-          _message = e.message;
+          _message =
+              e.message == 'No demo office within 5 km of this starting point.'
+              ? context.tr('No offices within 5 km of this starting point.')
+              : e.message;
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
           _topic = _Topic.route;
-          _message =
-              'Walking route unavailable. Check your connection and try again.';
+          _message = context.tr(
+            'Walking route unavailable. Check your connection and try again.',
+          );
         });
       }
     } finally {
@@ -185,7 +208,7 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
     if (mounted) {
       setState(() {
         _topic = _Topic.link;
-        _message = 'Could not open the map information link.';
+        _message = context.tr('Could not open the map information link.');
       });
     }
   }
@@ -204,19 +227,35 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
                 width: 22,
                 height: 22,
                 decoration: BoxDecoration(
-                  color: NeneColors.deep,
+                  color: NeneColors.brandTeal,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 4),
                   boxShadow: [
                     BoxShadow(
-                      color: NeneColors.deep.withValues(alpha: .35),
+                      color: NeneColors.ink.withValues(alpha: .35),
                       blurRadius: 8,
                     ),
                   ],
                 ),
               ),
             )
-          : const Icon(Icons.location_on, color: NeneColors.action, size: 38),
+          : const Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 3)],
+                ),
+                child: SizedBox.square(
+                  dimension: 34,
+                  child: Icon(
+                    Icons.location_on,
+                    color: NeneColors.brandDeep,
+                    size: 24,
+                  ),
+                ),
+              ),
+            ),
     ),
   );
 
@@ -230,49 +269,49 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
         : catalog.nearby(_origin!);
     return WorkspaceContent(
       children: [
-        Text(
-          'Find a Nene office',
-          style: Theme.of(context).textTheme.headlineSmall,
+        NenePageIntro(
+          title: context.tr('Find a Nene office'),
+          icon: Icons.location_on_outlined,
+          description: context.tr(
+            'Explore sample offices near TDTU. They offer no banking services.',
+          ),
         ),
-        const SizedBox(height: 14),
-        const NeneBanner(
-          icon: Icons.info_outline_rounded,
-          title: 'Demo offices only',
-          body:
-              'Demo locations near TDTU, Ho Chi Minh City. These are fictional Nene offices, not real bank branches or TDTU facilities.',
-        ),
-        const SizedBox(height: 16),
-        if (catalog == null)
+        if (catalog == null) ...[
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _Pill(context.tr('Sample offices')),
+          ),
+          const SizedBox(height: 12),
           _busy
-              ? const _StateCard(
+              ? _StateCard(
                   icon: Icons.map_outlined,
-                  title: 'Loading demo offices',
+                  title: context.tr('Loading offices'),
                   child: LinearProgressIndicator(
-                    semanticsLabel: 'Loading map information',
+                    semanticsLabel: context.tr('Loading map information'),
                   ),
                 )
               : _StateCard(
                   icon: Icons.cloud_off_outlined,
-                  title: 'Offices unavailable',
-                  body: _message,
+                  title: context.tr('Offices unavailable'),
+                  body: _message == null ? null : context.tr(_message!),
                   child: FilledButton.icon(
                     onPressed: _load,
                     icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Retry offices'),
+                    label: Text(context.tr('Retry offices')),
                   ),
                 ),
+        ],
         if (catalog != null) ...[
           _mapCard(catalog, nearby),
-          const SizedBox(height: 16),
-          _startCard(),
           if (_origin != null) ...[
             const SizedBox(height: 16),
             nearby.isEmpty
-                ? const _StateCard(
+                ? _StateCard(
                     icon: Icons.wrong_location_outlined,
-                    title: 'No office nearby',
-                    body:
-                        'No demo offices within 5 km. Try the TDTU demo starting point.',
+                    title: context.tr('No office nearby'),
+                    body: context.tr(
+                      'No offices within 5 km. Try the TDTU starting point.',
+                    ),
                   )
                 : _nearestCard(nearby.first),
           ],
@@ -280,20 +319,33 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
             const SizedBox(height: 24),
             SectionTitle(
               _origin == null
-                  ? 'All ${nearby.length} demo offices'
-                  : '${nearby.length} nearby demo offices',
+                  ? context.tr('All offices ({count})', {
+                      'count': nearby.length,
+                    })
+                  : context.tr('Nearby offices ({count})', {
+                      'count': nearby.length,
+                    }),
             ),
           ],
-          for (final branch in nearby) ...[
-            _OfficeTile(
-              branch,
-              meters: _origin == null
-                  ? null
-                  : branchDistance(_origin!, branch.point).round(),
-              nearest: _origin != null && branch == nearby.first,
+          if (nearby.isNotEmpty)
+            NeneSurface(
+              padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (index, branch) in nearby.indexed) ...[
+                    if (index > 0) const Divider(indent: 72, endIndent: 16),
+                    _OfficeTile(
+                      branch,
+                      meters: _origin == null
+                          ? null
+                          : branchDistance(_origin!, branch.point).round(),
+                      nearest: _origin != null && index == 0,
+                    ),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-          ],
         ],
       ],
     );
@@ -303,14 +355,28 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(22),
       border: Border.all(color: NeneColors.line),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x12000000),
+          blurRadius: 26,
+          offset: Offset(0, 10),
+        ),
+      ],
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _Pill(context.tr('Sample offices')),
+          ),
+        ),
         SizedBox(
-          height: 280,
+          height: 260,
           child: FlutterMap(
             mapController: _map,
             options: MapOptions(
@@ -345,8 +411,10 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
                   polylines: [
                     Polyline(
                       points: _route!.points,
-                      color: NeneColors.action,
+                      color: NeneColors.brandDeep,
                       strokeWidth: 5,
+                      borderColor: Colors.white,
+                      borderStrokeWidth: 2,
                     ),
                   ],
                 ),
@@ -357,7 +425,7 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
                       point: branch.point,
                       width: 44,
                       height: 44,
-                      child: _marker(branch.point, branch.name),
+                      child: _marker(branch.point, _officeName(branch)),
                     ),
                   if (_origin != null)
                     Marker(
@@ -366,7 +434,9 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
                       height: 44,
                       child: _marker(
                         _origin!,
-                        _demo ? 'Demo starting point' : 'My location',
+                        _demo
+                            ? context.tr('TDTU starting point')
+                            : context.tr('My location'),
                         origin: true,
                       ),
                     ),
@@ -400,9 +470,9 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
           ),
         ),
         if (_busy)
-          const LinearProgressIndicator(
+          LinearProgressIndicator(
             minHeight: 3,
-            semanticsLabel: 'Loading map information',
+            semanticsLabel: context.tr('Loading map information'),
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
@@ -410,14 +480,14 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Row(
+              Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.pinch_outlined, size: 18, color: NeneColors.muted),
                   SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      'Drag or pinch to explore',
+                      context.tr('Drag or pinch to explore'),
                       style: TextStyle(color: NeneColors.muted, fontSize: 12.5),
                     ),
                   ),
@@ -429,17 +499,19 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
                 ),
                 onPressed: () =>
                     _link('https://www.openstreetmap.org/fixthemap'),
-                child: const Text('Fix the map'),
+                child: Text(context.tr('Fix the map')),
               ),
             ],
           ),
         ),
         if (_tileError)
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: _Alert(
               Icons.cloud_off_outlined,
-              'Some map tiles could not load. The office list remains available. Reopen this screen to retry the map.',
+              context.tr(
+                'Part of the map didn’t load. Use the list or reopen this screen.',
+              ),
             ),
           ),
         if (_alert(_Topic.link, Icons.link_off_rounded) case final alert?)
@@ -447,6 +519,8 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: alert,
           ),
+        const Divider(),
+        _startCard(),
       ],
     ),
   );
@@ -454,7 +528,8 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
   Widget _startCard() {
     final chosen = _origin != null;
     final alert = _alert(_Topic.location, Icons.location_off_outlined);
-    return Card(
+    return ColoredBox(
+      color: NeneColors.surfaceSubtle,
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -472,17 +547,17 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Starting point',
+                      Text(
+                        context.tr('Starting point'),
                         style: TextStyle(color: NeneColors.muted, fontSize: 13),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         !chosen
-                            ? 'Choose where to start'
+                            ? context.tr('Choose where to start')
                             : _demo
-                            ? 'Starting from: TDTU demo point'
-                            : 'Starting from: your location',
+                            ? context.tr('Starting at TDTU')
+                            : context.tr('Starting from: your location'),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ],
@@ -492,8 +567,10 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
             ),
             if (chosen) ...[
               const SizedBox(height: 12),
-              const Text(
-                'Nearby means within 5 km in a straight line. The nearest office is selected using that distance.',
+              Text(
+                context.tr(
+                  'Offices within 5 km, sorted by straight-line distance.',
+                ),
                 style: TextStyle(color: NeneColors.muted, fontSize: 13),
               ),
             ],
@@ -503,13 +580,13 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
               FilledButton.icon(
                 onPressed: _busy ? null : () => _locate(demo: false),
                 icon: const Icon(Icons.my_location),
-                label: const Text('Use my location'),
+                label: Text(context.tr('Use my location')),
               ),
-              const SizedBox(height: 6),
-              TextButton.icon(
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
                 onPressed: _busy ? null : () => _locate(demo: true),
                 icon: const Icon(Icons.school_outlined),
-                label: const Text('Use TDTU demo starting point'),
+                label: Text(context.tr('Start at TDTU')),
               ),
             ] else
               // Changing the starting point is secondary once one is chosen.
@@ -520,18 +597,18 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
                     style: _compact,
                     onPressed: _busy ? null : () => _locate(demo: false),
                     icon: const Icon(Icons.my_location, size: 18),
-                    label: const Text('Use my location'),
+                    label: Text(context.tr('Use my location')),
                   ),
                   TextButton.icon(
                     style: _compact,
                     onPressed: _busy ? null : () => _locate(demo: true),
                     icon: const Icon(Icons.school_outlined, size: 18),
-                    label: const Text('Use TDTU demo starting point'),
+                    label: Text(context.tr('Start at TDTU')),
                   ),
                 ],
               ),
             const Divider(height: 28),
-            const Row(
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
@@ -542,7 +619,9 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Location is used once, not tracked. The map service receives the area you view. Requesting a route sends the starting point to our walking-route provider; Nene does not save it.',
+                    context.tr(
+                      'Nene uses your location once and doesn’t save it. The map provider sees the area you view. Asking for directions shares your starting point with the route provider.',
+                    ),
                     style: TextStyle(color: NeneColors.muted, fontSize: 12.5),
                   ),
                 ),
@@ -557,107 +636,108 @@ class _BranchMapScreenState extends State<BranchMapScreen> {
   Widget _nearestCard(DemoBranch branch) {
     final route = _route;
     final alert = _alert(_Topic.route, Icons.directions_off_outlined);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const _IconTile(Icons.storefront_outlined, filled: true),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _Pill('Nearest office'),
-                      const SizedBox(height: 6),
-                      Text(
-                        branch.name,
-                        style: Theme.of(context).textTheme.titleMedium,
+    return NeneSurface(
+      tone: NeneSurfaceTone.subtle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _IconTile(Icons.storefront_outlined, filled: true),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _Pill(context.tr('Nearest office')),
+                    const SizedBox(height: 6),
+                    Text(
+                      _officeName(branch),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      branch.area,
+                      style: const TextStyle(
+                        color: NeneColors.muted,
+                        fontSize: 13,
                       ),
-                      Text(
-                        branch.area,
-                        style: const TextStyle(
-                          color: NeneColors.muted,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            if (route != null) ...[
-              const SizedBox(height: 16),
-              Semantics(
-                liveRegion: true,
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: NeneColors.pale,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Walking to ${branch.name}',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 20,
-                        runSpacing: 8,
-                        children: [
-                          _RouteStat(
-                            icon: Icons.directions_walk_rounded,
-                            value: '${route.distanceMeters} m',
-                          ),
-                          _RouteStat(
-                            icon: Icons.schedule_rounded,
-                            value:
-                                'about ${(route.durationSeconds / 60).ceil()} min',
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Shortest-distance walking route on available map paths. Demo destination only.',
-                style: TextStyle(color: NeneColors.muted, fontSize: 12.5),
               ),
             ],
-            if (alert != null) ...[const SizedBox(height: 14), alert],
+          ),
+          if (route != null) ...[
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _busy ? null : _walk,
-              icon: const Icon(Icons.directions_walk),
-              label: const Text('Walking route to nearest'),
-            ),
-            if (route != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    textStyle: const TextStyle(
-                      fontFamily: neneFontFamily,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.tr('Walking to {office}', {
+                        'office': _officeName(branch),
+                      }),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                  ),
-                  onPressed: () => _link('https://valhalla.openstreetmap.de'),
-                  child: const Text('Routing: Valhalla / FOSSGIS'),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 20,
+                      runSpacing: 8,
+                      children: [
+                        _RouteStat(
+                          icon: Icons.directions_walk_rounded,
+                          value: '${route.distanceMeters} m',
+                        ),
+                        _RouteStat(
+                          icon: Icons.schedule_rounded,
+                          value: context.tr('about {minutes} min', {
+                            'minutes': (route.durationSeconds / 60).ceil(),
+                          }),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              context.tr('Shortest available walk to this sample office.'),
+              style: TextStyle(color: NeneColors.muted, fontSize: 12.5),
+            ),
           ],
-        ),
+          if (alert != null) ...[const SizedBox(height: 14), alert],
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: _busy ? null : _walk,
+            icon: const Icon(Icons.directions_walk),
+            label: Text(context.tr('Walking route to nearest')),
+          ),
+          if (route != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  textStyle: const TextStyle(
+                    fontFamily: neneFontFamily,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onPressed: () => _link('https://valhalla.openstreetmap.de'),
+                child: Text(context.tr('Routing: Valhalla / FOSSGIS')),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -673,10 +753,10 @@ class _IconTile extends StatelessWidget {
     width: 44,
     height: 44,
     decoration: BoxDecoration(
-      color: filled ? NeneColors.action : NeneColors.pale,
+      color: filled ? NeneColors.brandTint : NeneColors.surfaceSubtle,
       borderRadius: BorderRadius.circular(14),
     ),
-    child: Icon(icon, color: filled ? Colors.white : NeneColors.action),
+    child: Icon(icon, color: filled ? NeneColors.brandDeep : NeneColors.ink),
   );
 }
 
@@ -688,7 +768,7 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
     decoration: BoxDecoration(
-      color: NeneColors.apricotSoft,
+      color: NeneColors.surfaceSubtle,
       borderRadius: BorderRadius.circular(99),
     ),
     child: Text(
@@ -696,7 +776,7 @@ class _Pill extends StatelessWidget {
       style: const TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: NeneColors.deep,
+        color: NeneColors.ink,
       ),
     ),
   );
@@ -711,14 +791,16 @@ class _RouteStat extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, size: 20, color: NeneColors.action),
+      Icon(icon, size: 20, color: NeneColors.ink),
       const SizedBox(width: 6),
-      Text(
-        value,
-        style: const TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
-          fontFeatures: neneTabularFigures,
+      Flexible(
+        child: Text(
+          value,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            fontFeatures: neneTabularFigures,
+          ),
         ),
       ),
     ],
@@ -735,13 +817,13 @@ class _Alert extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: NeneColors.apricotSoft,
+      color: NeneColors.warningSurface,
       borderRadius: BorderRadius.circular(14),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: NeneColors.deep),
+        Icon(icon, size: 20, color: NeneColors.warning),
         const SizedBox(width: 10),
         Expanded(
           child: Semantics(
@@ -768,43 +850,41 @@ class _StateCard extends StatelessWidget {
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: NeneColors.pale,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(icon, size: 28, color: NeneColors.action),
+  Widget build(BuildContext context) => NeneSurface(
+    padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: NeneColors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Icon(icon, size: 28, color: NeneColors.ink),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        if (body != null) ...[
+          const SizedBox(height: 6),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              body!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: NeneColors.muted),
             ),
           ),
-          const SizedBox(height: 14),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          if (body != null) ...[
-            const SizedBox(height: 6),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                body!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: NeneColors.muted),
-              ),
-            ),
-          ],
-          if (child != null) ...[const SizedBox(height: 18), child!],
         ],
-      ),
+        if (child != null) ...[const SizedBox(height: 18), child!],
+      ],
     ),
   );
 }
@@ -816,49 +896,52 @@ class _OfficeTile extends StatelessWidget {
   final bool nearest;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _IconTile(Icons.storefront_outlined),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  branch.name,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  branch.area,
-                  style: const TextStyle(color: NeneColors.muted, fontSize: 13),
-                ),
-                if (meters != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    '$meters m in a straight line${nearest ? ' · nearest' : ''}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                      color: NeneColors.deep,
-                      fontFeatures: neneTabularFigures,
-                    ),
-                  ),
-                ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _IconTile(Icons.storefront_outlined),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _officeName(branch),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                branch.area,
+                style: const TextStyle(color: NeneColors.muted, fontSize: 13),
+              ),
+              if (meters != null) ...[
                 const SizedBox(height: 6),
-                const Text(
-                  'Fictional office · no banking services here',
-                  style: TextStyle(color: NeneColors.muted, fontSize: 12),
+                Text(
+                  context.tr(
+                    nearest
+                        ? '{distance} m in a straight line · nearest'
+                        : '{distance} m in a straight line',
+                    {'distance': meters!},
+                  ),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    color: NeneColors.ink,
+                    fontFeatures: neneTabularFigures,
+                  ),
                 ),
               ],
-            ),
+              const SizedBox(height: 6),
+              Text(
+                context.tr('Sample office · No banking services'),
+                style: TextStyle(color: NeneColors.muted, fontSize: 12),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }

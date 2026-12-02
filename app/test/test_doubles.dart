@@ -1,9 +1,21 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:nene_app/data/auth_repository.dart';
 import 'package:nene_app/data/banking_repository.dart';
 import 'package:nene_app/data/profile_api.dart';
 import 'package:nene_app/data/user_profile.dart';
+
+Future<void> signOutFromToolbar(
+  WidgetTester tester, {
+  String label = 'Sign out',
+}) async {
+  await tester.tap(find.byTooltip(label));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(FilledButton, label));
+  await tester.pumpAndSettle();
+}
 
 const demoProfile = UserProfile(
   id: 'user-id',

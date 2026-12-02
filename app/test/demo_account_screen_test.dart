@@ -148,15 +148,17 @@ void main() {
           ),
         ),
       );
-      await tapVisible(tester, find.text('Create demo account'));
+      await tapVisible(tester, find.text('Create account'));
       expect(requests, isEmpty);
       expect(
-        find.textContaining('Confirm synthetic data and enter'),
+        find.text(
+          'Confirm the test details and enter a reason (5–500 characters).',
+        ),
         findsOneWidget,
       );
       await tester.enterText(find.byType(TextField), 'View testing');
       await tapVisible(tester, find.byType(CheckboxListTile));
-      await tapVisible(tester, find.text('Create demo account'));
+      await tapVisible(tester, find.text('Create account'));
       expect(done, 0);
       expect(requests.length, 1);
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, false);
@@ -226,11 +228,11 @@ void main() {
         await tester.enterText(fields.at(index), value);
       }
       await tapVisible(tester, find.byType(CheckboxListTile));
-      await tapVisible(tester, find.text('Create demo account'));
+      await tapVisible(tester, find.text('Create account'));
       expect(requests, isEmpty);
       await tester.ensureVisible(fields.at(2));
       await tester.enterText(fields.at(2), '2026-12-01');
-      await tapVisible(tester, find.text('Create demo account'));
+      await tapVisible(tester, find.text('Create account'));
       expect(requests.length, 1);
       final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
       expect(body['principalMinor'], '1000000');
@@ -276,7 +278,7 @@ void main() {
       );
       await tester.enterText(find.byType(TextField), 'View testing');
       await tapVisible(tester, find.byType(CheckboxListTile));
-      await tester.ensureVisible(find.text('Create demo account'));
+      await tester.ensureVisible(find.text('Create account'));
       await tester.pumpAndSettle();
       final submit = tester
           .widget<FilledButton>(find.byType(FilledButton))

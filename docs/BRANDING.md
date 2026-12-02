@@ -1,6 +1,6 @@
 # Nene branding decision
 
-Status: Open pocket selected and its lighter palette approved by the user on 2026-10-19. Applied to Flutter, including the first customer/account flow added on 2026-10-20, and Android launcher artwork; final wordmark and release asset review remain open. This is a user design choice supporting UI/report presentation (TR-05/TR-06), not an extra assignment requirement. All seven banking feature groups remain in scope.
+The Open Pocket palette pairs Nene’s teal-and-apricot mark with a neutral Flutter interface. The palette also applies to the Android launcher and supports TR-05 and TR-06. Final wordmark and release artwork review remain open.
 
 ## Selected direction
 
@@ -8,19 +8,35 @@ Use **B — Open pocket** from the reference below for the working Nene identity
 
 ![Wallet concept board; B on the right is the selected Open pocket direction](branding/open-pocket-reference.png)
 
-The upright wallet body, raised rear fold, curved opening, and visible apricot insert are the defining features. Preserve those relationships when preparing production artwork; do not replace them with a generic wallet glyph.
+The upright wallet body, raised rear fold, curved opening, and visible insert define the mark. Preserve the gaps and proportions when preparing production artwork.
 
 The intended meaning is **clarity and control over everyday money**:
 
 - The wallet represents everyday money organized in one place.
 - The open fold represents seeing and understanding what is available.
-- The apricot insert draws attention to one useful detail or next choice.
+- The insert draws attention to one useful detail or next choice.
 
 These are design intentions, not claims about implemented banking capabilities, regulated status, or security guarantees. The insert is a visual metaphor; it does not add payment-card issuance or a separate wallet product to the PDF scope.
 
-## Lighter palette refinement
+## Current palette
 
-After reviewing the first UI study on 2026-10-19, the user requested lighter surfaces and a lighter logo, then approved the revised version for Flutter implementation. Preserve Open pocket's geometry and the approved values below. The original comparison board above remains historical shape/reference evidence, not the current color target.
+| Color | Value | Use |
+| --- | --- | --- |
+| Soft teal | `#4C929E` | Open Pocket artwork and decorative details |
+| Apricot | `#F6C9A5` | Pocket insert and fine decorative accents |
+| Deep teal | `#154B53` | Wordmark, home balance card, selected navigation and sign-in action |
+| Pale teal | `#EEF6F6` | Featured shortcuts and selected service surfaces |
+| Ink | `#1D2526` | Headings, amounts on light surfaces, and routine controls |
+| White | `#FFFFFF` | Screen, form and navigation surfaces |
+| Light gray | `#F5F5F5` | Supporting surfaces and grouped details |
+| Rule | `#E4E4E4` | Row dividers and surface boundaries |
+| Transaction teal | `#00685F` | Enabled final confirmations for transfers, cash operations and sandbox checkout |
+
+Review, retry and authenticator-only actions use the standard button styles. Success, warning and error colors signal an outcome or required attention. Page titles and amounts lead the visual hierarchy. Service labels use regular weight and group headings use medium weight.
+
+## October palette study
+
+The lighter palette was approved for the October 2026 Flutter foundation. The study below records the earlier treatment of the Open Pocket mark.
 
 ![Lighter Open pocket palette study](ui/logo-light.png)
 
@@ -45,7 +61,11 @@ Design judgment: keep the selected direction; no near-duplicate was identified i
 
 `app/lib/ui/nene_brand.dart` provides the shared palette, light theme and dependency-free vector painter matching the study SVG's three paths. Sign-in, customer/officer workspaces, account/profile views, creation/edit forms, loading and unavailable states use it. Android has a vector legacy icon, an adaptive launcher icon and a matching startup background.
 
-The original styling change did not add banking behavior. The later [first customer flow](CUSTOMER_FLOW.md) separately implements API-backed checking accounts, local synthetic provisioning, customer contact edits and requested officer edits. Its balances come from stored zero-balance accounts, not copied HTML fixtures. Transaction lists, money movements, saving/mortgage behavior and identity verification remain planned.
+The app bar uses a compact mark, and the Flutter session screen animates the pocket and its insert while a request is pending. It shows a still mark when reduced motion is enabled. The Android launcher and native splash artwork use the same teal-and-apricot paths. The Android adaptive foreground uses a 50 dp mark inside the launcher mask and supplies a monochrome layer for themed launchers.
+
+Customers and officers can switch between English and Vietnamese under Profile → Settings → Language. The choice also applies to sign-in and is stored on the device. Maintain the Vietnamese copy in `app/lib/l10n/vietnamese.dart` when editing interface text. Account data and messages supplied by the server follow their existing contracts.
+
+The app uses account data returned by the API. The first customer flow documents how checking accounts and their opening balances are created. The screen map tracks which banking flows are implemented. [Customer flow](CUSTOMER_FLOW.md) · [Screen map](SCREEN_MAP.md)
 
 - Consolidate and review the app's editable SVG/path geometry as the release master. The concept board's small monochrome sample changes the insert treatment; resolve that discrepancy from the master instead of treating each generated sample as authoritative.
 - Produce color, reversed, and single-color variants with the same silhouette. Establish clear space and a minimum size after checking 16, 24, and 48 pixel rendering and Android launcher masks.
@@ -53,4 +73,4 @@ The original styling change did not add banking behavior. The later [first custo
 - Review final export/launcher mask variants before publication. Android launcher resources are now integrated; iOS launcher artwork and iOS testing remain outstanding. Preserve future iOS compatibility without adding an iOS release to the assignment.
 - Review the final geometry again for visual similarity before public release; the current check applies only to this draft. Name/trademark clearance remains unresolved.
 
-The approved lighter visual direction is applied to the first Flutter customer/account flow. [SCREEN_MAP.md](SCREEN_MAP.md) and [UI_DIRECTION.md](UI_DIRECTION.md) distinguish that implementation from the wider planned financial, identity, map and chat workflows and the isolated HTML study. The vector is usable app artwork, but does not establish final wordmark approval or trademark clearance. Cloud provisioning, purchases and store publication remain outside this work. Keep implementation within [SCOPE.md](../SCOPE.md).
+The UI study preserves the original layouts and fictional data used during design. [UI direction study](UI_DIRECTION.md) · [Project scope](../SCOPE.md)

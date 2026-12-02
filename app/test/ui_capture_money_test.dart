@@ -351,13 +351,25 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), '100000000002');
     await tester.enterText(find.byType(TextField).at(1), '150000');
     FocusManager.instance.primaryFocus?.unfocus();
+    final review = find.widgetWithText(FilledButton, 'Review details');
+    expect(
+      tester.widget<FilledButton>(review).style?.backgroundColor?.resolve({}) ??
+          FilledButtonTheme.of(
+            tester.element(review),
+          ).style?.backgroundColor?.resolve({}),
+      NeneColors.ink,
+    );
     await _shoot(tester, 'money-transfer-form');
-    await transfer.tap(tester, 'Review confirmation');
+    await transfer.tap(tester, 'Review details');
     await _scrollToTop(tester);
     await tester.enterText(find.byType(TextField), '123456');
     FocusManager.instance.primaryFocus?.unfocus();
+    final confirm = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Confirm transfer'),
+    );
+    expect(confirm.style?.backgroundColor?.resolve({}), NeneColors.transaction);
     await _shoot(tester, 'money-transfer-review');
-    await transfer.tap(tester, 'Confirm and send demo funds');
+    await transfer.tap(tester, 'Confirm transfer');
     await _scrollToTop(tester);
     await _shoot(tester, 'money-transfer-receipt');
   });
@@ -372,9 +384,9 @@ void main() {
     await transfer.tap(tester, 'Transfer');
     await tester.enterText(find.byType(TextField).at(0), '100000000002');
     await tester.enterText(find.byType(TextField).at(1), '150000');
-    await transfer.tap(tester, 'Review confirmation');
+    await transfer.tap(tester, 'Review details');
     await tester.enterText(find.byType(TextField), '123456');
-    await transfer.tap(tester, 'Confirm and send demo funds');
+    await transfer.tap(tester, 'Confirm transfer');
     await _scrollToTop(tester);
     await _shoot(tester, 'money-transfer-unknown');
   });
@@ -389,10 +401,10 @@ void main() {
     await transfer.tap(tester, 'Transfer');
     await tester.enterText(find.byType(TextField).at(0), '100000000002');
     await tester.enterText(find.byType(TextField).at(1), '150000');
-    await transfer.tap(tester, 'Review confirmation');
+    await transfer.tap(tester, 'Review details');
     await tester.enterText(find.byType(TextField), '123456');
-    await transfer.tap(tester, 'Confirm and send demo funds');
-    await transfer.tap(tester, 'Check confirmation status');
+    await transfer.tap(tester, 'Confirm transfer');
+    await transfer.tap(tester, 'Check status');
     await _scrollToTop(tester);
     await _shoot(tester, 'money-transfer-rejected');
   });
@@ -407,20 +419,21 @@ void main() {
   testWidgets('capture other-bank transfer', (tester) async {
     if (!_capture) return;
     await _mountApp(tester, height: 1240, security: _interbank());
+    await transfer.tap(tester, 'Services');
     await transfer.tap(tester, 'Other bank');
     await interbank.select(
       tester,
-      'Demo Bank A',
-      'Demo recipient A · 990000000001',
+      'Test bank A',
+      'Test recipient A · 990000000001',
     );
     await tester.enterText(find.byType(TextField), '100000');
     FocusManager.instance.primaryFocus?.unfocus();
     await _shoot(tester, 'money-interbank-form');
-    await transfer.tap(tester, 'Review confirmation');
+    await transfer.tap(tester, 'Review details');
     await _scrollToTop(tester);
     await _shoot(tester, 'money-interbank-review');
-    await transfer.tap(tester, 'Edit details / new review');
-    await transfer.tap(tester, 'Simulated 100,000 VND · demo funds');
+    await transfer.tap(tester, 'Edit details');
+    await transfer.tap(tester, 'Simulated 100,000 VND · test funds');
     await _scrollToTop(tester);
     await _shoot(tester, 'money-interbank-receipt');
   });
@@ -429,6 +442,7 @@ void main() {
     testWidgets('capture ${operation.name} flow', (tester) async {
       if (!_capture) return;
       await _mountApp(tester, height: 1100, security: _cash(operation));
+      await transfer.tap(tester, 'Services');
       await transfer.tap(
         tester,
         operation == CashOperation.deposit ? 'Deposit' : 'Withdraw',
@@ -436,13 +450,13 @@ void main() {
       await tester.enterText(find.byType(TextField), '500000');
       FocusManager.instance.primaryFocus?.unfocus();
       await _shoot(tester, 'money-${operation.name}-form');
-      await transfer.tap(tester, 'Review confirmation');
+      await transfer.tap(tester, 'Review details');
       await tester.enterText(find.byType(TextField), '123456');
       await transfer.tap(
         tester,
         operation == CashOperation.deposit
-            ? 'Confirm demo deposit'
-            : 'Confirm demo withdrawal',
+            ? 'Confirm deposit'
+            : 'Confirm withdrawal',
       );
       await _scrollToTop(tester);
       await _shoot(tester, 'money-${operation.name}-receipt');
@@ -454,11 +468,15 @@ void main() {
     await _mountPreview(tester, _preview());
     await tester.enterText(find.byType(TextField).at(0), '100000000002');
     await tester.enterText(find.byType(TextField).at(1), '150000');
-    await transfer.tap(tester, 'Review confirmation');
+    await transfer.tap(tester, 'Review details');
     await _scrollToTop(tester);
     await _shoot(tester, 'money-preview-review');
     await tester.enterText(find.byType(TextField), '123456');
-    await transfer.tap(tester, 'Check authenticator · do not send');
+    final checkCode = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Check code without sending'),
+    );
+    expect(checkCode.style?.backgroundColor, isNull);
+    await transfer.tap(tester, 'Check code without sending');
     await _scrollToTop(tester);
     await _shoot(tester, 'money-preview-result');
   });
@@ -467,7 +485,12 @@ void main() {
     if (!_capture) return;
     await _mountApp(tester, history: _history(List.generate(25, _entry)));
     await transfer.tap(tester, 'History');
+    await tester.enterText(find.byType(TextField), '2026-11');
+    await transfer.tap(tester, 'Show month');
     await _shoot(tester, 'money-history');
+    await transfer.tap(tester, '−150,000 VND');
+    await _shoot(tester, 'money-history-detail');
+    await transfer.tap(tester, '−150,000 VND');
     await tester.ensureVisible(find.text('Load more'));
     await _shoot(tester, 'money-history-end');
   });

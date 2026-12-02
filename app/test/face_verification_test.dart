@@ -226,11 +226,11 @@ Future<void> review(
     await tester.enterText(find.byType(TextField).at(0), '100000000002');
     await tester.enterText(find.byType(TextField).at(1), amount);
   }
-  await fixture.tap(tester, 'Review confirmation');
+  await fixture.tap(tester, 'Review details');
 }
 
 Future<void> _select(WidgetTester tester) =>
-    ib.select(tester, 'Demo Bank A', 'Demo recipient A · 990000000001');
+    ib.select(tester, 'Test bank A', 'Test recipient A · 990000000001');
 
 Future<void> confirmWithCode(WidgetTester tester, String label) async {
   await tester.enterText(find.byType(TextField), '123456');
@@ -252,13 +252,13 @@ void main() {
         await review(tester, amount: '100000');
         expect(find.text('Face check required'), findsNothing);
         expect(_codeField, findsOneWidget);
-        await confirmWithCode(tester, 'Confirm and send demo funds');
+        await confirmWithCode(tester, 'Confirm transfer');
         expect(backend.confirmations.single, {
           'reviewToken': 'synthetic-review',
           'code': '123456',
         });
         expect(backend.uploads, isEmpty);
-        expect(find.textContaining('Demo transfer sent.'), findsOneWidget);
+        expect(find.textContaining('Test funds sent.'), findsOneWidget);
       },
     );
   }
@@ -272,7 +272,7 @@ void main() {
       await review(tester);
       expect(find.text('Face check required'), findsOneWidget);
       expect(_codeField, findsNothing);
-      expect(find.text('Check confirmation status'), findsNothing);
+      expect(find.text('Check status'), findsNothing);
       await fixture.tap(tester, 'Take photo 1');
       expect(backend.uploads, isEmpty);
       expect(find.text('Take photo 2'), findsOneWidget);
@@ -290,14 +290,14 @@ void main() {
       expect(upload.selfie, latin1.decode(referenceFixture));
       expect(find.text('Face check required'), findsNothing);
       expect(find.textContaining('Face check passed'), findsOneWidget);
-      await confirmWithCode(tester, 'Confirm and send demo funds');
+      await confirmWithCode(tester, 'Confirm transfer');
       expect(backend.confirmations.single, {
         'reviewToken': 'synthetic-review',
         'code': '123456',
         'faceCheckId': _faceCheckId,
       });
       expect(owner.session, isNotNull);
-      expect(find.textContaining('Demo transfer sent.'), findsOneWidget);
+      expect(find.textContaining('Test funds sent.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -374,7 +374,7 @@ void main() {
       await fixture.tap(tester, 'Take photo 2');
       expect(backend.uploads, hasLength(2));
       expect(backend.uploads[0].key, isNot(backend.uploads[1].key));
-      await confirmWithCode(tester, 'Confirm and send demo funds');
+      await confirmWithCode(tester, 'Confirm transfer');
       expect(backend.confirmations.single['faceCheckId'], _faceCheckId);
     },
   );
@@ -405,8 +405,8 @@ void main() {
     expect(find.text('Take photo 1'), findsNothing);
     expect(_codeField, findsNothing);
     expect(backend.uploads, hasLength(5));
-    await fixture.tap(tester, 'Edit details / new review');
-    expect(find.text('Review confirmation'), findsOneWidget);
+    await fixture.tap(tester, 'Edit details');
+    expect(find.text('Review details'), findsOneWidget);
   });
 
   testWidgets('an unknown outcome resends the same photo and key', (
@@ -459,7 +459,7 @@ void main() {
       'blink': false,
       'turn': false,
     });
-    await confirmWithCode(tester, 'Confirm and send demo funds');
+    await confirmWithCode(tester, 'Confirm transfer');
     expect(backend.confirmations.single['faceCheckId'], _faceCheckId);
   });
 
@@ -479,7 +479,7 @@ void main() {
       'blink': false,
       'turn': false,
     });
-    await confirmWithCode(tester, 'Confirm and send demo funds');
+    await confirmWithCode(tester, 'Confirm transfer');
     expect(backend.confirmations.single['faceCheckId'], _faceCheckId);
   });
 
@@ -512,17 +512,17 @@ void main() {
       final owner = await mount(tester, backend);
       await review(tester);
       expect(_codeField, findsOneWidget);
-      await confirmWithCode(tester, 'Confirm and send demo funds');
+      await confirmWithCode(tester, 'Confirm transfer');
       expect(owner.session, isNotNull);
       expect(find.textContaining('No money was sent.'), findsOneWidget);
       expect(find.text('Face check required'), findsOneWidget);
       expect(find.textContaining('unconfirmed'), findsNothing);
       await fixture.tap(tester, 'Take photo 1');
       await fixture.tap(tester, 'Take photo 2');
-      await confirmWithCode(tester, 'Confirm and send demo funds');
+      await confirmWithCode(tester, 'Confirm transfer');
       expect(backend.confirmations, hasLength(2));
       expect(backend.confirmations.last['faceCheckId'], _faceCheckId);
-      expect(find.textContaining('Demo transfer sent.'), findsOneWidget);
+      expect(find.textContaining('Test funds sent.'), findsOneWidget);
     },
   );
 

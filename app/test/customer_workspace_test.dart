@@ -90,7 +90,7 @@ void main() {
     repository.accounts = (_) async => [];
     await tapText(tester, 'Retry accounts');
     expect(
-      find.text('No accounts are linked yet. Your bank officer can help.'),
+      find.text('No accounts yet. Contact your bank officer.'),
       findsOneWidget,
     );
     expect(find.text('0 VND'), findsNothing);
@@ -190,11 +190,10 @@ void main() {
       await tester.ensureVisible(find.text('Confirm and create'));
       await tester.tap(find.text('Confirm and create'));
       await tester.pump();
-      await tester.tap(find.byTooltip('Sign out'));
-      await tester.pumpAndSettle();
+      await signOutFromToolbar(tester);
       pending.complete(demoCustomer);
       await tester.pumpAndSettle();
-      expect(find.text('Welcome back'), findsOneWidget);
+      expect(find.text('Welcome to Nene'), findsOneWidget);
       expect(find.text('Customer details'), findsNothing);
       expect(find.text('New Customer'), findsNothing);
       expect(find.text('synthetic-demo-password'), findsNothing);

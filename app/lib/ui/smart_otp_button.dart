@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/security_api.dart';
+import '../l10n/nene_language.dart';
 import 'nene_brand.dart';
 
 /// Offers Nene Smart OTP when this phone holds a key for the signed-in person.
@@ -57,10 +58,10 @@ class _SmartOtpButtonState extends State<SmartOtpButton> {
       setState(() {
         _busy = false;
         _note = code == null
-            ? 'Smart OTP was cancelled. Try again, or type a code from an authenticator app.'
+            ? 'Smart OTP didn’t finish. Try again or enter a code manually.'
             : resumed
             ? null
-            : 'Nene was in the background, so the code was not used. Try again.';
+            : 'Return to Nene and try again.';
       });
     }
     if (resumed) onCode(code);
@@ -87,20 +88,22 @@ class _SmartOtpButtonState extends State<SmartOtpButton> {
           OutlinedButton.icon(
             onPressed: widget.enabled && !_busy ? _use : null,
             icon: const Icon(Icons.fingerprint_rounded),
-            label: Text(_busy ? 'Getting a fresh code…' : widget.label),
+            label: Text(
+              _busy ? context.tr('Getting a code…') : context.tr(widget.label),
+            ),
           ),
           if (_busy) ...[
             const SizedBox(height: 6),
-            const Text(
-              'A new code can take up to 30 seconds after the previous one.',
+            Text(
+              context.tr('Allow up to 30 seconds for a new code.'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: NeneColors.muted, fontSize: 12.5),
+              style: const TextStyle(color: NeneColors.muted, fontSize: 12.5),
             ),
           ],
           if (_note != null) ...[
             const SizedBox(height: 6),
             Text(
-              _note!,
+              context.tr(_note!),
               textAlign: TextAlign.center,
               style: const TextStyle(color: NeneColors.muted, fontSize: 12.5),
             ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nene_app/data/user_profile.dart';
 import 'package:nene_app/nene_app.dart';
@@ -33,7 +34,7 @@ void main() {
     await auth.events.close();
   });
 
-  testWidgets('officer view comes from API profile and sign-out clears it', (
+  testWidgets('officer workspace remains open until sign-out is confirmed', (
     tester,
   ) async {
     final auth = FakeAuth();
@@ -60,7 +61,23 @@ void main() {
     expect(find.text('Demo Officer'), findsOneWidget);
     await tester.tap(find.byTooltip('Sign out'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Sign out of Nene?'), findsOneWidget);
+    expect(auth.signOutCount, 0);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Demo Officer'), findsOneWidget);
+    expect(auth.signOutCount, 0);
+
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(auth.signOutCount, 0);
+
+    await signOutFromToolbar(tester);
+    expect(auth.signOutCount, 1);
+    expect(find.text('Welcome to Nene'), findsOneWidget);
     expect(find.text('Demo Officer'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await auth.events.close();
@@ -96,6 +113,11 @@ void main() {
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
       expect(auth.signInCount, 1);
+      final fields = tester.widgetList<TextFormField>(
+        find.byType(TextFormField),
+      );
+      expect(fields.elementAt(0).controller!.text, 'demo@example.test');
+      expect(fields.elementAt(1).controller!.text, 'test-password');
       expect(
         find.text('Unable to sign in. Check your details and connection.'),
         findsOneWidget,
@@ -127,18 +149,10 @@ void main() {
     // Customer-only navigation is shown; the officer workspace is not.
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Officer workspace'), findsNothing);
-    expect(
-      find.text(
-        'Educational banking project · synthetic money only. Identity '
-        'verification (eKYC) is not completed in this demo. Bills, top-ups '
-        'and tickets use the VNPay sandbox and never settle real services.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Test funds only'), findsOneWidget);
     expect(find.text('Transfer'), findsNothing);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.byTooltip('Sign out'));
-    await tester.pumpAndSettle();
+    await signOutFromToolbar(tester);
     expect(find.text('Demo Student'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await auth.events.close();

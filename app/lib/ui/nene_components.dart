@@ -1,8 +1,96 @@
+import '../l10n/nene_language.dart';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../data/banking_repository.dart';
 import 'nene_brand.dart';
+
+class NenePageIntro extends StatelessWidget {
+  const NenePageIntro({
+    super.key,
+    required this.title,
+    required this.icon,
+    this.description,
+  });
+
+  final String title;
+  final IconData icon;
+  final String? description;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(title, style: theme.headlineMedium),
+                ),
+                if (description != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    description!,
+                    style: theme.bodyMedium?.copyWith(color: NeneColors.muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          ExcludeSemantics(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: NeneColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: SizedBox.square(
+                dimension: 48,
+                child: Icon(icon, color: NeneColors.ink, size: 23),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum NeneSurfaceTone { neutral, subtle }
+
+/// Bordered surface for the summary or action that anchors a screen.
+class NeneSurface extends StatelessWidget {
+  const NeneSurface({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(18),
+    this.tone = NeneSurfaceTone.neutral,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final NeneSurfaceTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tone == NeneSurfaceTone.subtle
+            ? NeneColors.surfaceSubtle
+            : NeneColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: NeneColors.line),
+      ),
+      child: Padding(padding: padding, child: child),
+    );
+  }
+}
 
 /// Initials avatar used in workspace headers and the profile page.
 class NeneAvatar extends StatelessWidget {
@@ -25,22 +113,59 @@ class NeneAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: const BoxDecoration(
-        color: NeneColors.apricotSoft,
+        color: NeneColors.surfaceSubtle,
         shape: BoxShape.circle,
       ),
       child: Text(
         _initials,
         style: TextStyle(
           fontSize: size * .36,
-          fontWeight: FontWeight.w700,
-          color: NeneColors.deep,
+          fontWeight: FontWeight.w500,
+          color: NeneColors.ink,
         ),
       ),
     ),
   );
 }
 
-/// Hero card for the customer's primary account, with a hide-balance toggle.
+/// Displays a backend-formatted amount with a quieter currency suffix.
+class NeneAmount extends StatelessWidget {
+  const NeneAmount(
+    this.label, {
+    super.key,
+    required this.currency,
+    required this.style,
+  });
+
+  final String label;
+  final String currency;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final suffix = ' $currency';
+    return Text.rich(
+      label.endsWith(suffix)
+          ? TextSpan(
+              text: label.substring(0, label.length - suffix.length),
+              children: [
+                TextSpan(
+                  text: suffix,
+                  style: TextStyle(
+                    fontSize: (style.fontSize ?? 24) * .58,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0,
+                  ),
+                ),
+              ],
+            )
+          : TextSpan(text: label),
+      style: style,
+    );
+  }
+}
+
+/// Primary account balance and its visibility control.
 class BalanceCard extends StatelessWidget {
   const BalanceCard({
     super.key,
@@ -55,236 +180,157 @@ class BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const onCard = Colors.white;
-    final muted = Colors.white.withValues(alpha: .78);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(22, 20, 14, 18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [NeneColors.action, NeneColors.deep],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: NeneColors.deep.withValues(alpha: .18),
-            blurRadius: 18,
-            spreadRadius: -6,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Material(
+      color: NeneColors.brandDeep,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: CustomPaint(
+        painter: const _PocketOutline(),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 12, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Text(
-                  account.typeLabel,
-                  style: const TextStyle(
-                    color: onCard,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.tr('Available balance'),
+                      style: const TextStyle(
+                        color: NeneColors.brandTint,
+                        fontWeight: FontWeight.w400,
+                        fontSize: 14,
+                      ),
+                    ),
                   ),
-                ),
+                  IconButton(
+                    tooltip: hidden
+                        ? context.tr('Show balance')
+                        : context.tr('Hide balance'),
+                    onPressed: onToggleHidden,
+                    color: NeneColors.brandTint,
+                    focusColor: Colors.white24,
+                    hoverColor: Colors.white12,
+                    iconSize: 21,
+                    icon: Icon(
+                      hidden
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
+                ],
               ),
-              _StatusPill(account.status),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Text('Available balance', style: TextStyle(color: muted)),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
                 child: Semantics(
-                  label: hidden ? 'Balance hidden' : null,
-                  child: Text(
-                    hidden ? '•••••• VND' : account.balanceLabel,
-                    style: const TextStyle(
-                      color: onCard,
-                      fontSize: 30,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.5,
-                      fontFeatures: neneTabularFigures,
+                  label: hidden ? context.tr('Balance hidden') : null,
+                  excludeSemantics: hidden,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: NeneAmount(
+                      hidden
+                          ? '•••••• ${account.currency}'
+                          : account.balanceLabel,
+                      currency: account.currency,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 38,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -1,
+                        height: 1.12,
+                        fontFeatures: neneTabularFigures,
+                      ),
                     ),
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: hidden ? 'Show balance' : 'Hide balance',
-                onPressed: onToggleHidden,
-                color: onCard,
-                icon: Icon(
-                  hidden
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  account.accountNumber,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: muted,
-                    letterSpacing: 1.2,
-                    fontFeatures: neneTabularFigures,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Copy account number',
-                visualDensity: VisualDensity.compact,
-                color: muted,
-                iconSize: 18,
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: account.accountNumber));
-                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    const SnackBar(content: Text('Account number copied')),
-                  );
-                },
-                icon: const Icon(Icons.copy_rounded),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill(this.status);
-  final String status;
+/// Cropped outlines of the pocket and insert along the card edge.
+class _PocketOutline extends CustomPainter {
+  const _PocketOutline();
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(99),
-    ),
-    child: Text(
-      status == 'active' ? 'Active' : status,
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
-}
-
-/// One tile of the home quick-action grid.
-class QuickAction extends StatelessWidget {
-  const QuickAction({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    enabled: onTap != null,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: onTap == null ? NeneColors.line : NeneColors.pale,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(
-                icon,
-                color: onTap == null ? NeneColors.muted : NeneColors.action,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                height: 1.2,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// Four-column grid that keeps quick actions aligned on any phone width.
-class QuickActionGrid extends StatelessWidget {
-  const QuickActionGrid({super.key, required this.actions});
-  final List<QuickAction> actions;
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final extent = (size.width * .35).clamp(0.0, 136.0);
+    final scale = extent / 320;
+    final back = Path()
+      ..moveTo(8, 92)
+      ..quadraticBezierTo(8, 68, 34, 61)
+      ..lineTo(239, 7)
+      ..quadraticBezierTo(278, -3, 278, 39)
+      ..lineTo(278, 78);
+    final front = Path()
+      ..moveTo(4, 267)
+      ..lineTo(4, 120)
+      ..quadraticBezierTo(4, 102, 25, 107)
+      ..cubicTo(98, 115, 173, 156, 302, 159)
+      ..quadraticBezierTo(320, 159, 320, 181)
+      ..lineTo(320, 267);
+    final insert = Path()
+      ..moveTo(168, 125)
+      ..lineTo(282, 86)
+      ..quadraticBezierTo(306, 78, 306, 102)
+      ..lineTo(306, 145);
+    final outline = Paint()
+      ..color = NeneColors.brandTint.withValues(alpha: .24)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.1 / scale;
+    canvas.save();
+    canvas.translate(size.width - extent + 9, size.height * .41);
+    canvas.scale(scale);
+    canvas.drawPath(back, outline);
+    canvas.drawPath(front, outline);
+    outline.color = NeneColors.brandApricot.withValues(alpha: .47);
+    canvas.drawPath(insert, outline);
+    canvas.restore();
+  }
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: NeneColors.line),
-    ),
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth / 4;
-        return Wrap(
-          children: [
-            for (final action in actions) SizedBox(width: width, child: action),
-          ],
-        );
-      },
-    ),
-  );
+  bool shouldRepaint(_PocketOutline oldDelegate) => false;
 }
 
-/// Section title with an optional trailing action, e.g. "Your accounts".
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.text, {super.key, this.trailing});
   final String text;
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 8, bottom: 12),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-        ),
-        ?trailing,
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final heading = Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(color: NeneColors.muted),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 10),
+      child: trailing == null
+          ? heading
+          : Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 4,
+              children: [heading, trailing!],
+            ),
+    );
+  }
 }
 
-/// Tappable callout for important but secondary tasks.
+/// A short, contextual note or link.
 class NeneBanner extends StatelessWidget {
   const NeneBanner({
     super.key,
@@ -300,129 +346,98 @@ class NeneBanner extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: NeneColors.apricotSoft,
-    borderRadius: BorderRadius.circular(18),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Icon(icon, color: NeneColors.deep),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    body,
-                    style: const TextStyle(
-                      color: NeneColors.muted,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (onTap != null)
-              const Icon(Icons.chevron_right, color: NeneColors.muted),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// Large tappable row for a primary workspace task (officer dashboard).
-class ActionTile extends StatelessWidget {
-  const ActionTile({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.onTap,
-    this.emphasized = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final VoidCallback onTap;
-  final bool emphasized;
-
-  @override
   Widget build(BuildContext context) {
-    final foreground = emphasized ? Colors.white : NeneColors.ink;
+    final linked = onTap != null;
     return Material(
-      color: emphasized ? NeneColors.action : Colors.white,
+      color: linked ? NeneColors.surface : NeneColors.surfaceSubtle,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: emphasized
-            ? BorderSide.none
-            : const BorderSide(color: NeneColors.line),
+        borderRadius: BorderRadius.circular(12),
+        side: linked
+            ? const BorderSide(color: NeneColors.line)
+            : BorderSide.none,
       ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Row(
+            crossAxisAlignment: linked
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: emphasized
-                      ? Colors.white.withValues(alpha: .16)
-                      : NeneColors.pale,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  icon,
-                  color: emphasized ? Colors.white : NeneColors.action,
-                ),
-              ),
-              const SizedBox(width: 14),
+              Icon(icon, size: 20, color: NeneColors.ink),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
-                      style: TextStyle(
-                        color: foreground,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      body,
-                      style: TextStyle(
-                        color: emphasized
-                            ? Colors.white.withValues(alpha: .82)
-                            : NeneColors.muted,
-                        fontSize: 13,
-                      ),
-                    ),
+                    Text(body, style: Theme.of(context).textTheme.bodySmall),
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right,
-                color: emphasized ? Colors.white : NeneColors.muted,
-              ),
+              if (linked)
+                const Icon(Icons.chevron_right, color: NeneColors.muted),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// One row of a grouped officer task list.
+class ActionTile extends StatelessWidget {
+  const ActionTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.body,
+    this.emphasized = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? body;
+  final VoidCallback? onTap;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    leading: SizedBox.square(
+      dimension: 40,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: emphasized ? NeneColors.ink : NeneColors.surfaceSubtle,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(
+          icon,
+          size: 21,
+          color: emphasized ? Colors.white : NeneColors.ink,
+        ),
+      ),
+    ),
+    title: Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        color: onTap == null ? NeneColors.muted : NeneColors.ink,
+      ),
+    ),
+    subtitle: body == null
+        ? null
+        : Text(body!, style: Theme.of(context).textTheme.bodySmall),
+    trailing: onTap == null
+        ? null
+        : const Icon(Icons.chevron_right, color: NeneColors.muted),
+    enabled: onTap != null,
+    onTap: onTap,
+  );
 }

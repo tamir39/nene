@@ -323,6 +323,14 @@ void main() {
       settle: false,
     );
     await _shoot(tester, 'auth-loading', settle: false);
+    await tester.pump(const Duration(milliseconds: 900));
+    await _shoot(tester, 'auth-loading-motion', settle: false);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpAndSettle();
+    await _shoot(tester, 'auth-loading-reduced-motion');
   });
 
   testWidgets('capture unconfigured build', (tester) async {

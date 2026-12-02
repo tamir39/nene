@@ -219,7 +219,11 @@ void main() {
     await _top(tester);
     await _shoot(tester, 'payments-review');
     await tester.enterText(find.byType(TextField), '123456');
-    await _tap(tester, find.text('Confirm sandbox checkout'));
+    final confirm = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Confirm test payment'),
+    );
+    expect(confirm.style?.backgroundColor?.resolve({}), NeneColors.transaction);
+    await _tap(tester, find.text('Confirm test payment'));
     await _top(tester);
     await _shoot(tester, 'payments-status-pending', height: 1250);
     await _tap(tester, find.text('Check payment status'));

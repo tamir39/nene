@@ -178,7 +178,7 @@ void main() {
       expect(start.onPressed, isNull);
       await tap(
         tester,
-        'I understand this notice and agree to submit an agreed test image.',
+        'I accept this notice and will use an approved test photo.',
       );
       await tap(tester, 'Start reference');
       await tap(tester, 'Take photo');
@@ -206,7 +206,7 @@ void main() {
     await mount(tester);
     await tap(
       tester,
-      'I understand this notice and agree to submit an agreed test image.',
+      'I accept this notice and will use an approved test photo.',
     );
     await tap(tester, 'Start reference');
   }
@@ -305,7 +305,7 @@ void main() {
       await capture(tester, 'officer-review-top-390');
       await tap(
         tester,
-        'I confirm this reference belongs to the selected customer I assisted.',
+        'I’ve checked that the photo belongs to this customer.',
       );
       await tester.ensureVisible(find.text('Accept reference'));
       await capture(tester, 'officer-review-actions-390');
@@ -373,15 +373,14 @@ void main() {
       await tester.enterText(find.byType(TextField), 'New');
       await tap(tester, 'Search customers');
       await tap(tester, 'View customer');
-      await tap(tester, 'Assist / review reference');
+      await tap(tester, 'Review reference photo');
       await tap(
         tester,
-        'I confirm this reference belongs to the selected customer I assisted.',
+        'I’ve checked that the photo belongs to this customer.',
       );
       await tap(tester, 'Accept reference');
-      await tester.tap(find.byTooltip('Sign out'));
-      await tester.pumpAndSettle();
-      expect(find.text('Welcome back'), findsOneWidget);
+      await signOutFromToolbar(tester);
+      expect(find.text('Welcome to Nene'), findsOneWidget);
       expect(find.text('Confirm review decision'), findsNothing);
       expect(find.text('Private reference photo'), findsNothing);
       // NeneApp owns and disposes the session.

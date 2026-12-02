@@ -52,6 +52,7 @@ class SessionController extends ChangeNotifier {
   bool _disposed = false;
   int _revision = 0;
   int _profileRequest = 0;
+  bool get isSigningIn => _signingIn;
   int get generation => _revision;
 
   /// Capture the session before a request, and discard its result after any
@@ -175,6 +176,7 @@ class SessionController extends ChangeNotifier {
       }
     } finally {
       _signingIn = false;
+      _notify();
     }
   }
 

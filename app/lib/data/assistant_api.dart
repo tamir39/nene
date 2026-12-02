@@ -47,13 +47,13 @@ class AssistantAction {
   final String? month;
   String get label => switch (activity) {
     AssistantActivity.history => 'View history · $month',
-    AssistantActivity.transfer => 'Open demo transfer',
-    AssistantActivity.interbankTransfer => 'Open other-bank demo transfer',
-    AssistantActivity.deposit => 'Open demo deposit',
-    AssistantActivity.withdrawal => 'Open demo withdrawal',
-    AssistantActivity.bills => 'Open demo bills',
-    AssistantActivity.phone => 'Open demo phone top-up',
-    AssistantActivity.movieTickets => 'Open demo movie tickets',
+    AssistantActivity.transfer => 'Open transfers',
+    AssistantActivity.interbankTransfer => 'Open other-bank transfers',
+    AssistantActivity.deposit => 'Open deposits',
+    AssistantActivity.withdrawal => 'Open withdrawals',
+    AssistantActivity.bills => 'Open bills',
+    AssistantActivity.phone => 'Open phone top-up',
+    AssistantActivity.movieTickets => 'Open movie tickets',
   };
 }
 

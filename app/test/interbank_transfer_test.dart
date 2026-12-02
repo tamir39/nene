@@ -81,9 +81,9 @@ Future<void> select(WidgetTester tester, String bank, String recipient) async {
 }
 
 Future<void> prepare(WidgetTester tester) async {
-  await select(tester, 'Demo Bank A', 'Demo recipient A · 990000000001');
+  await select(tester, 'Test bank A', 'Test recipient A · 990000000001');
   await tester.enterText(find.byType(TextField), '100000');
-  await fixture.tap(tester, 'Review confirmation');
+  await fixture.tap(tester, 'Review details');
 }
 
 void main() {
@@ -121,6 +121,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(banking.accountsCalls, 1);
+      await chat_fixture.tap(tester, 'Services');
       await chat_fixture.tap(tester, 'Other bank');
       expect(
         tester
@@ -184,21 +185,21 @@ void main() {
         if (req.url.path.endsWith('/confirm')) confirmed = true;
         return fixture.json(posted());
       }, interbank: true);
-      expect(find.text('Other-bank demo transfer'), findsOneWidget);
-      expect(find.text('Recipient Nene account number'), findsNothing);
-      await select(tester, 'Demo Bank B', 'Demo recipient B · 990000000002');
+      expect(find.text('Other-bank transfer'), findsOneWidget);
+      expect(find.text('Nene account number'), findsNothing);
+      await select(tester, 'Test bank B', 'Test recipient B · 990000000002');
       await tester.tap(find.byType(DropdownButtonFormField<String>).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Demo Bank A').last);
+      await tester.tap(find.text('Test bank A').last);
       await tester.pumpAndSettle();
-      expect(find.text('Demo recipient B · 990000000002'), findsNothing);
+      expect(find.text('Test recipient B · 990000000002'), findsNothing);
       await tester.enterText(find.byType(TextField), '100000');
-      await fixture.tap(tester, 'Review confirmation');
-      expect(find.textContaining('Choose a fictional bank'), findsOneWidget);
+      await fixture.tap(tester, 'Review details');
+      expect(find.textContaining('Choose a test bank'), findsOneWidget);
       await prepare(tester);
-      expect(fixture.detail('Fictional bank', 'Demo Bank A'), findsOneWidget);
+      expect(fixture.detail('Test bank', 'Test bank A'), findsOneWidget);
       expect(
-        fixture.detail('Demo recipient', 'Demo recipient A'),
+        fixture.detail('Test recipient', 'Test recipient A'),
         findsOneWidget,
       );
       expect(fixture.detail('To', '990000000001'), findsOneWidget);
@@ -212,9 +213,9 @@ void main() {
       );
       await fixture.captureTransfer(tester, 'interbank-posted');
       await fixture.tap(tester, 'Start another transfer');
-      await fixture.tap(tester, 'Simulated 100,000 VND · demo funds');
+      await fixture.tap(tester, 'Simulated 100,000 VND · test funds');
       expect(
-        fixture.detail('Demo recipient', 'Demo recipient A'),
+        fixture.detail('Test recipient', 'Test recipient A'),
         findsOneWidget,
       );
       expect(find.text('Confirm simulated transfer'), findsNothing);
@@ -244,8 +245,14 @@ void main() {
       await tester.enterText(find.byType(TextField), '123456');
       await fixture.tap(tester, 'Confirm simulated transfer');
       expect(owner.session, isNull);
-      expect(find.textContaining('Simulated delivery recorded.'), findsNothing);
-      expect(find.textContaining('Do not send it again'), findsOneWidget);
+      expect(
+        find.textContaining('No real bank received a payment.'),
+        findsNothing,
+      );
+      expect(
+        find.text('Check recent transfers before sending again.'),
+        findsOneWidget,
+      );
       expect(find.text('Confirm simulated transfer'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
@@ -315,7 +322,7 @@ void main() {
     expect(
       tester
           .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'Review confirmation'),
+            find.widgetWithText(FilledButton, 'Review details'),
           )
           .onPressed,
       isNull,

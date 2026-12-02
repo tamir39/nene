@@ -16,6 +16,7 @@ import 'data/banking_api.dart';
 import 'data/identity_api.dart';
 import 'data/reference_photo_source.dart';
 import 'data/profile_api.dart';
+import 'l10n/nene_language.dart';
 import 'nene_app.dart';
 import 'session_controller.dart';
 
@@ -42,6 +43,7 @@ Future<void> main() async {
     runApp(
       NeneApp(
         controller: controller,
+        languagePreference: NeneLanguagePreference(),
         assistant: AssistantApi(baseUrl: config.apiBaseUrl, client: httpClient),
         branches: BranchesApi(baseUrl: config.apiBaseUrl, client: httpClient),
         history: AccountHistoryApi(

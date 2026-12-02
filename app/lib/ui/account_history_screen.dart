@@ -1,3 +1,5 @@
+import '../l10n/nene_language.dart';
+
 import 'package:flutter/material.dart';
 import '../data/account_history_api.dart';
 import '../data/banking_repository.dart';
@@ -5,7 +7,7 @@ import '../data/user_profile.dart';
 import '../session_controller.dart';
 import 'customer_workspace.dart' show WorkspaceContent;
 import 'nene_brand.dart';
-import 'nene_components.dart' show SectionTitle;
+import 'nene_components.dart';
 
 class AccountHistoryScreen extends StatefulWidget {
   const AccountHistoryScreen({
@@ -73,7 +75,9 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
     final month = more ? _activeMonth : _month.text.trim();
     if (!_monthPattern.hasMatch(month)) {
       setState(() {
-        _message = 'Enter a month from 2000-01 to 2100-12 (YYYY-MM).';
+        _message = context.tr(
+          'Enter a month from 2000-01 to 2100-12 (YYYY-MM).',
+        );
         _failure = _Failure.invalidMonth;
       });
       return;
@@ -106,7 +110,7 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
                 entry.currency != widget.account.currency ||
                 _entries.any((old) => old.id == entry.id),
           )) {
-            throw const FormatException('Invalid history page.');
+            throw FormatException(context.tr('Invalid history page.'));
           }
           _entries.addAll(page.entries);
           _cursor = page.nextCursor;
@@ -117,8 +121,10 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
       if (mounted) {
         setState(() {
           _message = more
-              ? 'Could not load more transactions. Retry, or refresh this month.'
-              : 'Could not load this account’s history. Try again.';
+              ? context.tr(
+                  'Could not load more transactions. Retry, or refresh this month.',
+                )
+              : context.tr('Could not load this account’s history. Try again.');
           _failure = more ? _Failure.more : _Failure.month;
         });
       }
@@ -143,29 +149,28 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
                       ),
                       onPressed: _busy ? null : () => _load(),
                       icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Try again'),
+                      label: Text(context.tr('Try again')),
                     )
                   : null,
             ),
           );
     return WorkspaceContent(
       children: [
-        Text(
-          'Transaction history',
-          style: Theme.of(context).textTheme.headlineSmall,
+        NenePageIntro(
+          title: context.tr('Transaction history'),
+          icon: Icons.receipt_long_outlined,
         ),
-        const SizedBox(height: 12),
-        _AccountStrip(widget.account),
-        const SizedBox(height: 16),
-        _Surface(
-          padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+        NeneSurface(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _AccountStrip(widget.account),
+              const SizedBox(height: 14),
               Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Previous month',
+                  IconButton.filledTonal(
+                    tooltip: context.tr('Previous month'),
                     onPressed: _busy ? null : () => _shift(-1),
                     icon: const Icon(Icons.chevron_left_rounded),
                   ),
@@ -181,50 +186,54 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
                         fontWeight: FontWeight.w700,
                         fontFeatures: neneTabularFigures,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Month (YYYY-MM)',
+                      decoration: InputDecoration(
+                        labelText: context.tr('Month (YYYY-MM)'),
                         floatingLabelAlignment: FloatingLabelAlignment.center,
                       ),
                       onSubmitted: (_) => _load(),
                     ),
                   ),
                   const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: 'Next month',
+                  IconButton.filledTonal(
+                    tooltip: context.tr('Next month'),
                     onPressed: _busy ? null : () => _shift(1),
                     icon: const Icon(Icons.chevron_right_rounded),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: FilledButton(
-                  onPressed: _busy ? null : () => _load(),
-                  child: const Text('Show month'),
-                ),
-              ),
-              TextButton(
-                onPressed: _busy
-                    ? null
-                    : () {
-                        _month.text = _currentMonth();
-                        _load();
-                      },
-                child: const Text('Current month'),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            _month.text = _currentMonth();
+                            _load();
+                          },
+                    child: Text(context.tr('Current month')),
+                  ),
+                  OutlinedButton(
+                    onPressed: _busy ? null : () => _load(),
+                    child: Text(context.tr('Show month')),
+                  ),
+                ],
               ),
             ],
           ),
         ),
         const SizedBox(height: 10),
-        const Row(
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.schedule_rounded, size: 16, color: NeneColors.muted),
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Posted transactions only. Months and times use UTC+07.',
+                context.tr('Posted transactions · Vietnam time (UTC+7)'),
                 style: TextStyle(color: NeneColors.muted, fontSize: 12.5),
               ),
             ),
@@ -236,8 +245,8 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
           child: _busy
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(99),
-                  child: const LinearProgressIndicator(
-                    semanticsLabel: 'Loading transaction history',
+                  child: LinearProgressIndicator(
+                    semanticsLabel: context.tr('Loading transaction history'),
                   ),
                 )
               : null,
@@ -248,21 +257,24 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
         ],
         if (_loaded) ...[
           const SizedBox(height: 16),
-          SectionTitle('History for $_activeMonth'),
+          SectionTitle(
+            context.tr('History for {month}', {'month': _activeMonth}),
+          ),
           if (_entries.isEmpty)
-            _Surface(
+            NeneSurface(
+              tone: NeneSurfaceTone.subtle,
               padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
               child: Column(
                 children: [
                   const _Badge(
                     Icons.receipt_long_outlined,
-                    background: NeneColors.pale,
-                    foreground: NeneColors.action,
+                    background: NeneColors.surfaceSubtle,
+                    foreground: NeneColors.ink,
                     size: 56,
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'No posted transactions in this month. Opening an account does not create a deposit or repayment.',
+                  Text(
+                    context.tr('No posted transactions this month.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: NeneColors.muted),
                   ),
@@ -270,23 +282,13 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
                   TextButton.icon(
                     onPressed: _busy ? null : () => _shift(-1),
                     icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                    label: const Text('View previous month'),
+                    label: Text(context.tr('View previous month')),
                   ),
                 ],
               ),
             )
           else
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  for (final (index, entry) in _entries.indexed) ...[
-                    if (index > 0) const Divider(indent: 68),
-                    _EntryRow(entry, account: widget.account),
-                  ],
-                ],
-              ),
-            ),
+            _Statement(entries: _entries, account: widget.account),
           if (message != null && _failure == _Failure.more) ...[
             const SizedBox(height: 12),
             message,
@@ -301,30 +303,13 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.expand_more_rounded),
-              label: const Text('Load more'),
+              label: Text(context.tr('Load more')),
             ),
           ],
         ],
       ],
     );
   }
-}
-
-class _Surface extends StatelessWidget {
-  const _Surface({required this.child, required this.padding});
-  final Widget child;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: NeneColors.line),
-    ),
-    child: child,
-  );
 }
 
 class _Badge extends StatelessWidget {
@@ -362,8 +347,12 @@ class _AccountStrip extends StatelessWidget {
   final BankAccount account;
 
   @override
-  Widget build(BuildContext context) => _Surface(
-    padding: const EdgeInsets.all(16),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: NeneColors.surfaceSubtle,
+      borderRadius: BorderRadius.circular(14),
+    ),
     child: Row(
       children: [
         _Badge(
@@ -372,8 +361,8 @@ class _AccountStrip extends StatelessWidget {
             'mortgage' => Icons.home_work_outlined,
             _ => Icons.account_balance_wallet_outlined,
           },
-          background: NeneColors.pale,
-          foreground: NeneColors.action,
+          background: Colors.white,
+          foreground: NeneColors.ink,
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -381,10 +370,10 @@ class _AccountStrip extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                account.typeLabel,
+                context.tr(account.typeLabel),
                 style: const TextStyle(
                   fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
               Text(
@@ -404,15 +393,15 @@ class _AccountStrip extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: NeneColors.apricotSoft,
+                    color: NeneColors.surfaceSubtle,
                     borderRadius: BorderRadius.circular(99),
                   ),
-                  child: const Text(
-                    'Synthetic demo account',
+                  child: Text(
+                    context.tr('Test account'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: NeneColors.deep,
+                      color: NeneColors.ink,
                     ),
                   ),
                 ),
@@ -437,7 +426,7 @@ class _Alert extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.fromLTRB(14, 14, 14, action == null ? 14 : 4),
     decoration: BoxDecoration(
-      color: const Color(0xFFFBEAEA),
+      color: NeneColors.errorSurface,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Row(
@@ -466,94 +455,141 @@ class _Alert extends StatelessWidget {
   );
 }
 
-/// One statement line: direction icon, description, time, reference and a
-/// signed amount (money in is green, money out stays ink).
+DateTime _vietnamTime(HistoryEntry entry) =>
+    entry.postedAt.add(const Duration(hours: 7));
+
+class _Statement extends StatelessWidget {
+  const _Statement({required this.entries, required this.account});
+
+  final List<HistoryEntry> entries;
+  final BankAccount account;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = <DateTime, List<HistoryEntry>>{};
+    for (final entry in entries) {
+      final time = _vietnamTime(entry);
+      final day = DateTime.utc(time.year, time.month, time.day);
+      (days[day] ??= []).add(entry);
+    }
+    final dates = MaterialLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final day in days.entries) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+            child: Semantics(
+              header: true,
+              child: Text(
+                dates.formatFullDate(day.key),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(color: NeneColors.ink),
+              ),
+            ),
+          ),
+          NeneSurface(
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, entry) in day.value.indexed) ...[
+                  if (index > 0) const Divider(indent: 66, endIndent: 14),
+                  _EntryRow(entry, key: ValueKey(entry.id), account: account),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
+/// One statement line with a signed amount and on-demand reference details.
 class _EntryRow extends StatelessWidget {
-  const _EntryRow(this.entry, {required this.account});
+  const _EntryRow(this.entry, {super.key, required this.account});
   final HistoryEntry entry;
   final BankAccount account;
 
   @override
   Widget build(BuildContext context) {
     final credit = entry.direction == 'credit';
+    final time = TimeOfDay.fromDateTime(_vietnamTime(entry));
+    final clock = MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(time, alwaysUse24HourFormat: true);
     const small = TextStyle(color: NeneColors.muted, fontSize: 12.5);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final title = Text(
+      context.tr(
+        entry.kind == 'interbank_transfer'
+            ? 'Other-bank transfer'
+            : entry.kindLabel,
+      ),
+      style: Theme.of(context).textTheme.titleMedium,
+    );
+    final amountLabel =
+        '${credit ? '+' : '−'}${account.amountLabel(entry.amountMinor)}';
+    final amountStyle = TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+      color: NeneColors.ink,
+      fontFeatures: neneTabularFigures,
+    );
+    return ExpansionTile(
+      shape: const Border(),
+      collapsedShape: const Border(),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      leading: _Badge(
+        credit ? Icons.south_west_rounded : Icons.north_east_rounded,
+        background: NeneColors.surfaceSubtle,
+        foreground: NeneColors.ink,
+        size: 40,
+        semanticLabel: context.tr(credit ? 'Money in' : 'Money out'),
+      ),
+      title: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        spacing: 10,
+        overflowSpacing: 3,
         children: [
-          _Badge(
-            credit ? Icons.south_west_rounded : Icons.north_east_rounded,
-            background: credit ? const Color(0xFFE3F3EA) : NeneColors.pale,
-            foreground: credit ? NeneColors.positive : NeneColors.action,
-            size: 40,
-            semanticLabel: credit ? 'Money in' : 'Money out',
+          title,
+          NeneAmount(
+            amountLabel,
+            currency: account.currency,
+            style: amountStyle,
           ),
-          const SizedBox(width: 12),
-          Expanded(
+        ],
+      ),
+      subtitle: Text(
+        '$clock · ${context.tr('Posted')}',
+        style: small.copyWith(fontFeatures: neneTabularFigures),
+      ),
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: NeneColors.surfaceSubtle,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // The amount keeps its natural width but never squeezes the
-                // description below 40%, so large text wraps instead of
-                // overflowing.
-                LayoutBuilder(
-                  builder: (context, constraints) => Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          entry.kindLabel,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: constraints.maxWidth * .6,
-                        ),
-                        child: Text(
-                          '${credit ? '+' : '−'}${account.amountLabel(entry.amountMinor)}',
-                          textAlign: TextAlign.end,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: credit
-                                ? NeneColors.positive
-                                : NeneColors.ink,
-                            fontFeatures: neneTabularFigures,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${entry.timeLabel} · Posted',
-                  style: small.copyWith(fontFeatures: neneTabularFigures),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Transaction reference',
-                  style: small.copyWith(fontSize: 11.5),
-                ),
+                Text(context.tr('Transaction reference'), style: small),
+                const SizedBox(height: 4),
                 SelectableText(
                   entry.reference,
-                  style: small.copyWith(
-                    fontSize: 12,
-                    color: NeneColors.ink,
-                    fontFeatures: neneTabularFigures,
-                  ),
+                  style: const TextStyle(fontFeatures: neneTabularFigures),
                 ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

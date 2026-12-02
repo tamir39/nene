@@ -8,6 +8,14 @@ import 'session_owner.dart';
 
 enum CashOperation { deposit, withdrawal }
 
+const _confirmationRequestTimeout = Duration(seconds: 45);
+const _confirmationHandoffTimeout = Duration(seconds: 60);
+
+/// The confirmation endpoint refused to verify another authenticator code.
+class ConfirmationRateLimited extends SessionMutationRejected {
+  const ConfirmationRateLimited();
+}
+
 class ConfirmationApi {
   ConfirmationApi(
     this.security, {
@@ -58,7 +66,14 @@ class ConfirmationApi {
           }
           return http.Response.bytes(bytes, response.statusCode);
         })
-        .timeout(const Duration(seconds: 15));
+        .timeout(
+          path == 'confirm'
+              ? _confirmationRequestTimeout
+              : const Duration(seconds: 15),
+        );
+    if (path == 'confirm' && response.statusCode == 429) {
+      throw const ConfirmationRateLimited();
+    }
     if ([400, 429].contains(response.statusCode)) {
       throw const SessionMutationRejected();
     }
@@ -241,6 +256,7 @@ class ConfirmationApi {
             ),
           );
         },
+        timeout: _confirmationHandoffTimeout,
       );
     } on SessionMutationRejected {
       // The session owner reports every authoritative rejection the same way.

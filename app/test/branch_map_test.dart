@@ -204,12 +204,12 @@ void main() {
         }),
       );
       expect(location.calls, 0);
-      expect(find.textContaining('fictional Nene offices'), findsOneWidget);
+      expect(find.textContaining('sample offices'), findsOneWidget);
       await tap(tester, 'Use my location');
       expect(find.text('Location permission is blocked.'), findsOneWidget);
       expect(routeCalls, 0);
-      await tap(tester, 'Use TDTU demo starting point');
-      expect(find.text('Starting from: TDTU demo point'), findsOneWidget);
+      await tap(tester, 'Start at TDTU');
+      expect(find.text('Starting at TDTU'), findsOneWidget);
       await tap(tester, 'Walking route to nearest');
       expect(routeCalls, 1);
       expect(find.textContaining('220 m'), findsOneWidget);
@@ -231,7 +231,7 @@ void main() {
     );
     await tap(tester, 'Use my location');
     expect(find.text('Starting from: your location'), findsOneWidget);
-    expect(find.textContaining('No demo offices within 5 km'), findsOneWidget);
+    expect(find.textContaining('No offices within 5 km'), findsOneWidget);
     expect(find.text('Walking route to nearest'), findsNothing);
   });
   testWidgets(
@@ -244,7 +244,7 @@ void main() {
           (req) async => req.method == 'POST' ? json({}, 503) : json(catalog),
         ),
       );
-      await tap(tester, 'Use TDTU demo starting point');
+      await tap(tester, 'Start at TDTU');
       await tap(tester, 'Walking route to nearest');
       expect(find.textContaining('Walking route unavailable'), findsOneWidget);
       expect(find.byType(PolylineLayer), findsNothing);

@@ -411,7 +411,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'deposit');
     await tester.tap(find.byTooltip('Send message'));
     await tester.pumpAndSettle();
-    await _tap(tester, 'Open demo deposit');
+    await _tap(tester, 'Open deposits');
     await _shoot(tester, 'officer-assistant-accounts');
   });
 }

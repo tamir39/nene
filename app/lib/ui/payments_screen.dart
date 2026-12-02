@@ -1,3 +1,5 @@
+import '../l10n/nene_language.dart';
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,7 +8,14 @@ import '../data/payments_api.dart';
 import '../data/session_owner.dart';
 import 'customer_workspace.dart' show WorkspaceContent;
 import 'nene_brand.dart';
-import 'nene_components.dart' show NeneBanner, SectionTitle;
+import 'nene_components.dart'
+    show
+        NeneAmount,
+        NeneBanner,
+        NenePageIntro,
+        NeneSurface,
+        NeneSurfaceTone,
+        SectionTitle;
 import 'smart_otp_button.dart';
 
 class PaymentsScreen extends StatefulWidget {
@@ -91,8 +100,12 @@ class _PaymentsScreenState extends State<PaymentsScreen>
         setState(() {
           if (confirming) _status = const PaymentStatus(state: 'rejected');
           _error = confirming
-              ? 'Confirmation was not accepted. Check status before a new review, and use a fresh authenticator code. After too many attempts, wait 15 minutes.'
-              : 'This request is unavailable. Check recent payments first: an unfinished checkout or an already paid demo bill cannot be started again. Checkout also needs an accepted, unexpired reference photo and a ready authenticator.';
+              ? context.tr(
+                  'Confirmation was not accepted. Check status before a new review, and use a fresh authenticator code. After too many attempts, wait 15 minutes.',
+                )
+              : context.tr(
+                  'Check recent payments first. A pending checkout or paid bill can’t be repeated. You also need an active authenticator and a current, accepted reference photo.',
+                );
         });
       }
     } catch (_) {
@@ -100,8 +113,12 @@ class _PaymentsScreenState extends State<PaymentsScreen>
         setState(() {
           if (confirming) _status = const PaymentStatus(state: 'unknown');
           _error = confirming
-              ? 'Confirmation outcome is uncertain. Sign in again and check recent payments before starting another checkout. Do not repeat this code.'
-              : 'Payments could not be loaded. Try again, or sign in again if your session has ended.';
+              ? context.tr(
+                  'Confirmation outcome is uncertain. Sign in again and check recent payments before starting another checkout. Do not repeat this code.',
+                )
+              : context.tr(
+                  'Payments could not be loaded. Try again, or sign in again if your session has ended.',
+                );
         });
       }
     } finally {
@@ -151,7 +168,9 @@ class _PaymentsScreenState extends State<PaymentsScreen>
     final code = _code.text.trim();
     _code.clear();
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      setState(() => _error = 'Enter a six-digit authenticator code.');
+      setState(
+        () => _error = context.tr('Enter a six-digit authenticator code.'),
+      );
       return;
     }
     if (!review.expiresAt.isAfter(DateTime.now())) {
@@ -195,8 +214,9 @@ class _PaymentsScreenState extends State<PaymentsScreen>
     }
     if (!order.expiresAt.isAfter(DateTime.now())) {
       setState(
-        () => _error =
-            'This checkout link has expired. Check payment status before starting another.',
+        () => _error = context.tr(
+          'This checkout link expired. Check status before you try again.',
+        ),
       );
       return;
     }
@@ -213,15 +233,17 @@ class _PaymentsScreenState extends State<PaymentsScreen>
               ));
       if (!opened && mounted) {
         setState(
-          () => _error =
-              'The sandbox window could not open. Allow the new tab and try Open VNPay sandbox again.',
+          () => _error = context.tr(
+            'Couldn’t open VNPay. Allow the new tab and try again.',
+          ),
         );
       }
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error =
-              'The sandbox window could not open. Check payment status before trying again.',
+          () => _error = context.tr(
+            'Couldn’t open VNPay. Check status before trying again.',
+          ),
         );
       }
     }
@@ -260,36 +282,37 @@ class _PaymentsScreenState extends State<PaymentsScreen>
 
   @override
   Widget build(BuildContext context) => WorkspaceContent(
+    key: ValueKey(
+      _status != null
+          ? 'payment-status'
+          : _review != null
+          ? 'payment-review'
+          : _preview != null
+          ? 'payment-preview'
+          : 'payment-catalog',
+    ),
     children: [
-      Text(
-        widget.movies ? 'Movie tickets demo' : 'Bills & phone demo',
-        style: Theme.of(context).textTheme.headlineMedium,
-      ),
-      const SizedBox(height: 16),
-      NeneBanner(
-        icon: widget.movies
-            ? Icons.local_movies_outlined
-            : Icons.science_outlined,
-        title: widget.movies
-            ? 'Fictional cinema · sandbox only'
-            : 'Fictional services · sandbox only',
-        body: widget.movies
-            ? 'Explore two fictional one-ticket offers. No real showing, seat reservation or admission is provided. Your Nene balance is unchanged.'
-            : 'Try electricity, water and phone checkout with test data. No real bill is settled, no phone credit is delivered and your Nene balance is unchanged.',
-      ),
-      // Reserved height keeps the page from jumping while requests run.
-      SizedBox(
-        height: 20,
-        child: _busy
-            ? const Center(
-                child: LinearProgressIndicator(
-                  semanticsLabel: 'Loading payments',
-                  minHeight: 4,
-                  borderRadius: BorderRadius.all(Radius.circular(99)),
-                ),
-              )
-            : null,
-      ),
+      if (_status == null && _review == null && _preview == null) ...[
+        NenePageIntro(
+          title: widget.movies
+              ? context.tr('Movie tickets')
+              : context.tr('Bills and top-ups'),
+          icon: widget.movies
+              ? Icons.local_movies_outlined
+              : Icons.receipt_long_outlined,
+          description: widget.movies
+              ? context.tr('Test payments · No tickets or seats')
+              : context.tr('Test payment · No charge'),
+        ),
+        const SizedBox(height: 16),
+      ],
+      if (_busy) ...[
+        LinearProgressIndicator(
+          semanticsLabel: context.tr('Loading payments'),
+          borderRadius: const BorderRadius.all(Radius.circular(99)),
+        ),
+        const SizedBox(height: 12),
+      ],
       if (_error != null) ...[_Alert(_error!), const SizedBox(height: 16)],
       if (_status != null)
         ..._statusView(context)
@@ -321,34 +344,57 @@ class _PaymentsScreenState extends State<PaymentsScreen>
     }
     return [
       if (config != null && !config.enabled) ...[
-        const _InfoCard(
+        _InfoCard(
           icon: Icons.hourglass_top_rounded,
-          title: 'Sandbox setup pending',
-          text:
-              'The demo catalog is ready. Checkout stays disabled until the project team configures VNPay sandbox credentials and a verified callback address.',
+          title: context.tr('Checkout unavailable'),
+          text: context.tr(
+            'You can browse offers while checkout is unavailable.',
+          ),
         ),
         const SizedBox(height: 24),
       ],
       if (config != null && config.enabled) ...[
-        const _HowItWorks(),
-        const SizedBox(height: 24),
+        _Note(
+          icon: Icons.lock_outline_rounded,
+          text: context.tr(
+            'Use VNPay test details, an authenticator code and an approved reference photo.',
+          ),
+        ),
+        const SizedBox(height: 16),
       ],
       if (config != null) ...[
-        SectionTitle(widget.movies ? 'Ticket offers' : 'Choose a service'),
+        SectionTitle(
+          widget.movies
+              ? context.tr('Ticket offers')
+              : context.tr('Choose a service'),
+        ),
         if (!widget.movies && picker.length > 1) ...[
-          Row(
-            children: [
-              for (final (index, service) in picker.indexed) ...[
-                if (index > 0) const SizedBox(width: 10),
-                Expanded(
-                  child: _ServiceTile(
-                    service: service,
-                    selected: _focus == service.id,
-                    onTap: () => _focusService(service.id),
-                  ),
-                ),
-              ],
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = 10.0;
+              final scaled = MediaQuery.textScalerOf(context).scale(110);
+              final tileWidth =
+                  (constraints.maxWidth - gap * (picker.length - 1)) /
+                  picker.length;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final service in picker)
+                    SizedBox(
+                      width: tileWidth >= scaled
+                          ? tileWidth
+                          : constraints.maxWidth,
+                      child: _ServiceTile(
+                        service: service,
+                        selected: _focus == service.id,
+                        onTap: () => _focusService(service.id),
+                        compact: tileWidth < scaled,
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 16),
         ],
@@ -357,8 +403,8 @@ class _PaymentsScreenState extends State<PaymentsScreen>
             icon: widget.movies
                 ? Icons.local_movies_outlined
                 : Icons.receipt_long_outlined,
-            title: 'No demo offers right now',
-            text: 'Refresh to load the sandbox catalog again.',
+            title: context.tr('No offers available'),
+            text: context.tr('Refresh to check for offers.'),
           ),
         for (final service in services) ...[
           _OfferCard(
@@ -377,32 +423,24 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                         : _prepare(service),
               child: Text(
                 widget.movies
-                    ? 'View ticket details'
-                    : 'Review ${service.id == 'phone' ? 'phone top-up' : '${service.id} bill'}',
+                    ? context.tr('View ticket details')
+                    : context.tr(
+                        'Review ${service.id == 'phone' ? 'phone top-up' : '${service.id} bill'}',
+                      ),
               ),
             ),
           ),
           const SizedBox(height: 12),
         ],
         const SizedBox(height: 12),
-        SectionTitle(
-          widget.movies
-              ? 'Recent movie sandbox payments'
-              : 'Recent sandbox payments',
-          trailing: recent.isEmpty
-              ? null
-              : const Text(
-                  'Tap to check status',
-                  style: TextStyle(color: NeneColors.muted, fontSize: 12),
-                ),
-        ),
+        SectionTitle(context.tr('Recent payments')),
         if (recent.isEmpty && !_busy)
           _EmptyState(
             icon: Icons.history_rounded,
-            title: 'No sandbox payments yet.',
+            title: context.tr('No recent payments'),
             text: widget.movies
-                ? 'Ticket checkouts you start appear here with their status.'
-                : 'Checkouts you start appear here with their status.',
+                ? context.tr('Your ticket payments will appear here.')
+                : context.tr('Your payments will appear here.'),
           )
         else if (recent.isNotEmpty)
           Card(
@@ -425,7 +463,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
         child: TextButton.icon(
           onPressed: _busy ? null : () => _run(_load),
           icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Refresh services & payments'),
+          label: Text(context.tr('Refresh services & payments')),
         ),
       ),
     ];
@@ -442,46 +480,43 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   List<Widget> _previewView(BuildContext context) {
     final preview = _preview!;
     return [
-      Text('Ticket details', style: Theme.of(context).textTheme.titleLarge),
+      NenePageIntro(
+        title: context.tr('Ticket details'),
+        icon: Icons.confirmation_number_outlined,
+      ),
       const SizedBox(height: 16),
       _Summary(
         service: preview.service,
-        rows: [
-          const _Row('Tickets', '1 fictional ticket'),
-          _Row(
-            'Price',
-            '${_money(preview.service.amountMinor)} VND',
-            emphasized: true,
-          ),
-          ..._checkoutRows,
-        ],
+        rows: [_Row(context.tr('Tickets'), '1 test ticket'), ..._checkoutRows],
       ),
       const SizedBox(height: 16),
-      const NeneBanner(
+      NeneBanner(
         icon: Icons.visibility_outlined,
-        title: 'Preview only',
-        body:
-            'Viewing these details creates no order and reserves no ticket or seat. The offer contains one fictional ticket.',
+        title: context.tr('Preview only'),
+        body: context.tr('This preview creates no order or seat reservation.'),
       ),
       const SizedBox(height: 16),
       if (!preview.checkoutAvailable)
-        const _Note(
+        _Note(
           icon: Icons.hourglass_top_rounded,
-          text:
-              'Sandbox checkout is not configured yet. You can explore the offers; no payment can be started.',
+          text: context.tr(
+            'You can browse offers. Test checkout isn’t ready yet.',
+          ),
         )
       else if (_blocked(preview.service))
-        const _Note(
+        _Note(
           icon: Icons.schedule_rounded,
           warning: true,
-          text:
-              'An existing checkout is still pending. Return to recent payments and check its status before starting another.',
+          text: context.tr(
+            'A checkout is pending. Check it in Recent payments first.',
+          ),
         )
       else
-        const _Note(
+        _Note(
           icon: Icons.lock_outline_rounded,
-          text:
-              'Continue to review the exact offer and authorize sandbox checkout with your authenticator. No real ticket will be issued.',
+          text: context.tr(
+            'Review the details and approve the test payment with your authenticator.',
+          ),
         ),
       const SizedBox(height: 20),
       FilledButton(
@@ -489,12 +524,12 @@ class _PaymentsScreenState extends State<PaymentsScreen>
             _busy || !preview.checkoutAvailable || _blocked(preview.service)
             ? null
             : () => _prepare(preview.service),
-        child: const Text('Continue to secure checkout'),
+        child: Text(context.tr('Continue to secure checkout')),
       ),
       const SizedBox(height: 4),
       TextButton(
         onPressed: _busy ? null : _catalog,
-        child: const Text('Back to movie offers'),
+        child: Text(context.tr('Back to movie offers')),
       ),
     ];
   }
@@ -502,107 +537,105 @@ class _PaymentsScreenState extends State<PaymentsScreen>
   List<Widget> _reviewView(BuildContext context) {
     final review = _review!;
     return [
-      Text(
-        'Review sandbox checkout',
-        style: Theme.of(context).textTheme.titleLarge,
+      NenePageIntro(
+        title: context.tr('Review payment'),
+        icon: Icons.receipt_long_outlined,
+        description: context.tr('Test payment · No charge'),
       ),
       const SizedBox(height: 16),
-      _Summary(
-        service: review.service,
-        rows: [
-          _Row(
-            review.service.isMovie ? 'Price' : 'Amount',
-            '${_money(review.service.amountMinor)} VND',
-            emphasized: true,
-          ),
-          ..._checkoutRows,
-        ],
-      ),
+      _Summary(service: review.service, rows: _checkoutRows),
       const SizedBox(height: 16),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const _IconBox(Icons.lock_outline_rounded),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Confirm with your authenticator',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+      NeneSurface(
+        tone: NeneSurfaceTone.subtle,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const _IconBox(Icons.lock_outline_rounded),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    context.tr('Confirm with your authenticator'),
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Your authenticator authorizes this exact service and amount. VNPay test-bank verification is a separate step.',
-                style: TextStyle(color: NeneColors.muted, fontSize: 13.5),
-              ),
-              if (_expired) ...[
-                const SizedBox(height: 16),
-                const _Note(
-                  icon: Icons.timer_off_outlined,
-                  warning: true,
-                  text:
-                      'This review expired. Return to services for a fresh review.',
-                ),
-              ] else if (!_attempted) ...[
-                const SizedBox(height: 18),
-                TextField(
-                  controller: _code,
-                  enabled: !_busy && !_hidden,
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  maxLength: 6,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 10,
-                    fontFeatures: neneTabularFigures,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Authenticator code',
-                    helperText: 'Six digits from your authenticator app',
-                    counterText: '',
-                  ),
-                  onSubmitted: (_) {
-                    if (!_busy) unawaited(_confirm());
-                  },
-                ),
-                SmartOtpButton(
-                  api: widget.api.security,
-                  enabled: !_busy && !_hidden,
-                  onCode: (code) {
-                    if (!mounted) return;
-                    _code.text = code;
-                    unawaited(_confirm());
-                  },
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              context.tr(
+                'Your authenticator authorizes this exact service and amount. VNPay test-bank verification is a separate step.',
+              ),
+              style: TextStyle(color: NeneColors.muted, fontSize: 13.5),
+            ),
+            if (_expired) ...[
+              const SizedBox(height: 16),
+              _Note(
+                icon: Icons.timer_off_outlined,
+                warning: true,
+                text: context.tr(
+                  'This review expired. Return to services for a fresh review.',
+                ),
+              ),
+            ] else if (!_attempted) ...[
+              const SizedBox(height: 18),
+              TextField(
+                controller: _code,
+                enabled: !_busy && !_hidden,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                maxLength: 6,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 10,
+                  fontFeatures: neneTabularFigures,
+                ),
+                decoration: InputDecoration(
+                  labelText: context.tr('Authenticator code'),
+                  helperText: context.tr(
+                    'Six digits from your authenticator app',
+                  ),
+                  counterText: '',
+                ),
+                onSubmitted: (_) {
+                  if (!_busy) unawaited(_confirm());
+                },
+              ),
+              SmartOtpButton(
+                api: widget.api.security,
+                enabled: !_busy && !_hidden,
+                label: context.tr('Confirm with Smart OTP'),
+                onCode: (code) {
+                  if (!mounted) return;
+                  _code.text = code;
+                  unawaited(_confirm());
+                },
+              ),
             ],
-          ),
+          ],
         ),
       ),
       if (!_expired && !_attempted) ...[
         const SizedBox(height: 20),
         FilledButton(
           onPressed: _busy || _hidden ? null : _confirm,
-          child: const Text('Confirm sandbox checkout'),
+          style: FilledButton.styleFrom(
+            backgroundColor: NeneColors.transaction,
+          ),
+          child: Text(context.tr('Confirm test payment')),
         ),
       ],
       if (!_attempted) ...[
         const SizedBox(height: 4),
         TextButton(
           onPressed: _busy ? null : _catalog,
-          child: const Text('Back to demo services'),
+          child: Text(context.tr('Back to services')),
         ),
       ],
     ];
@@ -618,7 +651,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
     final reference = _requestId == null
         ? null
         : _Row.custom(
-            'Sandbox reference',
+            context.tr('Payment reference'),
             SelectableText(
               _requestId!,
               textAlign: TextAlign.end,
@@ -628,36 +661,29 @@ class _PaymentsScreenState extends State<PaymentsScreen>
     return [
       _StatusHeader(
         state: status.state,
-        title: _label(status.state),
+        title: context.tr(_label(status.state)),
         text: switch (status.state) {
           'paid' =>
             (order?.service.isMovie ?? widget.movies)
-                ? 'VNPay confirmed a successful sandbox payment. No real ticket, seat reservation or cinema admission was issued.'
-                : 'VNPay confirmed a successful sandbox payment. Service fulfillment is unavailable: this did not settle a bill or deliver phone credit.',
-          'failed' =>
-            'VNPay reported that this sandbox payment failed. No service was fulfilled.',
-          'awaiting_payment' =>
-            'Keep Nene open while using the sandbox. After returning, check status here. A browser redirect alone does not confirm payment.',
-          'rejected' =>
-            'This checkout was not authorized. Check status before reviewing it again.',
-          _ =>
-            'The outcome is not yet confirmed. Check status before starting another checkout. If your session ended, sign in again and inspect recent payments.',
+                ? context.tr('No real ticket or seat was issued.')
+                : context.tr('No bill was paid or phone credit added.'),
+          'failed' => context.tr(
+            'Check the payment status before trying again.',
+          ),
+          'awaiting_payment' => context.tr(
+            'After VNPay, return here and check status.',
+          ),
+          'rejected' => context.tr(
+            'Checkout wasn’t approved. Check status before trying again.',
+          ),
+          _ => context.tr(
+            'Check status before you try again. If you were signed out, check Recent payments after signing in.',
+          ),
         },
       ),
       const SizedBox(height: 16),
       if (order != null)
-        _Summary(
-          service: order.service,
-          rows: [
-            _Row(
-              order.service.isMovie ? 'Price' : 'Amount',
-              '${_money(order.service.amountMinor)} VND',
-              emphasized: true,
-            ),
-            ..._checkoutRows,
-            ?reference,
-          ],
-        )
+        _Summary(service: order.service, rows: [..._checkoutRows, ?reference])
       else if (reference != null)
         Card(
           child: Padding(
@@ -671,7 +697,7 @@ class _PaymentsScreenState extends State<PaymentsScreen>
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: NeneColors.pale,
+              color: NeneColors.surfaceSubtle,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Column(
@@ -690,12 +716,14 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Continue to VNPay sandbox',
+                            context.tr('Pay with VNPay'),
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           const SizedBox(height: 4),
-                          const Text(
-                            'Opens in a separate tab. Only use VNPay test payment details, then come back here to check the status.',
+                          Text(
+                            context.tr(
+                              'Opens a new tab. Use VNPay test details, then return to check status.',
+                            ),
                             style: TextStyle(
                               color: NeneColors.muted,
                               fontSize: 13.5,
@@ -710,17 +738,18 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                 FilledButton.icon(
                   onPressed: _busy ? null : _open,
                   icon: const Icon(Icons.open_in_new),
-                  label: const Text('Open VNPay sandbox'),
+                  label: Text(context.tr('Open VNPay')),
                 ),
               ],
             ),
           )
         else
-          const _Note(
+          _Note(
             icon: Icons.link_off_rounded,
             warning: true,
-            text:
-                'The checkout link is unavailable or expired. Check payment status; an expired link is not proof of payment failure.',
+            text: context.tr(
+              'Checkout link unavailable. Check payment status before you try again.',
+            ),
           ),
       ],
       const SizedBox(height: 16),
@@ -729,13 +758,13 @@ class _PaymentsScreenState extends State<PaymentsScreen>
             ? null
             : () => _check(_requestId!),
         icon: const Icon(Icons.refresh),
-        label: const Text('Check payment status'),
+        label: Text(context.tr('Check payment status')),
       ),
       if (!{'unknown', 'checking'}.contains(status.state)) ...[
         const SizedBox(height: 4),
         TextButton(
           onPressed: _busy ? null : _catalog,
-          child: const Text('Back to demo services'),
+          child: Text(context.tr('Back to services')),
         ),
       ],
     ];
@@ -743,11 +772,11 @@ class _PaymentsScreenState extends State<PaymentsScreen>
 }
 
 String _label(String state) => switch (state) {
-  'paid' => 'Sandbox payment successful',
-  'failed' => 'Sandbox payment failed',
-  'awaiting_payment' => 'Waiting for sandbox payment',
+  'paid' => 'Test payment complete',
+  'failed' => 'Test payment failed',
+  'awaiting_payment' => 'Waiting for payment',
   'rejected' => 'Confirmation not accepted',
-  _ => 'Confirmation outcome unknown',
+  _ => 'Payment status unknown',
 };
 String _money(String value) =>
     value.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
@@ -765,18 +794,14 @@ String _when(DateTime time) {
 
 /// Checkout facts shared by every summary: VNPay sandbox, Nene untouched.
 const _checkoutRows = [
-  _Row('Checkout', 'VNPay sandbox'),
-  _Row('Nene account', 'No debit'),
+  _Row('Checkout', 'VNPay test payment'),
+  _Row('Nene account', 'No charge'),
 ];
-
-const _warning = Color(0xFF8A4B14);
-const _dangerSoft = Color(0xFFFBEBEA);
-const _positiveSoft = Color(0xFFE3F3EA);
 
 final _tonalButton = OutlinedButton.styleFrom(
   minimumSize: const Size.fromHeight(48),
-  backgroundColor: NeneColors.pale,
-  foregroundColor: NeneColors.action,
+  backgroundColor: NeneColors.surfaceSubtle,
+  foregroundColor: NeneColors.ink,
   disabledBackgroundColor: NeneColors.line,
   disabledForegroundColor: NeneColors.muted,
   side: BorderSide.none,
@@ -794,16 +819,33 @@ String _shortName(PaymentServiceOffer service) => switch (service.id) {
   'electricity' => 'Electricity',
   'water' => 'Water',
   'phone' => 'Phone top-up',
+  _ => _serviceName(service),
+};
+
+// Service identifiers and the signed offer details remain unchanged.
+String _serviceName(PaymentServiceOffer service) => switch (service.name) {
+  'Demo electricity bill' => 'Electricity bill',
+  'Demo water bill' => 'Water bill',
+  'Demo phone top-up' => 'Phone top-up',
+  'Demo movie ticket · matinee' => 'Matinee ticket',
+  'Demo movie ticket · evening' => 'Evening ticket',
   _ => service.name,
+};
+
+String _serviceDescription(PaymentServiceOffer service) => switch (service.id) {
+  'movie_matinee_v1' => 'A Pocket of Sunshine · Nene Cinema',
+  'movie_evening_v1' => 'The Little Comet · Nene Cinema',
+  'phone' => 'Test payment. No phone credit is added.',
+  _ => 'Test payment. No bill is paid.',
 };
 
 /// Generic, truthful provider line: every biller and cinema is fictional.
 String _providerLine(PaymentServiceOffer service) => switch (service.id) {
-  'electricity' => 'Fictional power provider',
-  'water' => 'Fictional water provider',
-  'phone' => 'Fictional mobile carrier',
-  'movie_matinee_v1' => 'Matinee session · fictional cinema',
-  'movie_evening_v1' => 'Evening session · fictional cinema',
+  'electricity' => 'Test electricity service',
+  'water' => 'Test water service',
+  'phone' => 'Test mobile service',
+  'movie_matinee_v1' => 'Matinee · Nene Cinema',
+  'movie_evening_v1' => 'Evening · Nene Cinema',
   _ => 'Fictional service',
 };
 
@@ -813,13 +855,11 @@ String _amountLabel(PaymentServiceOffer service) => switch (service.id) {
   _ => 'Ticket price',
 };
 
-/// Colors for one service icon: evening offers read as a night ticket.
+/// The evening ticket uses a dark surface with reversed icons.
 (Color, Color) _serviceColors(PaymentServiceOffer service) =>
-    switch (service.id) {
-      'movie_matinee_v1' => (NeneColors.apricotSoft, _warning),
-      'movie_evening_v1' => (NeneColors.deep, NeneColors.apricot),
-      _ => (NeneColors.pale, NeneColors.action),
-    };
+    service.id == 'movie_evening_v1'
+    ? (NeneColors.brandDeep, Colors.white)
+    : (NeneColors.surfaceSubtle, NeneColors.ink);
 
 typedef _Tone = ({String chip, IconData icon, Color fg, Color bg});
 
@@ -827,37 +867,37 @@ _Tone _tone(BuildContext context, String state) {
   final danger = Theme.of(context).colorScheme.error;
   return switch (state) {
     'paid' => (
-      chip: 'Paid',
+      chip: context.tr('Paid'),
       icon: Icons.check_circle_rounded,
       fg: NeneColors.positive,
-      bg: _positiveSoft,
+      bg: NeneColors.successSurface,
     ),
     'failed' => (
-      chip: 'Failed',
+      chip: context.tr('Failed'),
       icon: Icons.cancel_rounded,
       fg: danger,
-      bg: _dangerSoft,
+      bg: NeneColors.errorSurface,
     ),
     'awaiting_payment' => (
-      chip: 'Pending',
+      chip: context.tr('Pending'),
       icon: Icons.schedule_rounded,
-      fg: _warning,
-      bg: NeneColors.apricotSoft,
+      fg: NeneColors.warning,
+      bg: NeneColors.warningSurface,
     ),
     'rejected' => (
-      chip: 'Not accepted',
+      chip: context.tr('Not accepted'),
       icon: Icons.block_rounded,
       fg: danger,
-      bg: _dangerSoft,
+      bg: NeneColors.errorSurface,
     ),
     'checking' => (
-      chip: 'Checking',
+      chip: context.tr('Checking'),
       icon: Icons.sync_rounded,
       fg: NeneColors.muted,
       bg: NeneColors.line,
     ),
     _ => (
-      chip: 'Unknown',
+      chip: context.tr('Unknown'),
       icon: Icons.help_outline_rounded,
       fg: NeneColors.muted,
       bg: NeneColors.line,
@@ -879,7 +919,7 @@ class _StateChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
-        tone.chip,
+        context.tr(tone.chip),
         style: TextStyle(
           color: tone.fg,
           fontSize: 12,
@@ -894,8 +934,8 @@ class _IconBox extends StatelessWidget {
   const _IconBox(
     this.icon, {
     this.size = 44,
-    this.background = NeneColors.pale,
-    this.color = NeneColors.action,
+    this.background = NeneColors.surfaceSubtle,
+    this.color = NeneColors.ink,
   });
   final IconData icon;
   final double size;
@@ -935,9 +975,10 @@ class _ServiceTile extends StatelessWidget {
     required this.service,
     required this.selected,
     required this.onTap,
+    required this.compact,
   });
   final PaymentServiceOffer service;
-  final bool selected;
+  final bool selected, compact;
   final VoidCallback onTap;
 
   @override
@@ -945,11 +986,11 @@ class _ServiceTile extends StatelessWidget {
     button: true,
     selected: selected,
     child: Material(
-      color: selected ? NeneColors.pale : Colors.white,
+      color: selected ? NeneColors.brandTint : NeneColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
-          color: selected ? NeneColors.action : NeneColors.line,
+          color: selected ? NeneColors.brandDeep : NeneColors.line,
           width: selected ? 1.5 : 1,
         ),
       ),
@@ -957,29 +998,41 @@ class _ServiceTile extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 14, 6, 12),
-          child: Column(
+          padding: compact
+              ? const EdgeInsets.all(12)
+              : const EdgeInsets.all(10),
+          child: Flex(
+            direction: compact ? Axis.horizontal : Axis.vertical,
             children: [
               _IconBox(
                 _serviceIcon(service),
-                background: selected ? NeneColors.action : NeneColors.pale,
-                color: selected ? Colors.white : NeneColors.action,
+                background: selected
+                    ? Colors.transparent
+                    : NeneColors.surfaceSubtle,
+                color: selected ? NeneColors.brandDeep : NeneColors.ink,
               ),
-              const SizedBox(height: 8),
-              Text(
-                _shortName(service),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.2,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? NeneColors.action : NeneColors.ink,
-                ),
-              ),
+              if (compact) ...[
+                const SizedBox(width: 12),
+                Expanded(child: _label(context)),
+              ] else ...[
+                const SizedBox(height: 8),
+                _label(context),
+              ],
             ],
           ),
         ),
       ),
+    ),
+  );
+
+  Widget _label(BuildContext context) => Text(
+    context.tr(_shortName(service)),
+    textAlign: compact ? TextAlign.start : TextAlign.center,
+    style: TextStyle(
+      fontSize: 13,
+      height: 1.2,
+      fontWeight: FontWeight.w500,
+      color: selected ? NeneColors.brandDeep : NeneColors.ink,
     ),
   );
 }
@@ -1002,10 +1055,11 @@ class _OfferCard extends StatelessWidget {
     final movie = service.isMovie;
     return Card(
       clipBehavior: Clip.antiAlias,
+      elevation: highlighted || movie ? 1 : 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
-          color: highlighted ? NeneColors.action : NeneColors.line,
+          color: highlighted ? NeneColors.ink : NeneColors.line,
           width: highlighted ? 1.5 : 1,
         ),
       ),
@@ -1014,64 +1068,34 @@ class _OfferCard extends StatelessWidget {
         children: [
           if (movie) _TicketBand(service),
           Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (movie)
                   Text(
-                    service.name,
+                    context.tr(_serviceName(service)),
                     style: Theme.of(context).textTheme.titleMedium,
                   )
                 else
                   _ServiceHeader(service),
                 const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
+                _PaymentAmount(service: service, featured: false),
+                if (movie) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    context.tr(_serviceDescription(service)),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  decoration: BoxDecoration(
-                    color: NeneColors.ivory,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        _amountLabel(service),
-                        style: const TextStyle(
-                          color: NeneColors.muted,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          '${_money(service.amountMinor)} VND',
-                          textAlign: TextAlign.end,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                            fontFeatures: neneTabularFigures,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  service.description,
-                  style: const TextStyle(color: NeneColors.muted, fontSize: 13),
-                ),
+                ],
                 if (blocked) ...[
                   const SizedBox(height: 12),
-                  const _Note(
+                  _Note(
                     icon: Icons.info_outline_rounded,
                     warning: true,
-                    text:
-                        'Check the existing payment below. A pending checkout or paid demo bill cannot be repeated.',
+                    text: context.tr(
+                      'Check this payment under Recent payments.',
+                    ),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -1085,7 +1109,7 @@ class _OfferCard extends StatelessWidget {
   }
 }
 
-/// Colored header band that makes a movie offer read like a ticket.
+/// Header band that makes a movie offer read like a ticket.
 class _TicketBand extends StatelessWidget {
   const _TicketBand(this.service);
   final PaymentServiceOffer service;
@@ -1117,7 +1141,9 @@ class _TicketBand extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  evening ? 'Evening session' : 'Matinee session',
+                  evening
+                      ? context.tr('Evening session')
+                      : context.tr('Matinee session'),
                   style: TextStyle(
                     color: text,
                     fontWeight: FontWeight.w700,
@@ -1126,7 +1152,7 @@ class _TicketBand extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Fictional cinema · 1 ticket',
+                  context.tr('Nene Cinema · 1 test ticket'),
                   style: TextStyle(
                     color: evening
                         ? Colors.white.withValues(alpha: .8)
@@ -1161,10 +1187,13 @@ class _ServiceHeader extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(service.name, style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              context.tr(_serviceName(service)),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 2),
             Text(
-              _providerLine(service),
+              context.tr(_providerLine(service)),
               style: const TextStyle(color: NeneColors.muted, fontSize: 13),
             ),
           ],
@@ -1181,55 +1210,110 @@ class _Summary extends StatelessWidget {
   final List<_Row> rows;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _ServiceHeader(service),
-          const Padding(
-            padding: EdgeInsets.only(top: 16, bottom: 6),
-            child: Divider(),
-          ),
-          ...rows,
-          const SizedBox(height: 8),
-          Text(
-            service.description,
-            style: const TextStyle(color: NeneColors.muted, fontSize: 13),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) => NeneSurface(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _PaymentAmount(service: service),
+        const SizedBox(height: 16),
+        _ServiceHeader(service),
+        const Padding(padding: EdgeInsets.only(top: 12), child: Divider()),
+        ...rows,
+        const SizedBox(height: 8),
+        Text(
+          context.tr(_serviceDescription(service)),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
     ),
   );
 }
 
+class _PaymentAmount extends StatelessWidget {
+  const _PaymentAmount({required this.service, this.featured = true});
+
+  final PaymentServiceOffer service;
+  final bool featured;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      context.tr(
+        featured
+            ? (service.isMovie ? 'Price' : 'Amount')
+            : _amountLabel(service),
+      ),
+      style: Theme.of(context).textTheme.bodySmall,
+    );
+    final value = NeneAmount(
+      '${_money(service.amountMinor)} VND',
+      currency: 'VND',
+      style: TextStyle(
+        color: NeneColors.ink,
+        fontSize: featured ? 31 : 21,
+        fontWeight: FontWeight.w700,
+        letterSpacing: featured ? -.6 : -.3,
+        fontFeatures: neneTabularFigures,
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: featured ? NeneColors.brandTint : NeneColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (featured ||
+                constraints.maxWidth <
+                    MediaQuery.textScalerOf(context).scale(220)) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [label, const SizedBox(height: 2), value],
+              );
+            }
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(child: label),
+                const SizedBox(width: 12),
+                Flexible(child: value),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 class _Row extends StatelessWidget {
-  const _Row(this.label, this.value, {this.emphasized = false}) : child = null;
-  const _Row.custom(this.label, Widget this.child)
-    : value = null,
-      emphasized = false;
+  const _Row(this.label, this.value) : child = null;
+  const _Row.custom(this.label, Widget this.child) : value = null;
   final String label;
   final String? value;
   final Widget? child;
-  final bool emphasized;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Row(
       children: [
-        Text(label, style: const TextStyle(color: NeneColors.muted)),
+        Text(
+          context.tr(label),
+          style: const TextStyle(color: NeneColors.muted),
+        ),
         const SizedBox(width: 16),
         Expanded(
           child:
               child ??
               Text(
-                value!,
+                context.tr(value!),
                 textAlign: TextAlign.end,
-                style: TextStyle(
-                  fontWeight: emphasized ? FontWeight.w700 : FontWeight.w600,
-                  fontSize: emphasized ? 18 : 14,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w500,
+                  fontSize: 14,
                   fontFeatures: neneTabularFigures,
                 ),
               ),
@@ -1250,36 +1334,35 @@ class _StatusHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = _tone(context, state);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-        child: Column(
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
-              child: Icon(tone.icon, color: tone.fg, size: 34),
-            ),
-            const SizedBox(height: 14),
-            _StateChip(state),
-            const SizedBox(height: 10),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              text,
+    return NeneSurface(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+      tone: NeneSurfaceTone.subtle,
+      child: Column(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
+            child: Icon(tone.icon, color: tone.fg, size: 34),
+          ),
+          const SizedBox(height: 14),
+          _StateChip(state),
+          const SizedBox(height: 10),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              title,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: NeneColors.muted),
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: NeneColors.muted),
+          ),
+        ],
       ),
     );
   }
@@ -1307,7 +1390,7 @@ class _HistoryRow extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        order.service.name,
+                        context.tr(_serviceName(order.service)),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -1347,62 +1430,6 @@ class _HistoryRow extends StatelessWidget {
   );
 }
 
-class _HowItWorks extends StatelessWidget {
-  const _HowItWorks();
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'How sandbox checkout works',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 14),
-          for (final (index, step) in const [
-            'Review a service and its amount',
-            'Confirm with your Nene authenticator',
-            'Open VNPay in a separate tab',
-          ].indexed) ...[
-            if (index > 0) const SizedBox(height: 10),
-            Row(
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: NeneColors.pale,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '${index + 1}',
-                    style: const TextStyle(
-                      color: NeneColors.action,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: Text(step)),
-              ],
-            ),
-          ],
-          const SizedBox(height: 14),
-          const Text(
-            'An accepted, unexpired reference photo is required. Only use VNPay test payment details.',
-            style: TextStyle(color: NeneColors.muted, fontSize: 13),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
 class _InfoCard extends StatelessWidget {
   const _InfoCard({
     required this.icon,
@@ -1413,36 +1440,27 @@ class _InfoCard extends StatelessWidget {
   final String title, text;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _IconBox(
-            icon,
-            background: NeneColors.apricotSoft,
-            color: NeneColors.deep,
+  Widget build(BuildContext context) => NeneSurface(
+    tone: NeneSurfaceTone.subtle,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _IconBox(icon),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                text,
+                style: const TextStyle(color: NeneColors.muted, fontSize: 13.5),
+              ),
+            ],
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 4),
-                Text(
-                  text,
-                  style: const TextStyle(
-                    color: NeneColors.muted,
-                    fontSize: 13.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }
@@ -1481,7 +1499,7 @@ class _EmptyState extends StatelessWidget {
   );
 }
 
-/// Small inline note; warning notes use the apricot tint.
+/// Small inline note with semantic warning emphasis.
 class _Note extends StatelessWidget {
   const _Note({required this.icon, required this.text, this.warning = false});
   final IconData icon;
@@ -1492,13 +1510,17 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: warning ? NeneColors.apricotSoft : NeneColors.pale,
+      color: warning ? NeneColors.warningSurface : NeneColors.surfaceSubtle,
       borderRadius: BorderRadius.circular(14),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: warning ? _warning : NeneColors.action),
+        Icon(
+          icon,
+          size: 20,
+          color: warning ? NeneColors.warning : NeneColors.ink,
+        ),
         const SizedBox(width: 10),
         Expanded(child: Text(text, style: const TextStyle(fontSize: 13.5))),
       ],
@@ -1518,7 +1540,7 @@ class _Alert extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: _dangerSoft,
+          color: NeneColors.errorSurface,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(

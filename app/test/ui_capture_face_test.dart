@@ -123,7 +123,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await mount(tester, Backend(), width: 320, textScale: 2, height: 1400);
     expect(find.textContaining('needs a face check'), findsOneWidget);
-    await _show(tester, 'Review confirmation');
+    await _show(tester, 'Review details');
     await _shoot(tester, 'face-8-amount-hint-320-2x');
   }, skip: !_capture);
 }

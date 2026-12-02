@@ -47,6 +47,8 @@ Authenticated customer routes under `/api/v1/me/cash/:operation`, where `:operat
 
 Invalid fields, missing reference, insufficient money, unsupported account or rejected proof return 400; authentication/role/session failures 401/403; unavailable owned/matching status 404; configuration/security/review conflicts 409; shared proof-attempt limit 429; unavailable/uncertain dependencies 503. Posted receipts contain no OTP, session tokens or photo data. Raw provider/SQL errors are not exposed in UI or fixture output.
 
+When a confirmation returns 429, the app explains the shared attempt limit and asks the customer to wait 15 minutes, then start a new review with a fresh code. The server records the outcome and the app gives general guidance when a customer reopens a rejection.
+
 ## Test in the user-run Edge demo
 
 1. Stop/restart `run.bat` to apply the forward migration and rebuild. No emulator is needed.

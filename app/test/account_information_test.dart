@@ -90,17 +90,11 @@ void main() {
     expect(find.text('Monthly repayment'), findsNothing);
     expect(find.text('4,250,000 VND'), findsNothing);
     expect(
-      find.text(
-        'Equivalent of the monthly schedule: the same yearly total '
-        'over 26 payments, rounded up.',
-      ),
+      find.text('Same yearly total over 26 payments, rounded up.'),
       findsOneWidget,
     );
     expect(find.text('Next due: 2026-12-01'), findsOneWidget);
-    expect(
-      find.text('Synthetic demo · 0% sample schedule · no loan issued'),
-      findsOneWidget,
-    );
+    expect(find.text('Sample schedule · No loan issued'), findsOneWidget);
 
     await _choose(tester, 'Monthly');
     expect(find.text('Monthly repayment'), findsOneWidget);
@@ -231,17 +225,11 @@ void main() {
         expect(tester.takeException(), isNull);
         if (account.type == 'saving') {
           expect(find.text('Annual rate: 6.00%'), findsOneWidget);
-          expect(
-            find.text('Synthetic demo account · no money deposited'),
-            findsOneWidget,
-          );
+          expect(find.text('Test account'), findsOneWidget);
           expect(find.textContaining('50,000 VND'), findsOneWidget);
         } else {
           expect(find.text('Monthly repayment'), findsOneWidget);
-          expect(
-            find.text('Synthetic demo · 0% sample schedule · no loan issued'),
-            findsOneWidget,
-          );
+          expect(find.text('Sample schedule · No loan issued'), findsOneWidget);
           expect(find.text('Next due: 2026-12-01'), findsOneWidget);
         }
       }

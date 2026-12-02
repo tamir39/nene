@@ -1,3 +1,5 @@
+import '../l10n/nene_language.dart';
+
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../data/demo_accounts_api.dart';
@@ -6,7 +8,8 @@ import '../data/user_profile.dart';
 import '../session_controller.dart';
 import 'customer_workspace.dart' show WorkspaceContent;
 import 'nene_brand.dart';
-import 'nene_components.dart' show NeneAvatar, SectionTitle;
+import 'nene_components.dart'
+    show NeneAvatar, NenePageIntro, NeneSurface, NeneSurfaceTone, SectionTitle;
 
 class DemoAccountScreen extends StatefulWidget {
   const DemoAccountScreen({
@@ -80,8 +83,11 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                   date.compareTo('2000-01-01') < 0 ||
                   date.compareTo('2100-12-31') > 0))) {
         setState(
-          () => _message =
-              'Confirm synthetic data and enter a reason of 5–500 characters. For a mortgage, use whole VND from the term length up to 1 trillion, 1–360 months and a valid date (2000–2100).',
+          () => _message = context.tr(
+            _type == 'mortgage'
+                ? 'Confirm the test details. Use a reason of 5–500 characters, 1–360 months and a date from 2000 to 2100. Enter whole VND, from the number of months up to 1 trillion.'
+                : 'Confirm the test details and enter a reason (5–500 characters).',
+          ),
         );
         return;
       }
@@ -115,7 +121,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
               error.failure == ApiFailure.invalidInput) {
             _attempt = null;
             _key = null;
-            _message = 'Check the account details and try again.';
+            _message = context.tr('Check the account details and try again.');
             return;
           }
           _blocked =
@@ -126,8 +132,12 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                 ApiFailure.notFound,
               ].contains(error.failure);
           _message = _blocked
-              ? 'This account could not be added. Check the customer: only local synthetic customers are allowed, with one demo account of each type.'
-              : 'Creation could not be confirmed. Retry the same request, or check the customer before starting again. The details are kept unchanged for a safe retry.';
+              ? context.tr(
+                  'This account could not be added. Use a test customer who doesn’t have this account type yet.',
+                )
+              : context.tr(
+                  'Can’t confirm the account was created. Retry the same request or check the customer before starting again.',
+                );
         });
       }
     } finally {
@@ -140,54 +150,52 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
     final mortgage = _type == 'mortgage';
     return WorkspaceContent(
       children: [
-        Text(
-          'Add demo account',
-          style: Theme.of(context).textTheme.headlineMedium,
+        NenePageIntro(
+          title: context.tr('Add test account'),
+          icon: Icons.add_card_outlined,
         ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                NeneAvatar(widget.customerName),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Customer',
-                        style: TextStyle(color: NeneColors.muted, fontSize: 13),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.customerName,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
+        NeneSurface(
+          tone: NeneSurfaceTone.subtle,
+          child: Row(
+            children: [
+              NeneAvatar(widget.customerName),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.tr('Customer'),
+                      style: TextStyle(color: NeneColors.muted, fontSize: 13),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.customerName,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 12),
-        const _Note(
+        _Note(
           icon: Icons.science_outlined,
-          text:
-              'Local synthetic customers only (.invalid or .test email). One demo savings and one demo mortgage account per customer. Opening balance is 0 VND; no money is moved.',
+          text: context.tr(
+            'Use a test customer (.invalid or .test email). Each account type starts at 0 VND and can be opened once.',
+          ),
         ),
         const SizedBox(height: 24),
-        const SectionTitle('Account type'),
+        SectionTitle(context.tr('Account type')),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: _TypeTile(
                 icon: Icons.savings_outlined,
-                label: 'Savings',
-                caption: 'Opens at 0 VND',
+                label: context.tr('Savings'),
+                caption: context.tr('Opens at 0 VND'),
                 selected: !mortgage,
                 onTap: _editable
                     ? () => setState(() => _type = 'saving')
@@ -198,8 +206,8 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
             Expanded(
               child: _TypeTile(
                 icon: Icons.home_work_outlined,
-                label: 'Mortgage',
-                caption: 'Sample 0% schedule',
+                label: context.tr('Mortgage'),
+                caption: context.tr('Sample 0% schedule'),
                 selected: mortgage,
                 onTap: _editable
                     ? () => setState(() => _type = 'mortgage')
@@ -209,61 +217,62 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
           ],
         ),
         const SizedBox(height: 24),
-        SectionTitle(mortgage ? 'Sample schedule' : 'Details'),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (mortgage) ...[
-                  const _Note(
-                    icon: Icons.info_outline_rounded,
-                    text:
-                        'Sample schedule at 0% interest for testing views. This does not issue a loan or create a real repayment obligation. Regular monthly amounts round down to whole VND; the last payment would include the remainder.',
-                  ),
-                  const SizedBox(height: 18),
-                  TextField(
-                    controller: _principal,
-                    enabled: _editable,
-                    keyboardType: TextInputType.number,
-                    style: const TextStyle(fontFeatures: neneTabularFigures),
-                    decoration: const InputDecoration(
-                      labelText: 'Sample principal (VND)',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _months,
-                    enabled: _editable,
-                    keyboardType: TextInputType.number,
-                    style: const TextStyle(fontFeatures: neneTabularFigures),
-                    decoration: const InputDecoration(
-                      labelText: 'Term (months)',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _date,
-                    enabled: _editable,
-                    keyboardType: TextInputType.datetime,
-                    style: const TextStyle(fontFeatures: neneTabularFigures),
-                    decoration: const InputDecoration(
-                      labelText: 'First due date (YYYY-MM-DD)',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                TextField(
-                  controller: _reason,
-                  enabled: _editable,
-                  maxLength: 500,
-                  decoration: const InputDecoration(
-                    labelText: 'Reason for demo account',
+        SectionTitle(
+          mortgage ? context.tr('Sample schedule') : context.tr('Details'),
+        ),
+        NeneSurface(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (mortgage) ...[
+                _Note(
+                  icon: Icons.info_outline_rounded,
+                  text: context.tr(
+                    'Sample schedule at 0% interest. No loan is issued. Payments round down to whole VND. The last payment includes the remainder.',
                   ),
                 ),
+                const SizedBox(height: 18),
+                TextField(
+                  controller: _principal,
+                  enabled: _editable,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(fontFeatures: neneTabularFigures),
+                  decoration: InputDecoration(
+                    labelText: context.tr('Sample principal (VND)'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _months,
+                  enabled: _editable,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(fontFeatures: neneTabularFigures),
+                  decoration: InputDecoration(
+                    labelText: context.tr('Term (months)'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _date,
+                  enabled: _editable,
+                  keyboardType: TextInputType.datetime,
+                  style: const TextStyle(fontFeatures: neneTabularFigures),
+                  decoration: InputDecoration(
+                    labelText: context.tr('First due date (YYYY-MM-DD)'),
+                  ),
+                ),
+                const SizedBox(height: 12),
               ],
-            ),
+              TextField(
+                controller: _reason,
+                enabled: _editable,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  labelText: context.tr('Reason for opening'),
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
@@ -274,12 +283,12 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
               : null,
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
-          tileColor: NeneColors.apricotSoft,
+          tileColor: NeneColors.surfaceSubtle,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          title: const Text(
-            'I confirm this customer and these details are synthetic test data.',
+          title: Text(
+            context.tr('I confirm these are test customer details.'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
         ),
@@ -296,8 +305,8 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
         ],
         if (_busy) ...[
           const SizedBox(height: 12),
-          const LinearProgressIndicator(
-            semanticsLabel: 'Creating demo account',
+          LinearProgressIndicator(
+            semanticsLabel: context.tr('Creating account'),
             borderRadius: BorderRadius.all(Radius.circular(99)),
           ),
         ],
@@ -305,13 +314,15 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
         FilledButton(
           onPressed: _busy || _blocked ? null : _submit,
           child: Text(
-            _attempt == null ? 'Create demo account' : 'Retry same request',
+            _attempt == null
+                ? context.tr('Create account')
+                : context.tr('Retry same request'),
           ),
         ),
         const SizedBox(height: 4),
         TextButton(
           onPressed: _busy ? null : widget.onDone,
-          child: const Text('Check customer'),
+          child: Text(context.tr('Check customer')),
         ),
       ],
     );
@@ -341,11 +352,11 @@ class _TypeTile extends StatelessWidget {
     child: Opacity(
       opacity: onTap == null && !selected ? .55 : 1,
       child: Material(
-        color: selected ? NeneColors.pale : Colors.white,
+        color: selected ? NeneColors.surfaceSubtle : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(
-            color: selected ? NeneColors.action : NeneColors.line,
+            color: selected ? NeneColors.ink : NeneColors.line,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -363,13 +374,15 @@ class _TypeTile extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: selected ? NeneColors.action : NeneColors.pale,
+                        color: selected
+                            ? NeneColors.ink
+                            : NeneColors.surfaceSubtle,
                         borderRadius: BorderRadius.circular(13),
                       ),
                       child: Icon(
                         icon,
                         size: 22,
-                        color: selected ? Colors.white : NeneColors.action,
+                        color: selected ? Colors.white : NeneColors.ink,
                       ),
                     ),
                     const Spacer(),
@@ -378,7 +391,7 @@ class _TypeTile extends StatelessWidget {
                           ? Icons.check_circle_rounded
                           : Icons.radio_button_unchecked_rounded,
                       size: 20,
-                      color: selected ? NeneColors.action : NeneColors.border,
+                      color: selected ? NeneColors.ink : NeneColors.muted,
                     ),
                   ],
                 ),
@@ -417,7 +430,7 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: error ? const Color(0xFFFBEBEA) : NeneColors.pale,
+      color: error ? NeneColors.errorSurface : NeneColors.surfaceSubtle,
       borderRadius: BorderRadius.circular(14),
     ),
     child: Row(
@@ -426,9 +439,7 @@ class _Note extends StatelessWidget {
         Icon(
           icon,
           size: 20,
-          color: error
-              ? Theme.of(context).colorScheme.error
-              : NeneColors.action,
+          color: error ? Theme.of(context).colorScheme.error : NeneColors.ink,
         ),
         const SizedBox(width: 10),
         Expanded(child: Text(text, style: const TextStyle(fontSize: 13.5))),
