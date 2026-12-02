@@ -19,7 +19,7 @@ export interface Environment {
     returnUrl: string;
   };
   /** Optional AI fallback for unrecognised assistant messages; see docs/ASSISTANT.md. */
-  assistantAi?: { apiKey: string; model?: string };
+  assistantAi?: { apiKey: string; model?: string; openAiApiKey?: string };
   /** Cosine-similarity threshold for high-value transfer face checks; see docs/LOCAL_TRANSFERS.md. */
   faceMatchThreshold?: number;
   /**
@@ -36,6 +36,8 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
   if (!value) throw new Error(`${name} is required.`);
   return value;
 }
+
+const assistantApiKeyPattern = /^[\x21-\x7e]{20,512}$/;
 
 function parseUrl(value: string, name: string): URL {
   try {
@@ -212,7 +214,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
   let assistantAi: Environment['assistantAi'];
   if (env.ASSISTANT_AI_ENABLED === 'true') {
     const apiKey = required(env, 'GEMINI_API_KEY');
-    if (!/^[\x21-\x7e]{20,512}$/.test(apiKey))
+    if (!assistantApiKeyPattern.test(apiKey))
       throw new Error(
         'GEMINI_API_KEY must contain 20-512 printable characters without spaces.',
       );
@@ -221,7 +223,15 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
       throw new Error(
         'GEMINI_MODEL must be a Gemini model code such as gemini-3.5-flash-lite.',
       );
-    assistantAi = model ? { apiKey, model } : { apiKey };
+    const openAiApiKey = env.OPENAI_API_KEY?.trim();
+    assistantAi = {
+      apiKey,
+      ...(model ? { model } : {}),
+      // An optional backup key with invalid formatting must not block startup.
+      ...(openAiApiKey && assistantApiKeyPattern.test(openAiApiKey)
+        ? { openAiApiKey }
+        : {}),
+    };
   }
   const recoveryText = env.MFA_RECOVERY_CODES_ENABLED?.trim();
   if (

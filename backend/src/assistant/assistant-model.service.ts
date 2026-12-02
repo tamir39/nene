@@ -21,6 +21,8 @@ export const assistantModel = 'gemini-3.5-flash-lite';
  * its quota or unavailable. Free-tier quotas are counted per model.
  */
 export const assistantBackupModel = 'gemini-3.1-flash-lite';
+const openAiModel = 'gpt-6-luna';
+const openAiEndpoint = 'https://api.openai.com/v1/responses';
 export function modelEndpoint(model: string): string {
   return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 }
@@ -29,11 +31,25 @@ export const assistantModelEndpoint = modelEndpoint(assistantModel);
 export const assistantModelTimeoutMs = 11000;
 /** A slow first model gives way to the backup after this long. */
 export const assistantAttemptTimeoutMs = 6000;
+/** Leave at least 4.5 s for the final provider even when Gemini hangs. */
+const geminiBudgetWithOpenAiMs = 6500;
+const firstGeminiAttemptWithOpenAiMs = 3500;
 /** The backup is only tried while at least this much of the overall limit remains. */
 const minBackupBudgetMs = 2500;
 /** Failures worth one try on the backup model; bad requests or keys are not. */
 const retryableFailure =
   /^(HTTP (404|429|5\d\d)|connection or response error|slow response)$/;
+const geminiProviderFailures = new Set([
+  'API_KEY_INVALID',
+  'API_KEY_EXPIRED',
+  'API_KEY_IP_ADDRESS_BLOCKED',
+  'API_KEY_SERVICE_BLOCKED',
+  'API_KEY_HTTP_REFERRER_BLOCKED',
+  'SERVICE_DISABLED',
+  'BILLING_DISABLED',
+  'CONSUMER_INVALID',
+  'UNSUPPORTED_LOCATION',
+]);
 const maxOutputTokens = 1024;
 const maxInFlight = 4;
 const maxResponseBytes = 32 * 1024;
@@ -189,19 +205,8 @@ async function providerRejection(response: Response): Promise<string> {
     const reason = entries.find(
       (entry) => entry['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo',
     )?.reason;
-    if (typeof reason === 'string') {
-      const knownReasons = new Set([
-        'API_KEY_INVALID',
-        'API_KEY_EXPIRED',
-        'API_KEY_IP_ADDRESS_BLOCKED',
-        'API_KEY_SERVICE_BLOCKED',
-        'API_KEY_HTTP_REFERRER_BLOCKED',
-        'SERVICE_DISABLED',
-        'BILLING_DISABLED',
-        'CONSUMER_INVALID',
-      ]);
-      if (knownReasons.has(reason)) return reason;
-    }
+    if (typeof reason === 'string' && geminiProviderFailures.has(reason))
+      return reason;
     if (
       status === 'FAILED_PRECONDITION' &&
       typeof message === 'string' &&
@@ -222,7 +227,29 @@ async function providerRejection(response: Response): Promise<string> {
   return 'unknown rejection';
 }
 
-type Outcome = { answer: AssistantAnswer } | { failure: string };
+type Outcome =
+  { answer: AssistantAnswer } | { failure: string; geminiUnavailable?: true };
+
+function parseModelText(text: string): Outcome {
+  let output: unknown;
+  try {
+    output = JSON.parse(text);
+  } catch {
+    return { failure: 'invalid output' };
+  }
+  // The provider never chooses conversation context or executes an action.
+  if (
+    !isRecord(output) ||
+    Object.keys(output).sort().join() !== 'actions,reply'
+  )
+    return { failure: 'invalid output' };
+  const answer = parseAssistantAnswer({
+    reply: output.reply,
+    actions: output.actions,
+    context: null,
+  });
+  return answer ? { answer } : { failure: 'invalid output' };
+}
 
 /**
  * Optional fallback for messages the rule-based interpreter does not understand.
@@ -234,6 +261,7 @@ type Outcome = { answer: AssistantAnswer } | { failure: string };
 export class AssistantModelService {
   private readonly logger = new Logger(AssistantModelService.name);
   private readonly apiKey: string | null;
+  private readonly openAiApiKey: string | null;
   private readonly models: string[];
   /** One-way fingerprint of (message, month) -> validated answer; no message text is kept. */
   private readonly cache = new Map<
@@ -244,6 +272,7 @@ export class AssistantModelService {
 
   constructor(@Inject(ENVIRONMENT) env: Environment) {
     this.apiKey = env.assistantAi?.apiKey ?? null;
+    this.openAiApiKey = env.assistantAi?.openAiApiKey ?? null;
     const primary = env.assistantAi?.model ?? assistantModel;
     this.models = [...new Set([primary, assistantBackupModel])];
   }
@@ -275,7 +304,7 @@ export class AssistantModelService {
     });
     try {
       const outcome = await Promise.race([
-        this.attempt(this.apiKey, message, now, controller.signal),
+        this.attemptProviders(this.apiKey, message, now, controller.signal),
         timedOut,
       ]);
       if ('answer' in outcome) {
@@ -305,23 +334,52 @@ export class AssistantModelService {
       this.cache.delete(this.cache.keys().next().value!);
   }
 
+  private async attemptProviders(
+    apiKey: string,
+    message: string,
+    now: Date,
+    signal: AbortSignal,
+  ): Promise<Outcome> {
+    const gemini = await this.attemptGemini(apiKey, message, now, signal);
+    if (
+      'answer' in gemini ||
+      !this.openAiApiKey ||
+      signal.aborted ||
+      (!gemini.geminiUnavailable && !retryableFailure.test(gemini.failure))
+    )
+      return gemini;
+
+    this.logger.warn(
+      `Assistant AI Gemini unavailable (${gemini.failure}); trying ${openAiModel}.`,
+    );
+    return this.requestOpenAi(this.openAiApiKey, message, now, signal).catch(
+      (): Outcome => ({ failure: 'OpenAI connection or response error' }),
+    );
+  }
+
   /**
    * Tries the configured model, then the backup once for overload, quota,
    * missing-model, network or slow-response failures while enough of the time
-   * limit remains. When a backup exists, the first model gets at most
-   * `assistantAttemptTimeoutMs`. If both models were overloaded (5xx or a
-   * network failure), the first model gets one last try after a short pause.
-   * Every attempt also stops when the overall limit aborts `signal`.
+   * limit remains. With OpenAI configured, keep time for it instead of a
+   * third Gemini attempt. Otherwise keep the existing overload retry.
    */
-  private async attempt(
+  private async attemptGemini(
     apiKey: string,
     message: string,
     now: Date,
     signal: AbortSignal,
   ): Promise<Outcome> {
     const started = Date.now();
+    const budget = this.openAiApiKey
+      ? geminiBudgetWithOpenAiMs
+      : assistantModelTimeoutMs;
+    const firstAttempt = this.openAiApiKey
+      ? firstGeminiAttemptWithOpenAiMs
+      : assistantAttemptTimeoutMs;
     const plan =
-      this.models.length > 1 ? [...this.models, this.models[0]!] : this.models;
+      this.models.length > 1 && !this.openAiApiKey
+        ? [...this.models, this.models[0]!]
+        : this.models;
     const failures: string[] = [];
     let outcome: Outcome = { failure: 'no model attempted' };
     for (const [index, model] of plan.entries()) {
@@ -330,8 +388,7 @@ export class AssistantModelService {
           break;
         if (index === 2 && !failures.every((f) => overloadFailure.test(f)))
           break;
-        if (Date.now() - started > assistantModelTimeoutMs - minBackupBudgetMs)
-          break;
+        if (Date.now() - started > budget - minBackupBudgetMs) break;
         this.logger.warn(
           `Assistant AI ${plan[index - 1]} unavailable (${outcome.failure}); trying ${model}.`,
         );
@@ -342,10 +399,10 @@ export class AssistantModelService {
       }
       // The overall limit may have passed while waiting; never start late work.
       if (signal.aborted) break;
-      const remaining = assistantModelTimeoutMs - (Date.now() - started);
+      const remaining = budget - (Date.now() - started);
       const limit =
         index === 0 && plan.length > 1
-          ? Math.min(assistantAttemptTimeoutMs, remaining)
+          ? Math.min(firstAttempt, remaining)
           : remaining;
       const attempt = new AbortController();
       const stop = () => attempt.abort();
@@ -359,7 +416,7 @@ export class AssistantModelService {
       });
       try {
         outcome = await Promise.race([
-          this.request(apiKey, model, message, now, attempt.signal).catch(
+          this.requestGemini(apiKey, model, message, now, attempt.signal).catch(
             (): Outcome => ({ failure: 'connection or response error' }),
           ),
           slow,
@@ -374,7 +431,7 @@ export class AssistantModelService {
     return outcome;
   }
 
-  private async request(
+  private async requestGemini(
     apiKey: string,
     model: string,
     message: string,
@@ -406,10 +463,18 @@ export class AssistantModelService {
       const { status } = response;
       if (status === 400 || status === 403) {
         const reason = await providerRejection(response);
-        return { failure: `HTTP ${status}, ${model}, ${reason}` };
+        return {
+          failure: `HTTP ${status}, ${model}, ${reason}`,
+          ...(geminiProviderFailures.has(reason)
+            ? { geminiUnavailable: true }
+            : {}),
+        };
       }
       await response.body?.cancel();
-      return { failure: `HTTP ${status}` };
+      return {
+        failure: `HTTP ${status}`,
+        ...(status === 401 ? { geminiUnavailable: true } : {}),
+      };
     }
     let data: unknown;
     try {
@@ -439,23 +504,70 @@ export class AssistantModelService {
           : [],
       )
       .join('');
-    let output: unknown;
-    try {
-      output = JSON.parse(text);
-    } catch {
-      return { failure: 'invalid output' };
-    }
-    // The model never chooses conversation context; only reply and actions are accepted.
-    if (
-      !isRecord(output) ||
-      Object.keys(output).sort().join() !== 'actions,reply'
-    )
-      return { failure: 'invalid output' };
-    const answer = parseAssistantAnswer({
-      reply: output.reply,
-      actions: output.actions,
-      context: null,
+    return parseModelText(text);
+  }
+
+  private async requestOpenAi(
+    apiKey: string,
+    message: string,
+    now: Date,
+    signal: AbortSignal,
+  ): Promise<Outcome> {
+    const response = await fetch(openAiEndpoint, {
+      method: 'POST',
+      redirect: 'error',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: openAiModel,
+        instructions: assistantSystemPrompt(currentMonth(now)),
+        input: message,
+        reasoning: { effort: 'none' },
+        max_output_tokens: maxOutputTokens,
+        store: false,
+        text: {
+          format: {
+            type: 'json_schema',
+            name: 'nene_assistant',
+            strict: true,
+            schema: outputSchema,
+          },
+        },
+      }),
     });
-    return answer ? { answer } : { failure: 'invalid output' };
+    if (!response.ok) {
+      await response.body?.cancel();
+      return { failure: `OpenAI HTTP ${response.status}` };
+    }
+    let data: unknown;
+    try {
+      data = JSON.parse(await readBounded(response, maxResponseBytes));
+    } catch {
+      return { failure: 'invalid OpenAI response' };
+    }
+    if (
+      !isRecord(data) ||
+      data.status !== 'completed' ||
+      !Array.isArray(data.output)
+    )
+      return { failure: 'invalid or incomplete OpenAI response' };
+    const messages = data.output
+      .filter(isRecord)
+      .filter((item) => item.type === 'message' && item.role === 'assistant');
+    const content: unknown =
+      messages.length === 1 ? messages[0]?.content : null;
+    if (!Array.isArray(content) || content.length !== 1)
+      return { failure: 'invalid OpenAI output' };
+    const part: unknown = content[0];
+    if (
+      !isRecord(part) ||
+      part.type !== 'output_text' ||
+      typeof part.text !== 'string'
+    )
+      return { failure: 'invalid or refused OpenAI output' };
+    return parseModelText(part.text);
   }
 }
