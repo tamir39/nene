@@ -29,6 +29,8 @@ The sandbox terminal accepted the Singapore return address and rejected checkout
 
 Check sign-in and roles, account history, transaction-bound authentication and money posting, Gemini through the Oregon API, and the signed VNPay sandbox return before distributing the Android build. The public `/api/v1/health` endpoint checks process liveness.
 
+On 3 December 2026, Oregon passed Auth, role and account ownership, private reference storage, synthetic officer provisioning, authenticator enrollment, Gemini, deposit, same-bank transfer and withdrawal checks. VNPay accepted its published test card for a checkout started on Oregon. Singapore recorded the signed browser return and Oregon read the same order as paid with no fulfillment.
+
 ## Setup checklist
 
 Never paste passwords or keys into chat, commits or screenshots.
