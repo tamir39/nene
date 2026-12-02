@@ -116,6 +116,52 @@ void test('customer catalog is read-only; denied roles and out-of-area never req
   );
   assert.equal(calls, 1);
 });
+void test('the HCM City catalogue is opt-in for both reads and route selection', async () => {
+  const legacy = { ...offices[1]!, id: 'nene-tdtu-demo' };
+  const city = {
+    ...legacy,
+    id: 'nene-hcm-tdtu-demo',
+    name: 'Nene Tôn Đức Thắng',
+    area: 'Thành phố Hồ Chí Minh',
+  };
+  let cityAvailable = false;
+  const db = {
+    query: async (sql: string, values: unknown[]) => {
+      if (sql.includes('id like')) {
+        assert.deepEqual(values, ['nene-hcm-%']);
+        return cityAvailable ? [city] : [];
+      }
+      assert.match(sql, /where id = any/);
+      assert.deepEqual(values, [
+        ['nene-tdtu-demo', 'nene-tan-phong-demo', 'nene-north-demo'],
+      ]);
+      return [legacy];
+    },
+  } as unknown as DatabaseService;
+  const routes = {
+    walk: async () => ({ points: [] }),
+  } as unknown as WalkingRouteService;
+  const controller = new BranchesController(db, routes);
+  const customer = request('customer');
+
+  assert.deepEqual((await controller.read(customer, 'hcm-city')).branches, [
+    legacy,
+  ]);
+  cityAvailable = true;
+  assert.deepEqual((await controller.read(customer)).branches, [legacy]);
+  assert.deepEqual((await controller.read(customer, 'hcm-city')).branches, [
+    city,
+  ]);
+  assert.equal((await controller.route(customer, origin)).branchId, legacy.id);
+  assert.equal(
+    (await controller.route(customer, origin, 'hcm-city')).branchId,
+    city.id,
+  );
+  await assert.rejects(
+    controller.read(customer, ['hcm-city', 'hcm-city']),
+    /Unknown office catalogue/,
+  );
+});
 void test('route parser rejects no route, malformed geometry and out-of-range summaries', () => {
   assert.equal(parseWalkingRoute(result()).distanceMeters, 200);
   assert.deepEqual(parseWalkingRoute(result()).points[0], origin);

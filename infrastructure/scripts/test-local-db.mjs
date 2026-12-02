@@ -9,6 +9,7 @@ const testFiles = [
   new URL('../supabase/tests/database/auto_demo_cash.test.sql', import.meta.url),
   new URL('../supabase/tests/database/identity_reference.test.sql', import.meta.url),
   new URL('../supabase/tests/database/face_verification.test.sql', import.meta.url),
+  new URL('../supabase/tests/database/hcm_demo_branches.test.sql', import.meta.url),
 ];
 const migrationsDir = new URL('../supabase/migrations/', import.meta.url);
 
