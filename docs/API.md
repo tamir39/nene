@@ -37,7 +37,7 @@ Base path: `/api/v1`. The Flutter client obtains its session from Supabase Auth 
 | `GET /me/accounts` | Active customer | `{ accounts: Account[] }`, scoped to the authenticated customer. |
 | `PATCH /me/contact` | Active customer | Accepts only `phone` and `address` (nullable); returns the updated `/me` profile. |
 | `POST /officer/customers` | Active officer; local demo activation configured | Requires UUID `Idempotency-Key` and `email`, `displayName`, `phone`, `address`, `initialPassword`; returns `CustomerDetail`. |
-| `GET /officer/customers?query=...` | Active officer | `{ customers: Customer[] }`; name/email/phone search with a query of at most 100 characters, at most 20 results. Empty query returns no rows. |
+| `GET /officer/customers` | Active officer | `{ customers: Customer[], nextOffset: number \| null }`. Lists active customers by name and ID, 20 per page. Optional `query` filters by name, email or phone (up to 100 characters). Pass `nextOffset` as `offset` with the same query to fetch another page. |
 | `GET /officer/customers/:id` | Active officer | `CustomerDetail` for an active customer; unknown/disabled customer returns 404. |
 | `PATCH /officer/customers/:id` | Active officer | Accepts `displayName`, `phone`, `address`, `requestReason`; returns updated `CustomerDetail`. |
 

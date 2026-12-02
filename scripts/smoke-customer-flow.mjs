@@ -190,12 +190,19 @@ try {
   assert.equal(updated.status, 200);
   assert.equal((await updated.json()).address, contact.address);
   assert.equal((await call('/me/accounts', officerToken)).status, 403);
-  stage = 'officer search and requested edit';
-  const empty = await call('/officer/customers?query=', officerToken);
-  assert.deepEqual((await empty.json()).customers, []);
+  stage = 'officer directory, search and requested edit';
+  for (const endpoint of ['/officer/customers', '/officer/customers?query=']) {
+    const response = await call(endpoint, officerToken);
+    assert.equal(response.status, 200);
+    const page = await response.json();
+    assert.ok(page.customers.length > 0 && page.customers.length <= 20);
+    assert.ok(page.nextOffset === null || (page.nextOffset === 20 && page.customers.length === 20));
+  }
   const search = await call(`/officer/customers?query=${encodeURIComponent(payload.email)}`, officerToken);
   assert.equal(search.status, 200);
-  assert.ok((await search.json()).customers.some(item => item.id === customer.id));
+  const match = await search.json();
+  assert.deepEqual(match.customers.map(item => item.id), [customer.id]);
+  assert.equal(match.nextOffset, null);
   const officerChange = {
     displayName: 'Synthetic corrected name', phone: contact.phone,
     address: 'Demo address 3', requestReason: 'Customer requested contact correction',
@@ -229,7 +236,7 @@ try {
   const replayed = await replayAfterRestart.json();
   assert.equal(replayed.id, customer.id);
   assert.equal(replayed.accounts.length, 1);
-  console.log('Passed local customer flow: officer creation/search/requested edit; customer login, own accounts and contact edit; denied privilege/ownership changes; concurrent replay and restart persistence.');
+  console.log('Passed local customer flow: officer creation, directory, search and requested edit; customer login, own accounts and contact edit; denied privilege/ownership changes; concurrent replay and restart persistence.');
 } catch (error) {
   failed = true;
   const detail = error instanceof assert.AssertionError && typeof error.actual === 'number' && typeof error.expected === 'number'
@@ -248,6 +255,7 @@ try {
       sql(`begin;
         delete from bank.profile_edit_audit where actor_id in (${ids}) or customer_id in (${ids});
         delete from bank.customer_creation_requests where officer_id = '${officerId}';
+        delete from bank.demo_cash_balances where customer_id in (${ids});
         delete from bank.banking_accounts where owner_id in (${ids});
         delete from bank.user_profiles where id in (${ids});
         commit;`);

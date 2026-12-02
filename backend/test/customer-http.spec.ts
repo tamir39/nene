@@ -29,6 +29,7 @@ void describe('customer HTTP permission/input boundaries (database/Auth fakes)',
   let server: Server;
   let profile: UserProfileRow;
   let mutations: { sql: string; values: unknown[] }[];
+  let searches: unknown[][];
 
   before(async () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
@@ -76,7 +77,11 @@ void describe('customer HTTP permission/input boundaries (database/Auth fakes)',
           }
           if (sql.includes('FROM bank.user_profiles')) {
             assert.ok(sql.includes("role = 'customer'"));
-            assert.ok(sql.includes('LIMIT 20'));
+            assert.ok(sql.includes("status = 'active'"));
+            assert.ok(
+              sql.includes('ORDER BY display_name, id LIMIT $2 OFFSET $3'),
+            );
+            searches.push(values);
             return [
               {
                 id: targetId,
@@ -130,6 +135,7 @@ void describe('customer HTTP permission/input boundaries (database/Auth fakes)',
       address: null,
     };
     mutations = [];
+    searches = [];
   });
   after(async () => {
     await app.close();
@@ -331,21 +337,37 @@ void describe('customer HTTP permission/input boundaries (database/Auth fakes)',
       .expect(404);
   });
 
-  void it('does not enumerate customers for blank search and validates query/id', async () => {
+  void it('lists active customers for officers and validates query, offset and ID', async () => {
+    await request(server)
+      .get('/api/v1/officer/customers')
+      .set(auth)
+      .expect(403);
     profile.role = 'officer';
-    const empty = await request(server)
+    const first = await request(server)
       .get('/api/v1/officer/customers')
       .set(auth)
       .expect(200);
-    assert.deepEqual(empty.body, { customers: [] });
+    assert.equal(first.body.customers[0].id, targetId);
+    assert.equal(first.body.nextOffset, null);
     await request(server)
-      .get('/api/v1/officer/customers?query=demo')
+      .get('/api/v1/officer/customers?query=%20demo%20&offset=20')
       .set(auth)
       .expect(200);
+    assert.deepEqual(searches, [
+      ['', 21, 0],
+      ['demo', 21, 20],
+    ]);
     await request(server)
       .get(`/api/v1/officer/customers?query=${'x'.repeat(101)}`)
       .set(auth)
       .expect(400);
+    for (const offset of ['-1', '2.5', '1&offset=2', '9007199254740992']) {
+      await request(server)
+        .get(`/api/v1/officer/customers?offset=${offset}`)
+        .set(auth)
+        .expect(400);
+    }
+    assert.equal(searches.length, 2);
     await request(server)
       .get('/api/v1/officer/customers/not-a-uuid')
       .set(auth)

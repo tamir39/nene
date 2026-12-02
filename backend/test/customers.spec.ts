@@ -121,6 +121,10 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
         return [];
       }
       if (sql.includes('FROM bank.user_profiles')) {
+        if (sql.includes('ORDER BY display_name, id')) {
+          const [, limit, offset] = values as [string, number, number];
+          return [...profiles.values()].slice(offset, offset + limit);
+        }
         const found = profiles.get(values[0] as string);
         return found ? [found] : [];
       }
@@ -309,9 +313,22 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
     );
   });
 
-  void it('uses empty search without enumerating customers and returns missing detail as 404', async () => {
-    assert.deepEqual(await service.search(officer, ''), { customers: [] });
-    assert.equal(calls.length, 0);
+  void it('paginates a blank search without skipping the lookahead customer', async () => {
+    for (let index = 1; index <= 21; index++) {
+      const id = String(index);
+      profiles.set(id, { id });
+    }
+    const first = await service.search(officer, '');
+    assert.equal(first.customers.length, 20);
+    assert.equal(first.customers[19]?.id, '20');
+    assert.equal(first.nextOffset, 20);
+    assert.deepEqual(await service.search(officer, '', first.nextOffset), {
+      customers: [{ id: '21' }],
+      nextOffset: null,
+    });
+  });
+
+  void it('returns missing customer detail as 404', async () => {
     await assert.rejects(
       service.detail(officer, customer.id),
       NotFoundException,
