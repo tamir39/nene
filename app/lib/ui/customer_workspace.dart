@@ -610,9 +610,9 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
         ],
         const SizedBox(height: 20),
         const Text(
-          'Educational banking project · synthetic money only. Identity '
-          'verification (eKYC) is not completed in this demo. Bills, top-ups '
-          'and tickets use the VNPay sandbox and never settle real services.',
+          'Educational banking project · some transactions use simulated '
+          'funds. Identity verification (eKYC) is not complete. Bills, top-ups '
+          'and tickets use the VNPay sandbox and do not pay real services.',
           textAlign: TextAlign.center,
           style: TextStyle(color: NeneColors.muted, fontSize: 12),
         ),
@@ -637,7 +637,7 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
       ActionTile(
         icon: Icons.manage_search_rounded,
         title: 'Find a customer',
-        body: 'Edit requested details, review a photo or add demo accounts.',
+        body: 'Edit requested details, review a photo or manage account types.',
         onTap: () => _go(_Page.search),
       ),
       if (widget.savingsPolicy != null) ...[
@@ -982,8 +982,8 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
             const SizedBox(height: 12),
             ActionTile(
               icon: Icons.add_card_outlined,
-              title: 'Add demo account',
-              body: 'Add a synthetic savings or mortgage account for testing.',
+              title: 'Add an account',
+              body: 'Add savings or set up a sample mortgage schedule.',
               onTap: () => _go(_Page.demoAccount),
             ),
           ],
@@ -1163,7 +1163,7 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
         _Steps(reviewing ? 1 : 0),
         const SizedBox(height: 20),
         const _Message(
-          'This demo creates one VND checking account with a zero balance. '
+          'Each new customer starts with one VND checking account at a zero balance. '
           'Money movements stay locked until a reference photo is accepted '
           'and the customer sets up an authenticator.',
         ),
@@ -1198,7 +1198,7 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
           const SizedBox(height: 16),
           const _Note(
             Icons.privacy_tip_outlined,
-            'Use synthetic details for this project demo. The customer sets '
+            'Use fictional details for this project. The customer sets '
             'their password with a one-time email code after creation.',
           ),
           if (widget.flow.creationError != null) ...[
@@ -1467,7 +1467,7 @@ class _OfficerEditFormState extends State<_OfficerEditForm> {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Sign-in email changes are not supported in this demo.',
+                    'Sign-in email changes are not available yet.',
                     style: TextStyle(color: NeneColors.muted, fontSize: 13),
                   ),
                 ],
@@ -1745,8 +1745,8 @@ class AccountCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 mortgage
-                    ? 'Synthetic demo · 0% sample schedule · no loan issued'
-                    : 'Synthetic demo account · no money deposited',
+                    ? 'Sample mortgage schedule · 0% · no loan issued'
+                    : 'Sample account · no money deposited',
                 style: muted,
               ),
             ],

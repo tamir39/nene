@@ -204,10 +204,7 @@ void main() {
         );
         await captureTransfer(tester, 'cash-${operation.name}-review');
         await tester.enterText(find.byType(TextField), '123456');
-        await tap(
-          tester,
-          deposit ? 'Confirm demo deposit' : 'Confirm demo withdrawal',
-        );
+        await tap(tester, deposit ? 'Confirm deposit' : 'Confirm withdrawal');
         expect(owner.session, isNotNull);
         expect(find.textContaining('No real cash moved.'), findsOneWidget);
         expect(find.text('Cancel confirmation'), findsNothing);
@@ -215,7 +212,7 @@ void main() {
         await tap(tester, 'Start another ${operation.name}');
         expect(
           find.text(
-            '${deposit ? 'Deposited' : 'Withdrawn'} 100,000 VND · demo funds',
+            '${deposit ? 'Deposited' : 'Withdrawn'} 100,000 VND · simulated cash',
           ),
           findsOneWidget,
         );
@@ -249,12 +246,12 @@ void main() {
       await tester.enterText(find.byType(TextField), '100000');
       await tap(tester, 'Review confirmation');
       await tester.enterText(find.byType(TextField), '123456');
-      await tap(tester, 'Confirm demo deposit');
+      await tap(tester, 'Confirm deposit');
       expect(owner.session, isNull);
       expect(find.textContaining('Outcome is unconfirmed.'), findsOneWidget);
       expect(find.textContaining('completed.'), findsNothing);
       expect(find.textContaining('not posted'), findsNothing);
-      expect(find.text('Confirm demo deposit'), findsNothing);
+      expect(find.text('Confirm deposit'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -309,7 +306,7 @@ void main() {
       expect(find.text('Cancel confirmation'), findsNothing);
       await captureTransfer(tester, 'demo-transfer-sent');
       await tap(tester, 'Start another transfer');
-      expect(find.text('Sent 100,000 VND · demo funds'), findsOneWidget);
+      expect(find.text('Sent 100,000 VND · practice funds'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

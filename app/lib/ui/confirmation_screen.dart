@@ -77,7 +77,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
   String get _noun =>
       _cash ? (_deposit ? 'Deposit' : 'Withdrawal') : 'Transfer';
   String get _confirmLabel => _cash
-      ? (_deposit ? 'Confirm demo deposit' : 'Confirm demo withdrawal')
+      ? (_deposit ? 'Confirm deposit' : 'Confirm withdrawal')
       : _interbank
       ? 'Confirm simulated transfer'
       : 'Confirm and send demo funds';
@@ -142,7 +142,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
       if (mounted) {
         setState(
           () => _error = _cash
-              ? 'Check available funds, prepared demo accounts, an unexpired accepted reference and an amount below 5,000,000 VND. For a rejected code, check status before a new review; wait for a fresh code or 15 minutes after too many attempts.'
+              ? 'Check available funds, an eligible account, an unexpired accepted reference and an amount below 5,000,000 VND. For a rejected code, check status before a new review; wait for a fresh code or 15 minutes after too many attempts.'
               : _send
               ? 'Check available funds, prepared demo accounts, an unexpired accepted reference and an amount up to 50,000,000 VND. For a rejected code, check status before a new review; wait for a fresh code or 15 minutes after too many attempts.'
               : 'Details or code were not accepted, or the code was already used. Check status, then start a new review with a fresh code. After too many attempts, wait 15 minutes.',
@@ -347,7 +347,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
   String get _title => _interbank
       ? 'Other-bank demo transfer'
       : _cash
-      ? (_deposit ? 'Deposit demo funds' : 'Withdraw demo funds')
+      ? (_deposit ? 'Deposit money' : 'Withdraw money')
       : _send
       ? 'Transfer demo funds'
       : 'Transfer confirmation';
@@ -355,7 +355,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
   String get _intro => _interbank
       ? 'Local simulation with fictional banks and test recipients. No real bank receives a payment. Confirmation changes your source demo balance and records simulated delivery. Each transfer can be up to 50,000,000 VND; large transfers also need a face check.'
       : _cash
-      ? 'Local cash simulation only. Deposits move your limited simulated cash into this account; withdrawals move it back. No real cash or external payment is involved. Amounts of 5,000,000 VND or more are blocked.'
+      ? 'Practice only: this moves limited simulated cash into or out of your account. No real cash or external payment is involved. Amounts of 5,000,000 VND or more are blocked.'
       : _send
       ? 'Synthetic local funds only. Sending changes both demo balances and records a transfer. Each transfer can be up to 50,000,000 VND; large transfers also need a face check.'
       : 'Confirmation preview only. No money will be sent. Identity checks and money movement are not available yet.';
@@ -364,7 +364,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
   String get _modeLabel => _interbank
       ? 'Simulated · fictional bank'
       : _cash
-      ? 'Simulated cash · demo'
+      ? 'Simulated cash'
       : _send
       ? 'Synthetic demo funds'
       : 'Preview · not sent';
@@ -389,7 +389,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
       _interbank
           ? 'Simulated delivery recorded. Your source demo balance and transaction history were updated. No real bank received a payment.'
           : _cash
-          ? 'Demo ${_noun.toLowerCase()} completed. Account balance and history were updated. No real cash moved.'
+          ? '$_noun completed. Account balance and history were updated. No real cash moved.'
           : 'Demo transfer sent. Balances and transaction history were updated.',
     'factor_confirmed' =>
       'Authenticator checked for these details. Transfer not sent.',
@@ -422,7 +422,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
           title: _interbank
               ? 'Simulated transfer complete'
               : _cash
-              ? 'Demo ${_noun.toLowerCase()} complete'
+              ? '$_noun complete'
               : 'Demo transfer successful',
         ),
         'factor_confirmed' => (
@@ -499,9 +499,9 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
           _StatusHeader(
             icon: Icons.block_rounded,
             tone: _Tone.warning,
-            title: 'Demo unavailable',
+            title: _cash ? 'Not available yet' : 'Demo unavailable',
             message: _cash
-                ? 'This local cash demo is not enabled. Ask the project team to prepare the demo account.'
+                ? 'Local deposits and withdrawals are not set up for this account yet. Ask the project team to prepare it.'
                 : 'This local transfer demo is not enabled. Ask the project team to prepare the demo accounts.',
           ),
           const SizedBox(height: 8),
@@ -680,7 +680,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
                   ? 'Simulated'
                   : _cash
                   ? (_deposit ? 'Deposited' : 'Withdrawn')
-                  : 'Sent'} ${_money((item['receipt'] as Map)['amountMinor'])} · demo funds'
+                  : 'Sent'} ${_money((item['receipt'] as Map)['amountMinor'])} · ${_cash ? 'simulated cash' : 'practice funds'}'
             : '${item['state']} · check before sending again',
         style: const TextStyle(
           fontSize: 14.5,
@@ -1516,7 +1516,7 @@ class _SourceCard extends StatelessWidget {
             ],
           ),
         ),
-        if (account.isDemo) const _Pill('Demo'),
+        if (account.isDemo) const _Pill('Practice'),
       ],
     ),
   );

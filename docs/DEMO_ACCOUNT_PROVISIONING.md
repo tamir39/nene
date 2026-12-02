@@ -7,7 +7,7 @@ Implemented 3 November 2026 to support PDF p. 1 officer account administration (
 The user starts local `run.bat`; the runner applies forward migrations and builds the updated app. Do not start Android Studio or the emulator for this check.
 
 1. Sign in as an officer. Use **Find a customer** and open a synthetic customer whose email ends in `.invalid` or `.test`, such as a customer created with `example.invalid`.
-2. Choose **Add demo account**, select **Savings**, enter a reason and acknowledge that the details are synthetic. Create the account. Customer details reload with a savings card at **0 VND**.
+2. Choose **Add an account**, select **Savings**, enter a reason and confirm that the customer and account details are for local testing. Create the account. Customer details reload with a savings card at **0 VND**.
 3. Add **Mortgage** for the same customer. For example: sample principal `12000000` VND, term `12` months, first due `2026-12-01`, plus reason and acknowledgement. The card shows a synthetic **1,000,000 VND** monthly payment and no loan issued.
 4. Sign in as that customer and choose **Refresh accounts**. Checking, saving and mortgage appear in their own views. Another customer cannot see these accounts. An officer can change the savings rate through **Manage savings rate**, then the customer refreshes to see it; a zero balance still produces zero profit.
 5. Repeating creation for an existing demo type is rejected. If a reply is lost, use **Retry same request**. If you leave/reload the form, check the customer before starting again; the server still prevents a second account of the same demo type.

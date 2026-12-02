@@ -441,8 +441,8 @@ void main() {
       await transfer.tap(
         tester,
         operation == CashOperation.deposit
-            ? 'Confirm demo deposit'
-            : 'Confirm demo withdrawal',
+            ? 'Confirm deposit'
+            : 'Confirm withdrawal',
       );
       await _scrollToTop(tester);
       await _shoot(tester, 'money-${operation.name}-receipt');

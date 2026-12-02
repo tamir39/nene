@@ -81,7 +81,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                   date.compareTo('2100-12-31') > 0))) {
         setState(
           () => _message =
-              'Confirm synthetic data and enter a reason of 5–500 characters. For a mortgage, use whole VND from the term length up to 1 trillion, 1–360 months and a valid date (2000–2100).',
+              'Confirm this is a test customer and enter a reason of 5–500 characters. For a mortgage, use whole VND from the term length up to 1 trillion, 1–360 months and a valid date (2000–2100).',
         );
         return;
       }
@@ -126,7 +126,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                 ApiFailure.notFound,
               ].contains(error.failure);
           _message = _blocked
-              ? 'This account could not be added. Check the customer: only local synthetic customers are allowed, with one demo account of each type.'
+              ? 'This account could not be added. Use an eligible local test customer; each customer can have only one savings and one mortgage account.'
               : 'Creation could not be confirmed. Retry the same request, or check the customer before starting again. The details are kept unchanged for a safe retry.';
         });
       }
@@ -141,7 +141,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
     return WorkspaceContent(
       children: [
         Text(
-          'Add demo account',
+          'Add an account',
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 16),
@@ -176,7 +176,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
         const _Note(
           icon: Icons.science_outlined,
           text:
-              'Local synthetic customers only (.invalid or .test email). One demo savings and one demo mortgage account per customer. Opening balance is 0 VND; no money is moved.',
+              'Local test customers only (email ending in .invalid or .test). Each customer can have one savings and one mortgage account. Savings starts at 0 VND; a mortgage shows a sample 0% schedule, not a real loan.',
         ),
         const SizedBox(height: 24),
         const SectionTitle('Account type'),
@@ -259,7 +259,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                   enabled: _editable,
                   maxLength: 500,
                   decoration: const InputDecoration(
-                    labelText: 'Reason for demo account',
+                    labelText: 'Reason for opening account',
                   ),
                 ),
               ],
@@ -279,7 +279,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
             borderRadius: BorderRadius.circular(16),
           ),
           title: const Text(
-            'I confirm this customer and these details are synthetic test data.',
+            'I confirm this is a test customer and these details are fictional.',
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
         ),
@@ -297,7 +297,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
         if (_busy) ...[
           const SizedBox(height: 12),
           const LinearProgressIndicator(
-            semanticsLabel: 'Creating demo account',
+            semanticsLabel: 'Creating account',
             borderRadius: BorderRadius.all(Radius.circular(99)),
           ),
         ],
@@ -305,7 +305,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
         FilledButton(
           onPressed: _busy || _blocked ? null : _submit,
           child: Text(
-            _attempt == null ? 'Create demo account' : 'Retry same request',
+            _attempt == null ? 'Create account' : 'Retry same request',
           ),
         ),
         const SizedBox(height: 4),

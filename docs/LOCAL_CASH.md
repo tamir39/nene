@@ -4,7 +4,7 @@ Implemented 3 November 2026 after the user requested deposits and withdrawals. T
 
 ## Behavior and limits
 
-Customers can choose **Deposit demo funds** or **Withdraw demo funds** on their own active VND checking and saving accounts. Both use the same review, authenticator, cancellation, receipt and history flow as [local transfers](LOCAL_TRANSFERS.md). A completed deposit credits the bank account and debits simulated cash; a withdrawal debits the account and credits simulated cash. Each posts a typed credit/debit history entry. Back to accounts reloads balances, including savings estimates derived from the current balance.
+Customers can choose **Deposit money** or **Withdraw money** on their own active VND checking and saving accounts. Both use the same review, authenticator, cancellation, receipt and history flow as [local transfers](LOCAL_TRANSFERS.md). A completed deposit credits the bank account and debits simulated cash; a withdrawal debits the account and credits simulated cash. Each posts a typed credit/debit history entry. Back to accounts reloads balances, including savings estimates derived from the current balance.
 
 Simulated cash represents test funds outside bank accounts. It is **not real cash, a wallet product, a payment-provider sandbox or an external settlement integration**. A backend-only local CLI creates 3,000,000 VND once per customer, shared across that customer's eligible accounts. The app cannot refill it. Repeating setup for another eligible account of the same customer prepares that account without adding more cash. Withdrawals replenish this simulated cash by reducing the actual demo account balance by the same amount. The existing transfer opening seed remains separate and is never silently rerun.
 
@@ -58,8 +58,8 @@ Invalid fields, missing reference, insufficient money, unsupported account or re
    ```
 
    The command verifies the running owned `supabase_db_nene-local` container/project label, prepares that account, creates simulated cash only if absent and enables the local flag. It does not change a bank balance, insert financial history, approve a reference or alter roles/security. Repeating it does not refill cash. Use it for another eligible account of the same customer if needed; the same cash balance is shared.
-4. Stop/restart `run.bat` to load the flag. Open **Deposit demo funds**, review 100,000 VND and confirm with a fresh authenticator code. From a zero-balance account and fresh cash seed, expect bank balance 100,000 and simulated cash 2,900,000, plus one deposit credit entry.
-5. Wait for a fresh code, then **Withdraw demo funds** for 40,000 VND. Expect bank balance 60,000 and simulated cash 2,940,000, plus one withdrawal debit. No real cash moves. Sign out/in to check recent receipts and monthly history.
+4. Stop/restart `run.bat` to load the flag. Open **Deposit money**, review 100,000 VND and confirm with a fresh authenticator code. From a zero-balance account and fresh cash seed, expect bank balance 100,000 and simulated cash 2,900,000, plus one deposit credit entry.
+5. Wait for a fresh code, then **Withdraw money** for 40,000 VND. Expect bank balance 60,000 and simulated cash 2,940,000, plus one withdrawal debit. No real cash moves. Sign out/in to check recent receipts and monthly history.
 6. Try insufficient funds, 5,000,000 VND, and a reused code; none should post. Mortgage accounts have no deposit/withdrawal buttons and backend attempts are denied. Changing the reviewed amount requires a new review/code.
 
 The normal demo has not been launched or seeded by this implementation. `run.bat` and its LAN/port helpers remain local and uncommitted. No provider account, cost, cloud resource or publication was created.

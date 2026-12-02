@@ -408,7 +408,7 @@ class _AccountStrip extends StatelessWidget {
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: const Text(
-                    'Synthetic demo account',
+                    'Sample account',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,

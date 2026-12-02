@@ -98,7 +98,7 @@ void main() {
     );
     expect(find.text('Next due: 2026-12-01'), findsOneWidget);
     expect(
-      find.text('Synthetic demo · 0% sample schedule · no loan issued'),
+      find.text('Sample mortgage schedule · 0% · no loan issued'),
       findsOneWidget,
     );
 
@@ -232,14 +232,14 @@ void main() {
         if (account.type == 'saving') {
           expect(find.text('Annual rate: 6.00%'), findsOneWidget);
           expect(
-            find.text('Synthetic demo account · no money deposited'),
+            find.text('Sample account · no money deposited'),
             findsOneWidget,
           );
           expect(find.textContaining('50,000 VND'), findsOneWidget);
         } else {
           expect(find.text('Monthly repayment'), findsOneWidget);
           expect(
-            find.text('Synthetic demo · 0% sample schedule · no loan issued'),
+            find.text('Sample mortgage schedule · 0% · no loan issued'),
             findsOneWidget,
           );
           expect(find.text('Next due: 2026-12-01'), findsOneWidget);
