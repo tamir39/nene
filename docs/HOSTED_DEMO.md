@@ -31,6 +31,8 @@ Check sign-in and roles, account history, transaction-bound authentication and m
 
 On 3 December 2026, Oregon passed Auth, role and account ownership, private reference storage, synthetic officer provisioning, authenticator enrollment, Gemini, deposit, same-bank transfer and withdrawal checks. VNPay accepted its published test card for a checkout started on Oregon. Singapore recorded the signed browser return and Oregon read the same order as paid with no fulfillment.
 
+Android build `1.0.11+12` uses the same Oregon API. The **Back to Nene** button on the VNPay return page opens the Android app using the fixed `nene://payments/return` link and targets the Nene package. The link carries no payment data. The app resumes its existing screen when the activity is still open and uses its normal sign-in flow on a cold start. Older builds and browsers can use the short switch-back instruction. The signed VNPay callback and the app's own payment status remain authoritative.
+
 ## Setup checklist
 
 Never paste passwords or keys into chat, commits or screenshots.

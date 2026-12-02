@@ -508,8 +508,8 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
     _go(_Page.accounts);
   }
 
-  void _openPayments({String? service, bool movies = false}) {
-    _paymentService = service;
+  void _openPayments({bool movies = false}) {
+    _paymentService = null;
     _moviePayments = movies;
     _assistantDestination = false;
     _go(_Page.payments);
@@ -914,13 +914,8 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
           _actionGroup([
             _serviceRow(
               Icons.receipt_long_outlined,
-              'Bills',
+              'Bills and top-ups',
               _hasAccounts ? () => _openPayments() : null,
-            ),
-            _serviceRow(
-              Icons.phone_iphone_rounded,
-              'Top-up',
-              _hasAccounts ? () => _openPayments(service: 'phone') : null,
             ),
             _serviceRow(
               Icons.local_movies_outlined,
@@ -954,7 +949,8 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
     bool enabled = true,
   }) => ListTile(
     contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-    minTileHeight: 48,
+    minTileHeight: subtitle == null ? 48 : 76,
+    minVerticalPadding: subtitle == null ? null : 12,
     iconColor: NeneColors.muted,
     leading: Icon(icon, size: 20),
     title: Text(
@@ -966,7 +962,9 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
         color: enabled ? NeneColors.ink : NeneColors.muted,
       ),
     ),
-    subtitle: subtitle,
+    subtitle: subtitle == null
+        ? null
+        : Padding(padding: const EdgeInsets.only(top: 4), child: subtitle),
     trailing: onTap == null ? null : const Icon(Icons.chevron_right, size: 17),
     enabled: enabled,
     onTap: onTap,
@@ -1072,7 +1070,7 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
       const SizedBox(height: 16),
       Card(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           child: Row(
             children: [
               if (MediaQuery.textScalerOf(context).scale(14) <= 21) ...[
@@ -1087,7 +1085,7 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
                       profile.displayName,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 6),
                     SelectableText(
                       profile.email ?? context.tr('Not provided'),
                       style: _profileDetailStyle,

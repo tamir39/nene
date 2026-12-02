@@ -6,6 +6,8 @@ The current Flutter direction uses teal-and-apricot Open Pocket branding with ne
 
 Profile uses the Services row layout and spacing for contact details and settings. The account identity sits on a white card. At large text sizes, the identity text takes priority over the decorative avatar. Payments, activity, transfer, security, identity, assistant and branch screens share more of the same typography, panel surfaces and spacing. Text fields offer a clear action when they contain text, including both sign-in fields. The password visibility toggle remains beside the clear action. On Android, the status inset uses the white header surface with dark system icons.
 
+Build 12 combines bills and phone top-up into one **Bills and top-ups** entry in Services. The shared screen still offers each payment type. Movies stays a separate destination. Profile gives labels and values more room in its two-line rows.
+
 ## Open Pocket branding, 1 December 2026
 
 Home puts the available balance on a compact deep-teal card with an outline of the Open Pocket mark. Transfer, History and Bills appear below it when available. The checking-account row opens account details and has its own copy control. Services highlights Transfer in pale teal and groups the remaining actions into regular-weight rows. The active tab uses deep teal. Most controls use ink, and enabled final transfer, cash and checkout buttons use transaction teal. This pass applies the hierarchy to screens supporting BR-01–BR-13 and TR-06.

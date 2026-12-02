@@ -177,6 +177,14 @@ void describe('payment HTTP session and callback boundary (Auth/database fakes)'
       .expect('Referrer-Policy', 'no-referrer');
     assert.match(baseline.text, /Return to Nene/);
     assert.doesNotMatch(baseline.text, /<script|<form|<iframe|https?:\/\//);
+    assert.deepEqual(
+      [...baseline.text.matchAll(/\bhref="([^"]+)"/g)].map(([, href]) => href),
+      [
+        'intent://payments/return#Intent;scheme=nene;package=vn.nene.bank;S.browser_fallback_url=https%3A%2F%2Fnene-43ej.onrender.com%2Fapi%2Fv1%2Fpayments%2Fvnpay%2Freturn%23switch-back;end',
+      ],
+    );
+    assert.match(baseline.text, /id="switch-back"/);
+    assert.match(baseline.text, /Check payment status/);
     const forged = signedCallback().replace(
       'vnp_Amount=20000000',
       'vnp_Amount=30000000',
