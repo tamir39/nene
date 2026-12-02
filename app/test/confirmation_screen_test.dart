@@ -340,7 +340,9 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
-  testWidgets('disabled local demo cannot request a review', (tester) async {
+  testWidgets('disabled local transfer explains why it cannot be reviewed', (
+    tester,
+  ) async {
     await showScreen(
       tester,
       (req) async => req.url.path.endsWith('/configuration')
@@ -356,7 +358,13 @@ void main() {
           .onPressed,
       isNull,
     );
-    expect(find.textContaining('not enabled'), findsOneWidget);
+    expect(find.text("Transfers aren't available yet"), findsOneWidget);
+    expect(
+      find.text(
+        "This app isn't set up to send money yet. Please contact the project team.",
+      ),
+      findsOneWidget,
+    );
   });
   setUpAll(() async {
     if (!const bool.fromEnvironment('CAPTURE_CONFIRMATION_UI')) return;

@@ -499,10 +499,10 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
           _StatusHeader(
             icon: Icons.block_rounded,
             tone: _Tone.warning,
-            title: _cash ? 'Not available yet' : 'Demo unavailable',
+            title: _cash ? 'Not available yet' : "Transfers aren't available yet",
             message: _cash
                 ? 'Local deposits and withdrawals are not set up for this account yet. Ask the project team to prepare it.'
-                : 'This local transfer demo is not enabled. Ask the project team to prepare the demo accounts.',
+                : "This app isn't set up to send money yet. Please contact the project team.",
           ),
           const SizedBox(height: 8),
           Center(
