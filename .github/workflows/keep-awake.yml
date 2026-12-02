@@ -27,4 +27,4 @@ jobs:
           curl --fail --silent --show-error --max-time 90
           --retry 2 --retry-delay 10 --output /dev/null
           --write-out "health %{http_code} in %{time_total}s\n"
-          https://nene-43ej.onrender.com/api/v1/health
+          https://nene-api-oregon.onrender.com/api/v1/health
