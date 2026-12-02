@@ -210,24 +210,30 @@ export class ConfirmationService {
   ) {}
   async configuration(req: AuthenticatedRequest, operation: Operation = true) {
     this.security.identity(req);
+    const localSameBank =
+      operation === true &&
+      this.env?.nodeEnv !== 'production' &&
+      this.env?.localServices === true;
     const enabled =
-      (operation === 'interbank'
+      localSameBank ||
+      ((operation === 'interbank'
         ? this.env?.localInterbankEnabled
         : isCash(operation)
           ? this.env?.localCashEnabled
           : this.env?.localTransfersEnabled) === true &&
-      (this.env?.nodeEnv !== 'production' ||
-        this.env?.demoDeployment === 'hosted-sandbox');
-    const rows = enabled
-      ? await this.db.query<{ enabled: boolean }>(
-          operation === 'interbank'
-            ? 'select enabled from bank.local_interbank_settings where id'
-            : isCash(operation)
-              ? 'select enabled from bank.local_cash_settings where id'
-              : 'select enabled from bank.local_transfer_settings where id',
-          [],
-        )
-      : [];
+        (this.env?.nodeEnv !== 'production' ||
+          this.env?.demoDeployment === 'hosted-sandbox'));
+    const rows =
+      enabled && !localSameBank
+        ? await this.db.query<{ enabled: boolean }>(
+            operation === 'interbank'
+              ? 'select enabled from bank.local_interbank_settings where id'
+              : isCash(operation)
+                ? 'select enabled from bank.local_cash_settings where id'
+                : 'select enabled from bank.local_transfer_settings where id',
+            [],
+          )
+        : [];
     const recipients =
       operation === 'interbank'
         ? await this.db.query<ExternalRecipient>(
@@ -252,7 +258,7 @@ export class ConfirmationService {
       });
     }
     return {
-      enabled: enabled && rows[0]?.enabled === true,
+      enabled: localSameBank || (enabled && rows[0]?.enabled === true),
       highValueThresholdMinor: '5000000',
       currency: 'VND',
       ...(isTransfer(operation)

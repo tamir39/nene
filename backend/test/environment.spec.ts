@@ -43,7 +43,7 @@ void describe('environment boundaries', () => {
       LOCAL_INTERBANK_ENABLED: 'true',
     });
     assert.equal(enabled.localInterbankEnabled, true);
-    assert.equal(enabled.localTransfersEnabled, false);
+    assert.equal(enabled.localTransfersEnabled, true);
     assert.equal(enabled.localCashEnabled, false);
     for (const override of [
       { LOCAL_INTERBANK_ENABLED: 'yes' },
@@ -215,11 +215,9 @@ void describe('environment boundaries', () => {
         }),
       );
   });
-  void it('enables synthetic transfers only with explicit non-production loopback configuration', () => {
-    assert.equal(
-      readEnvironment(localEnvironment).localTransfersEnabled,
-      false,
-    );
+  void it('enables same-bank demo transfers by default only with non-production loopback services', () => {
+    assert.equal(readEnvironment(localEnvironment).localServices, true);
+    assert.equal(readEnvironment(localEnvironment).localTransfersEnabled, true);
     assert.equal(
       readEnvironment({ ...localEnvironment, LOCAL_TRANSFERS_ENABLED: 'true' })
         .localTransfersEnabled,
@@ -247,6 +245,13 @@ void describe('environment boundaries', () => {
         }),
       );
     }
+    assert.equal(
+      readEnvironment({
+        ...localEnvironment,
+        LOCAL_TRANSFERS_ENABLED: 'false',
+      }).localTransfersEnabled,
+      true,
+    );
   });
   void it('fails closed when authentication configuration is missing', () => {
     assert.throws(

@@ -8,6 +8,7 @@ export interface Environment {
   supabaseUrl: string;
   supabasePublishableKey: string;
   supabaseSecretKey?: string;
+  localServices?: boolean;
   localTransfersEnabled?: boolean;
   localCashEnabled?: boolean;
   localInterbankEnabled?: boolean;
@@ -254,7 +255,8 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     nodeEnv: nodeEnv as Environment['nodeEnv'],
     host: env.HOST?.trim() || '127.0.0.1',
     port,
-    localTransfersEnabled,
+    localServices,
+    localTransfersEnabled: localServices || localTransfersEnabled,
     localCashEnabled,
     localInterbankEnabled,
     ...(hostedSandbox ? { demoDeployment: 'hosted-sandbox' as const } : {}),

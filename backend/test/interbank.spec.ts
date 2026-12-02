@@ -384,6 +384,13 @@ void test('configuration labels fictional recipients and requires independent no
   await rejectStatus(f.service.review(request(), body, 'interbank'), 409);
 });
 
+void test('same-bank demo transfers need no extra local feature gate', async () => {
+  const f = fixture();
+  f.env.localServices = true;
+  f.disableDatabase();
+  assert.equal((await f.service.configuration(request(), true)).enabled, true);
+});
+
 void test('officers are denied before interbank data or proof access', async () => {
   const db = {
     query: () => {

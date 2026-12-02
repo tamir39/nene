@@ -1,5 +1,5 @@
 // Used only by the explicit local CLI and its isolated test fixture.
-export function transferSeedSql(source, recipient) {
+export function transferSeedSql(source, recipient, enableGate = true) {
   if (
     !/^\d{12}$/.test(source ?? "") ||
     !/^\d{12}$/.test(recipient ?? "") ||
@@ -18,6 +18,6 @@ export function transferSeedSql(source, recipient) {
       update bank.banking_accounts set is_demo=true where id in(s.id,d.id);
       update bank.banking_accounts set balance_minor=3000000 where id=s.id;
       insert into bank.demo_transfer_seeds(source_id,recipient_id,amount_minor) values(s.id,d.id,3000000);
-      update bank.local_transfer_settings set enabled=true where id;
+      ${enableGate ? "update bank.local_transfer_settings set enabled=true where id;" : ""}
     end $$;commit;`;
 }

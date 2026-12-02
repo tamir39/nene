@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { parseEnv } from "node:util";
 import { transferSeedSql } from "./lib/transfer-seed.mjs";
@@ -37,7 +37,7 @@ try {
     info.Config?.Labels?.["com.supabase.cli.project"] !== "nene-local"
   )
     throw new Error();
-  const sql = transferSeedSql(source, recipient);
+  const sql = transferSeedSql(source, recipient, false);
   execFileSync(
     "docker",
     [
@@ -62,17 +62,8 @@ try {
       stdio: ["pipe", "pipe", "pipe"],
     },
   );
-  const lines = raw
-    .split(/\r?\n/)
-    .filter((line) => !/^LOCAL_TRANSFERS_ENABLED=/.test(line));
-  while (lines.at(-1) === "") lines.pop();
-  writeFileSync(
-    envPath,
-    lines.join("\n") + "\nLOCAL_TRANSFERS_ENABLED=true\n",
-    { mode: 0o600 },
-  );
   console.log(
-    "Prepared synthetic accounts with a one-time 3,000,000 VND opening fixture (repeat is a no-op). No deposit or real money. Restart run.bat to load the local-only flag.",
+    "Prepared synthetic accounts with a one-time 3,000,000 VND opening fixture (repeat is a no-op). No deposit or real money. Local same-bank transfers are already enabled.",
   );
 } catch {
   console.error(
