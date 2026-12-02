@@ -178,7 +178,7 @@ void main() {
     await _shoot(tester, 'customer-services');
     final deposit = tester.widget<Text>(find.text('Deposit'));
     expect(deposit.style?.fontWeight, FontWeight.w400);
-    await tester.tap(find.byTooltip('Sign out'));
+    await openProfileSignOut(tester);
     await _shoot(tester, 'customer-sign-out');
   });
 
@@ -313,7 +313,12 @@ void main() {
     expect(find.widgetWithText(ListTile, 'Liên ngân hàng'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await signOutFromToolbar(tester, label: 'Đăng xuất');
+    await signOutFromProfile(
+      tester,
+      label: 'Đăng xuất',
+      profileLabel: 'Hồ sơ',
+      actionLabel: 'Đăng xuất khỏi Nene',
+    );
     expect(find.text('Đăng nhập'), findsOneWidget);
     await tester.tap(find.text('Tiếng Việt'));
     await tester.pumpAndSettle();

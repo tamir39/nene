@@ -162,18 +162,21 @@ const vietnamese = <String, String>{
       'Nhập 12–128 ký tự, không dùng ký tự điều khiển.',
   'Search by name or sign-in email.': 'Tìm theo tên hoặc email đăng nhập.',
   'Name or email': 'Tên hoặc email',
+  'Clear search': 'Xóa nội dung tìm kiếm',
+  'Customer directory': 'Danh bạ khách hàng',
+  'Customer list': 'Danh sách khách hàng',
+  'Search results': 'Kết quả tìm kiếm',
   'Search customers': 'Tìm khách hàng',
   'Searching customers': 'Đang tìm khách hàng',
-  'Search to get started': 'Tìm khách hàng',
-  'Enter a name or email to find a customer.':
-      'Nhập tên hoặc email để tìm khách hàng.',
+  'Loading customers': 'Đang tải khách hàng',
+  'Retry customers': 'Tải lại danh sách',
+  'No customers yet': 'Chưa có khách hàng',
+  'New customers will appear here.': 'Khách hàng mới sẽ xuất hiện ở đây.',
   'No customers found': 'Không tìm thấy khách hàng',
   'Check the name or email and try again.':
       'Kiểm tra tên hoặc email rồi thử lại.',
   'No email available': 'Chưa có email',
   'View customer': 'Xem khách hàng',
-  'Showing up to 20 results. Try a more specific search.':
-      'Hiển thị tối đa 20 kết quả. Hãy thử tìm cụ thể hơn.',
   'Requested profile change': 'Chỉnh sửa hồ sơ theo yêu cầu',
   'Make only the changes the customer requested.':
       'Chỉ sửa những mục khách hàng yêu cầu.',

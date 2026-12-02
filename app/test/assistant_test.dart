@@ -417,7 +417,7 @@ void main() {
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('history October 2026'), findsOneWidget);
-      await signOutFromToolbar(tester);
+      await signOutFromProfile(tester);
       expect(find.text('Nene assistant'), findsNothing);
       expect(find.text('history October 2026'), findsNothing);
       await tester.pumpWidget(const SizedBox());

@@ -47,12 +47,12 @@ class NenePageIntro extends StatelessWidget {
           ExcludeSemantics(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: NeneColors.surfaceSubtle,
+                color: const Color(0xFFE2EEED),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: SizedBox.square(
                 dimension: 48,
-                child: Icon(icon, color: NeneColors.ink, size: 23),
+                child: Icon(icon, color: NeneColors.brandDeep, size: 23),
               ),
             ),
           ),
@@ -64,7 +64,7 @@ class NenePageIntro extends StatelessWidget {
 
 enum NeneSurfaceTone { neutral, subtle }
 
-/// Bordered surface for the summary or action that anchors a screen.
+/// Raised content panel or recessed supporting surface.
 class NeneSurface extends StatelessWidget {
   const NeneSurface({
     super.key,
@@ -84,8 +84,8 @@ class NeneSurface extends StatelessWidget {
         color: tone == NeneSurfaceTone.subtle
             ? NeneColors.surfaceSubtle
             : NeneColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: NeneColors.line),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: tone == NeneSurfaceTone.neutral ? nenePanelShadow : null,
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -113,7 +113,7 @@ class NeneAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: const BoxDecoration(
-        color: NeneColors.surfaceSubtle,
+        color: Color(0xFFE4F0EF),
         shape: BoxShape.circle,
       ),
       child: Text(
@@ -121,7 +121,7 @@ class NeneAvatar extends StatelessWidget {
         style: TextStyle(
           fontSize: size * .36,
           fontWeight: FontWeight.w500,
-          color: NeneColors.ink,
+          color: NeneColors.brandDeep,
         ),
       ),
     ),
@@ -180,72 +180,90 @@ class BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: NeneColors.brandDeep,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: CustomPaint(
-        painter: const _PocketOutline(),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 12, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.tr('Available balance'),
-                      style: const TextStyle(
-                        color: NeneColors.brandTint,
-                        fontWeight: FontWeight.w400,
-                        fontSize: 14,
+    const corners = BorderRadius.all(Radius.circular(20));
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: corners,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x2813383E),
+            offset: Offset(0, 5),
+            blurRadius: 8,
+          ),
+          BoxShadow(
+            color: Color(0x1E15383E),
+            offset: Offset(0, 13),
+            blurRadius: 24,
+          ),
+        ],
+      ),
+      child: Material(
+        color: NeneColors.brandDeep,
+        borderRadius: corners,
+        clipBehavior: Clip.antiAlias,
+        child: CustomPaint(
+          painter: const _PocketOutline(),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 12, 12, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.tr('Available balance'),
+                        style: const TextStyle(
+                          color: NeneColors.brandTint,
+                          fontWeight: FontWeight.w400,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: hidden
-                        ? context.tr('Show balance')
-                        : context.tr('Hide balance'),
-                    onPressed: onToggleHidden,
-                    color: NeneColors.brandTint,
-                    focusColor: Colors.white24,
-                    hoverColor: Colors.white12,
-                    iconSize: 21,
-                    icon: Icon(
-                      hidden
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                    IconButton(
+                      tooltip: hidden
+                          ? context.tr('Show balance')
+                          : context.tr('Hide balance'),
+                      onPressed: onToggleHidden,
+                      color: NeneColors.brandTint,
+                      focusColor: Colors.white24,
+                      hoverColor: Colors.white12,
+                      iconSize: 21,
+                      icon: Icon(
+                        hidden
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: Semantics(
-                  label: hidden ? context.tr('Balance hidden') : null,
-                  excludeSemantics: hidden,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: NeneAmount(
-                      hidden
-                          ? '•••••• ${account.currency}'
-                          : account.balanceLabel,
-                      currency: account.currency,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 38,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -1,
-                        height: 1.12,
-                        fontFeatures: neneTabularFigures,
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: Semantics(
+                    label: hidden ? context.tr('Balance hidden') : null,
+                    excludeSemantics: hidden,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: NeneAmount(
+                        hidden
+                            ? '•••••• ${account.currency}'
+                            : account.balanceLabel,
+                        currency: account.currency,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 38,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -1,
+                          height: 1.12,
+                          fontFeatures: neneTabularFigures,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -260,7 +278,28 @@ class _PocketOutline extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final extent = (size.width * .35).clamp(0.0, 136.0);
+    final card = Offset.zero & size;
+    canvas.drawRect(
+      card,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF12353D), NeneColors.brandDeep, Color(0xFF2A5D63)],
+          stops: [0, .54, 1],
+        ).createShader(card),
+    );
+    canvas.drawRect(
+      card,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(1.05, -.92),
+          radius: 1.15,
+          colors: [Color(0x343EC3C2), Color(0x003EC3C2)],
+        ).createShader(card),
+    );
+
+    final extent = (size.width * .43).clamp(0.0, 176.0);
     final scale = extent / 320;
     final back = Path()
       ..moveTo(8, 92)
@@ -281,12 +320,12 @@ class _PocketOutline extends CustomPainter {
       ..quadraticBezierTo(306, 78, 306, 102)
       ..lineTo(306, 145);
     final outline = Paint()
-      ..color = NeneColors.brandTint.withValues(alpha: .24)
+      ..color = NeneColors.brandTint.withValues(alpha: .28)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 1.1 / scale;
     canvas.save();
-    canvas.translate(size.width - extent + 9, size.height * .41);
+    canvas.translate(size.width - extent + 20, size.height * .32);
     canvas.scale(scale);
     canvas.drawPath(back, outline);
     canvas.drawPath(front, outline);

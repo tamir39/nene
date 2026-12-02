@@ -286,7 +286,9 @@ void main() {
       tester,
       _officer,
       banking: FakeBanking()
-        ..search = (_) => Completer<List<CustomerSummary>>().future,
+        ..search = (query) => query.isEmpty
+            ? Future.value(_results)
+            : Completer<List<CustomerSummary>>().future,
     );
     await _tap(tester, 'Find a customer');
     await tester.enterText(find.byType(TextField), 'Bình');

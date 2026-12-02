@@ -208,21 +208,31 @@ class _AssistantScreenState extends State<AssistantScreen> {
   Widget _welcome() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Semantics(
-        header: true,
-        child: Text(
-          context.tr('How can I help?'),
-          style: Theme.of(context).textTheme.headlineMedium,
+      NeneSurface(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const _NeneMark(),
+            const SizedBox(height: 12),
+            Semantics(
+              header: true,
+              child: Text(
+                context.tr('How can I help?'),
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              context.tr(
+                'Ask in English or Vietnamese. Some answers use Google Gemini.',
+              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: NeneColors.muted),
+            ),
+          ],
         ),
-      ),
-      const SizedBox(height: 8),
-      Text(
-        context.tr(
-          'Ask in English or Vietnamese. Some answers use Google Gemini.',
-        ),
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(color: NeneColors.muted),
       ),
       const SizedBox(height: 22),
       SectionTitle(context.tr('Try asking')),
@@ -445,7 +455,7 @@ class _AssistantBubble extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.fromLTRB(16, 11, 16, 12),
                       decoration: const BoxDecoration(
-                        color: NeneColors.surfaceSubtle,
+                        color: NeneColors.surface,
                         borderRadius: BorderRadius.only(
                           topLeft: Radius.circular(6),
                           topRight: Radius.circular(20),

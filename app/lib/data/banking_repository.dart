@@ -145,6 +145,13 @@ class CustomerDetail extends CustomerSummary {
   final List<BankAccount> accounts;
 }
 
+class CustomerPage {
+  const CustomerPage(this.customers, this.nextOffset);
+
+  final List<CustomerSummary> customers;
+  final int? nextOffset;
+}
+
 /// Held only for a pending creation request; never persist or log this object.
 class CustomerDraft {
   const CustomerDraft({
@@ -182,7 +189,7 @@ abstract interface class BankingRepository {
     CustomerDraft draft,
     String idempotencyKey,
   );
-  Future<List<CustomerSummary>> findCustomers(String token, String query);
+  Future<CustomerPage> findCustomers(String token, String query, {int? offset});
   Future<CustomerDetail> getCustomer(String token, String id);
   Future<CustomerDetail> updateCustomer(
     String token,

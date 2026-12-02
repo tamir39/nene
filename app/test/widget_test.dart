@@ -59,8 +59,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Officer workspace'), findsOneWidget);
     expect(find.text('Demo Officer'), findsOneWidget);
-    await tester.tap(find.byTooltip('Sign out'));
-    await tester.pumpAndSettle();
+    expect(find.byTooltip('Sign out'), findsNothing);
+    await openProfileSignOut(tester);
     expect(find.text('Sign out of Nene?'), findsOneWidget);
     expect(auth.signOutCount, 0);
     await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
@@ -68,17 +68,56 @@ void main() {
     expect(find.text('Demo Officer'), findsOneWidget);
     expect(auth.signOutCount, 0);
 
-    await tester.tap(find.byTooltip('Sign out'));
-    await tester.pumpAndSettle();
+    await openProfileSignOut(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(auth.signOutCount, 0);
 
-    await signOutFromToolbar(tester);
+    await signOutFromProfile(tester);
     expect(auth.signOutCount, 1);
     expect(find.text('Welcome to Nene'), findsOneWidget);
     expect(find.text('Demo Officer'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await auth.events.close();
+  });
+
+  testWidgets('workspace header follows scrolling while tabs stay in place', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final auth = FakeAuth()
+      ..userId = 'user-id'
+      ..accessToken = 'test-token';
+    final controller = SessionController(auth: auth, profiles: FakeProfiles());
+    await tester.pumpWidget(
+      NeneApp(controller: controller, banking: FakeBanking()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Profile'));
+    await tester.pumpAndSettle();
+
+    final header = find.ancestor(
+      of: find.byType(AppBar),
+      matching: find.byType(AnimatedAlign),
+    );
+    final tabBar = find.byType(NavigationBar);
+    final tabsBefore = tester.getRect(tabBar);
+    final scroll = find.byType(SingleChildScrollView);
+
+    expect(tester.getSize(header).height, kToolbarHeight);
+    await tester.drag(scroll, const Offset(0, -165));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(header).height, 0);
+    expect(tester.getRect(tabBar), tabsBefore);
+    await tester.drag(scroll, const Offset(0, 135));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(header).height, kToolbarHeight);
+    expect(tester.getRect(tabBar), tabsBefore);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await auth.events.close();
   });
@@ -152,7 +191,7 @@ void main() {
     expect(find.text('Test funds only'), findsOneWidget);
     expect(find.text('Transfer'), findsNothing);
     expect(tester.takeException(), isNull);
-    await signOutFromToolbar(tester);
+    await signOutFromProfile(tester);
     expect(find.text('Demo Student'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await auth.events.close();

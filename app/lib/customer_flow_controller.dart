@@ -37,6 +37,7 @@ class CustomerFlowController extends ChangeNotifier {
   String searchQuery = '';
   bool searching = false;
   String? searchError;
+  int? _nextCustomerOffset;
   CustomerDetail? selectedCustomer;
   bool loadingCustomer = false;
   String? customerError;
@@ -50,6 +51,7 @@ class CustomerFlowController extends ChangeNotifier {
   String? creationError;
 
   bool get hasCreationAttempt => _creationDraft != null;
+  bool get hasMoreCustomers => _nextCustomerOffset != null;
   bool get canCorrectCreation =>
       _creationFailure == ApiFailure.invalidInput ||
       _creationFailure == ApiFailure.customerExists;
@@ -109,23 +111,31 @@ class CustomerFlowController extends ChangeNotifier {
 
   Future<void> search(String query) async {
     if (!_current) return;
-    final revision = ++_searchRevision;
     searchQuery = query.trim();
     customers = null;
-    searchError = null;
-    if (query.trim().isEmpty) {
-      searching = false;
-      _notify();
-      return;
-    }
+    _nextCustomerOffset = null;
+    return _fetchCustomers(searchQuery);
+  }
+
+  Future<void> loadMoreCustomers() async {
+    final offset = _nextCustomerOffset;
+    if (!_current || searching || offset == null) return;
+    return _fetchCustomers(searchQuery, offset: offset);
+  }
+
+  Future<void> _fetchCustomers(String query, {int? offset}) async {
+    final revision = ++_searchRevision;
     searching = true;
+    searchError = null;
     _notify();
     try {
       final result = await _session.authorized(
-        (token) => _repository.findCustomers(token, query.trim()),
+        (token) => _repository.findCustomers(token, query, offset: offset),
         role: AppRole.officer,
       );
-      if (_current && revision == _searchRevision) customers = result;
+      if (!_current || revision != _searchRevision) return;
+      customers = [...?customers, ...result.customers];
+      _nextCustomerOffset = result.nextOffset;
     } catch (error) {
       if (_current && revision == _searchRevision) {
         searchError = failureMessage(error, 'find customers');
@@ -196,7 +206,7 @@ class CustomerFlowController extends ChangeNotifier {
       if (!_current || selectedCustomer?.id != id) return false;
       selectedCustomer = updated;
       // Search summaries are now stale; the next search fetches fresh results.
-      customers = null;
+      _invalidateCustomers();
       return true;
     } catch (error) {
       if (_current) {
@@ -232,7 +242,7 @@ class CustomerFlowController extends ChangeNotifier {
       );
       if (!_current) return null;
       selectedCustomer = result;
-      customers = null;
+      _invalidateCustomers();
       _clearCreation();
       return result;
     } catch (error) {
@@ -285,11 +295,19 @@ class CustomerFlowController extends ChangeNotifier {
     creating = false;
   }
 
+  void _invalidateCustomers() {
+    _searchRevision++;
+    customers = null;
+    _nextCustomerOffset = null;
+    searching = false;
+    searchError = null;
+  }
+
   void _onSessionChanged() {
     if (_current) return;
     _active = false;
     accounts = null;
-    customers = null;
+    _invalidateCustomers();
     selectedCustomer = null;
     searchQuery = '';
     _clearCreation();

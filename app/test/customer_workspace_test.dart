@@ -183,14 +183,20 @@ void main() {
       final repository = FakeBanking();
       final pending = Completer<CustomerDetail>();
       repository.create = (_, _) => pending.future;
-      await mountWorkspace(tester, auth, repository, officer: true);
+      final session = await mountWorkspace(
+        tester,
+        auth,
+        repository,
+        officer: true,
+      );
       await tapText(tester, 'Create customer');
       await fillCreation(tester);
       await tapText(tester, 'Review customer');
       await tester.ensureVisible(find.text('Confirm and create'));
       await tester.tap(find.text('Confirm and create'));
       await tester.pump();
-      await signOutFromToolbar(tester);
+      await session.signOut();
+      await tester.pumpAndSettle();
       pending.complete(demoCustomer);
       await tester.pumpAndSettle();
       expect(find.text('Welcome to Nene'), findsOneWidget);
@@ -239,6 +245,54 @@ void main() {
     expect(find.text('Corrected Customer'), findsOneWidget);
     expect(find.text('Requested changes saved.'), findsOneWidget);
     expect(find.text('new@example.test'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await auth.events.close();
+  });
+
+  testWidgets('officer can browse pages, search, and clear the field', (
+    tester,
+  ) async {
+    final auth = FakeAuth();
+    final requests = <(String, int?)>[];
+    const anotherCustomer = CustomerSummary(
+      id: 'another-customer',
+      email: 'second@example.test',
+      displayName: 'Another Customer',
+    );
+    final repository = FakeBanking()
+      ..searchPage = (query, offset) async {
+        requests.add((query, offset));
+        return switch ((query, offset)) {
+          ('', null) => const CustomerPage([demoCustomer], 20),
+          _ => const CustomerPage([anotherCustomer], null),
+        };
+      };
+    await mountWorkspace(tester, auth, repository, officer: true);
+    await tapText(tester, 'Customers');
+    expect(find.text(demoCustomer.displayName), findsOneWidget);
+    await tapText(tester, 'Load more');
+    expect(find.text(demoCustomer.displayName), findsOneWidget);
+    expect(find.text('Another Customer'), findsOneWidget);
+
+    final field = find.byType(TextField);
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'second@example.test');
+    await tapText(tester, 'Search customers');
+    expect(find.text('Another Customer'), findsOneWidget);
+    expect(find.text(demoCustomer.displayName), findsNothing);
+
+    final clear = find.byTooltip('Clear search');
+    await tester.ensureVisible(clear);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    expect(find.text(demoCustomer.displayName), findsOneWidget);
+    expect(requests, [
+      ('', null),
+      ('', 20),
+      ('second@example.test', null),
+      ('', null),
+    ]);
     await tester.pumpWidget(const SizedBox());
     await auth.events.close();
   });

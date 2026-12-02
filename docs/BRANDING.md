@@ -27,12 +27,15 @@ These are design intentions, not claims about implemented banking capabilities, 
 | Deep teal | `#154B53` | Wordmark, home balance card, selected navigation and sign-in action |
 | Pale teal | `#EEF6F6` | Featured shortcuts and selected service surfaces |
 | Ink | `#1D2526` | Headings, amounts on light surfaces, and routine controls |
-| White | `#FFFFFF` | Screen, form and navigation surfaces |
-| Light gray | `#F5F5F5` | Supporting surfaces and grouped details |
-| Rule | `#E4E4E4` | Row dividers and surface boundaries |
+| White | `#FFFFFF` | Content panels, forms and navigation surfaces |
+| Canvas | `#F3F6F6` | Background behind workspace screens and forms |
+| Supporting gray | `#EBF0F0` | Inset details and secondary information |
+| Rule | `#DDE5E5` | Row dividers and surface boundaries |
 | Transaction teal | `#00685F` | Enabled final confirmations for transfers, cash operations and sandbox checkout |
 
 Review, retry and authenticator-only actions use the standard button styles. Success, warning and error colors signal an outcome or required attention. Page titles and amounts lead the visual hierarchy. Service labels use regular weight and group headings use medium weight.
+
+The balance card uses a deep teal gradient and a cropped pocket outline. White summary panels lift off the gray canvas with a soft shadow. The current navigation tab uses a pale teal indicator.
 
 ## October palette study
 

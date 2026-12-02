@@ -12,8 +12,9 @@ abstract final class NeneColors {
   static const ink = Color(0xFF1D2526);
   static const muted = Color(0xFF526062);
   static const surface = Colors.white;
-  static const surfaceSubtle = Color(0xFFF5F5F5);
-  static const line = Color(0xFFE4E4E4);
+  static const canvas = Color(0xFFF3F6F6);
+  static const surfaceSubtle = Color(0xFFEBF0F0);
+  static const line = Color(0xFFDDE5E5);
   static const border = Color(0xFFD1D1D1);
   static const fieldBorder = Color(0xFF747474);
   static const disabledSurface = Color(0xFFE8E8E8);
@@ -27,6 +28,11 @@ abstract final class NeneColors {
 
 const neneFontFamily = 'BeVietnamPro';
 const nenePageWidth = 520.0;
+
+const nenePanelShadow = [
+  BoxShadow(color: Color(0x10152C30), offset: Offset(0, 2), blurRadius: 4),
+  BoxShadow(color: Color(0x0A152C30), offset: Offset(0, 7), blurRadius: 20),
+];
 
 /// Amounts align digit-by-digit like a statement.
 const neneTabularFigures = [FontFeature.tabularFigures()];
@@ -107,7 +113,7 @@ ThemeData neneTheme() {
     fontFamily: neneFontFamily,
     textTheme: text,
     colorScheme: scheme,
-    scaffoldBackgroundColor: NeneColors.surface,
+    scaffoldBackgroundColor: NeneColors.canvas,
     appBarTheme: AppBarTheme(
       backgroundColor: NeneColors.surface,
       foregroundColor: NeneColors.ink,
@@ -148,7 +154,7 @@ ThemeData neneTheme() {
       height: 64,
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: Colors.transparent,
+      indicatorColor: const Color(0xFFE4F0EF),
       elevation: 0,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
@@ -230,10 +236,11 @@ ThemeData neneTheme() {
     cardTheme: CardThemeData(
       color: Colors.white,
       surfaceTintColor: Colors.transparent,
-      elevation: 0,
+      elevation: 1,
+      shadowColor: const Color(0x25152C30),
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: NeneColors.line),
       ),
     ),

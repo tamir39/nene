@@ -19,6 +19,7 @@ import '../data/security_api.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 
 import '../customer_flow_controller.dart';
@@ -157,6 +158,9 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
       _page = page;
       _notice = notice;
     });
+    if (page == _Page.search && _flow.customers == null && !_flow.searching) {
+      unawaited(_flow.search(_flow.searchQuery));
+    }
   }
 
   void _openCustomer(String id) {
@@ -229,8 +233,17 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
         child: Scaffold(
           bottomNavigationBar: tabIndex < 0
               ? null
-              : ColoredBox(
-                  color: Colors.white,
+              : DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x0C000000),
+                        offset: Offset(0, -5),
+                        blurRadius: 18,
+                      ),
+                    ],
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -244,22 +257,6 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Row(
-                                children: [
-                                  for (final (index, _) in tabs.indexed)
-                                    Expanded(
-                                      child: Center(
-                                        child: Container(
-                                          width: 22,
-                                          height: 2,
-                                          color: index == tabIndex
-                                              ? NeneColors.brandDeep
-                                              : Colors.transparent,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
                               NavigationBar(
                                 height:
                                     (NavigationBarTheme.of(context).height ??
@@ -332,138 +329,143 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
                     ],
                   ),
                 ),
-          appBar: AppBar(
-            automaticallyImplyLeading: false,
-            centerTitle: tabIndex < 0,
-            leading: canBack && tabIndex < 0
-                ? IconButton(
-                    tooltip: context.tr('Back'),
-                    onPressed: _back,
-                    icon: const Icon(Icons.arrow_back),
-                  )
-                : null,
-            title: NeneLogo(
-              size: tabIndex < 0 ? 22 : 25,
-              wordmark: tabIndex >= 0,
-            ),
-            actions: [
-              if (customer && (_page == _Page.home || _page == _Page.accounts))
-                IconButton(
-                  tooltip: context.tr('Refresh accounts'),
-                  onPressed: _flow.loadingAccounts ? null : _flow.loadAccounts,
-                  icon: const Icon(Icons.refresh_rounded, size: 22),
-                ),
-              IconButton(
-                tooltip: context.tr('Sign out'),
-                onPressed: () =>
-                    confirmSignOut(context, widget.session.signOut),
-                icon: const Icon(Icons.logout, size: 20),
-              ),
-            ],
-          ),
-          body: switch (_page) {
-            _Page.home =>
-              customer ? _customerHome(profile) : _officerHome(profile),
-            _Page.accounts => _accountsPage(),
-            _Page.services => _servicesPage(),
-            _Page.profile => _profilePage(profile),
-            _Page.assistant => AssistantScreen(
-              controller: _assistant!,
-              onAction: _openAssistantAction,
-            ),
-            _Page.assistantAccounts => _assistantAccounts(),
-            _Page.payments =>
-              widget.security == null
-                  ? WorkspaceContent(
-                      children: [
-                        Text(
-                          context.tr('This feature isn’t available right now.'),
-                        ),
-                      ],
+          body: _WorkspaceBody(
+            page: _page,
+            header: AppBar(
+              automaticallyImplyLeading: false,
+              primary: false,
+              centerTitle: tabIndex < 0,
+              leading: canBack && tabIndex < 0
+                  ? IconButton(
+                      tooltip: context.tr('Back'),
+                      onPressed: _back,
+                      icon: const Icon(Icons.arrow_back),
                     )
-                  : PaymentsScreen(
-                      api: PaymentsApi(widget.security!),
-                      initialService: _paymentService,
-                      movies: _moviePayments,
-                    ),
-            _Page.branches => BranchMapScreen(
-              session: widget.session,
-              api: widget.branches!,
-            ),
-            _Page.contact => ContactForm(
-              key: const ValueKey('own-contact'),
-              profile: profile,
-              flow: _flow,
-              onSaved: () => _go(
-                _Page.profile,
-                notice: context.tr('Contact details saved.'),
+                  : null,
+              title: NeneLogo(
+                size: tabIndex < 0 ? 22 : 25,
+                wordmark: tabIndex >= 0,
               ),
-            ),
-            _Page.create => CreateCustomerForm(
-              flow: _flow,
-              onCreated: (customer) {
-                _customerId = customer.id;
-                _go(
-                  _Page.detail,
-                  notice: context.tr(
-                    'Customer created. Share their sign-in details privately.',
+              actions: [
+                if (customer &&
+                    (_page == _Page.home || _page == _Page.accounts))
+                  IconButton(
+                    tooltip: context.tr('Refresh accounts'),
+                    onPressed: _flow.loadingAccounts
+                        ? null
+                        : _flow.loadAccounts,
+                    icon: const Icon(Icons.refresh_rounded, size: 22),
                   ),
-                );
-              },
+              ],
             ),
-            _Page.search => _SearchCustomers(
-              flow: _flow,
-              onOpen: _openCustomer,
-            ),
-            _Page.detail => _detail(),
-            _Page.confirmation => ConfirmationScreen(
-              key: ValueKey(_confirmationAccount!.id),
-              api: ConfirmationApi(
-                widget.security!,
-                sendMoney: _sendDemoMoney,
-                cashOperation: _cashOperation,
-                interbank: _interbank,
+            child: switch (_page) {
+              _Page.home =>
+                customer ? _customerHome(profile) : _officerHome(profile),
+              _Page.accounts => _accountsPage(),
+              _Page.services => _servicesPage(),
+              _Page.profile => _profilePage(profile),
+              _Page.assistant => AssistantScreen(
+                controller: _assistant!,
+                onAction: _openAssistantAction,
               ),
-              account: _confirmationAccount!,
-              photos: widget.photos,
-            ),
-            _Page.history => AccountHistoryScreen(
-              key: ValueKey(_historyAccount!.id),
-              session: widget.session,
-              api: widget.history!,
-              account: _historyAccount!,
-              initialMonth: _historyMonth,
-            ),
-            _Page.demoAccount => DemoAccountScreen(
-              session: widget.session,
-              api: widget.demoAccounts!,
-              customerId: _customerId!,
-              customerName: _flow.selectedCustomer!.displayName,
-              onDone: () => _openCustomer(_customerId!),
-            ),
-            _Page.savingsPolicy => SavingsPolicyScreen(
-              session: widget.session,
-              api: widget.savingsPolicy!,
-            ),
-            _Page.security => SecurityScreen(api: widget.security!),
-            _Page.identity => IdentityReferenceScreen(
-              key: ValueKey(_customerId ?? profile.id),
-              session: widget.session,
-              repository: widget.identity!,
-              photos: widget.photos ?? DeviceReferencePhotoSource(),
-              faceCheck: widget.faceCheck ?? createDeviceFaceCheck(),
-              customerId: profile.role == AppRole.officer ? _customerId : null,
-            ),
-            _Page.editCustomer => _OfficerEditForm(
-              key: ValueKey(_flow.selectedCustomer!.id),
-              customer: _flow.selectedCustomer!,
-              flow: _flow,
-              onSaved: () => _go(
-                _Page.detail,
-                notice: context.tr('Requested changes saved.'),
+              _Page.assistantAccounts => _assistantAccounts(),
+              _Page.payments =>
+                widget.security == null
+                    ? WorkspaceContent(
+                        children: [
+                          Text(
+                            context.tr(
+                              'This feature isn’t available right now.',
+                            ),
+                          ),
+                        ],
+                      )
+                    : PaymentsScreen(
+                        api: PaymentsApi(widget.security!),
+                        initialService: _paymentService,
+                        movies: _moviePayments,
+                      ),
+              _Page.branches => BranchMapScreen(
+                session: widget.session,
+                api: widget.branches!,
               ),
-            ),
-          },
+              _Page.contact => ContactForm(
+                key: const ValueKey('own-contact'),
+                profile: profile,
+                flow: _flow,
+                onSaved: () => _go(
+                  _Page.profile,
+                  notice: context.tr('Contact details saved.'),
+                ),
+              ),
+              _Page.create => CreateCustomerForm(
+                flow: _flow,
+                onCreated: (customer) {
+                  _customerId = customer.id;
+                  _go(
+                    _Page.detail,
+                    notice: context.tr(
+                      'Customer created. Share their sign-in details privately.',
+                    ),
+                  );
+                },
+              ),
+              _Page.search => _SearchCustomers(
+                flow: _flow,
+                onOpen: _openCustomer,
+              ),
+              _Page.detail => _detail(),
+              _Page.confirmation => ConfirmationScreen(
+                key: ValueKey(_confirmationAccount!.id),
+                api: ConfirmationApi(
+                  widget.security!,
+                  sendMoney: _sendDemoMoney,
+                  cashOperation: _cashOperation,
+                  interbank: _interbank,
+                ),
+                account: _confirmationAccount!,
+                photos: widget.photos,
+              ),
+              _Page.history => AccountHistoryScreen(
+                key: ValueKey(_historyAccount!.id),
+                session: widget.session,
+                api: widget.history!,
+                account: _historyAccount!,
+                initialMonth: _historyMonth,
+              ),
+              _Page.demoAccount => DemoAccountScreen(
+                session: widget.session,
+                api: widget.demoAccounts!,
+                customerId: _customerId!,
+                customerName: _flow.selectedCustomer!.displayName,
+                onDone: () => _openCustomer(_customerId!),
+              ),
+              _Page.savingsPolicy => SavingsPolicyScreen(
+                session: widget.session,
+                api: widget.savingsPolicy!,
+              ),
+              _Page.security => SecurityScreen(api: widget.security!),
+              _Page.identity => IdentityReferenceScreen(
+                key: ValueKey(_customerId ?? profile.id),
+                session: widget.session,
+                repository: widget.identity!,
+                photos: widget.photos ?? DeviceReferencePhotoSource(),
+                faceCheck: widget.faceCheck ?? createDeviceFaceCheck(),
+                customerId: profile.role == AppRole.officer
+                    ? _customerId
+                    : null,
+              ),
+              _Page.editCustomer => _OfficerEditForm(
+                key: ValueKey(_flow.selectedCustomer!.id),
+                customer: _flow.selectedCustomer!,
+                flow: _flow,
+                onSaved: () => _go(
+                  _Page.detail,
+                  notice: context.tr('Requested changes saved.'),
+                ),
+              ),
+            },
+          ),
         ),
       );
     },
@@ -847,9 +849,10 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
         if (widget.security != null) ...[
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: NeneColors.brandTint,
-              foregroundColor: NeneColors.brandDeep,
-              padding: const EdgeInsetsDirectional.fromSTEB(8, 9, 4, 9),
+              backgroundColor: NeneColors.brandDeep,
+              foregroundColor: Colors.white,
+              elevation: 2,
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
             ),
             onPressed: canMove ? () => _openConfirmation(primary) : null,
             child: Row(
@@ -859,9 +862,7 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: canMove
-                          ? NeneColors.brandDeep
-                          : Colors.transparent,
+                      color: canMove ? Colors.white24 : Colors.transparent,
                     ),
                     child: Icon(
                       Icons.north_east_rounded,
@@ -870,68 +871,74 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 10),
                 Expanded(child: Text(context.tr('Transfer'))),
                 const SizedBox(width: 8),
                 const Icon(Icons.chevron_right, size: 17),
               ],
             ),
           ),
-          const SizedBox(height: 3),
-          _serviceRow(
-            Icons.account_balance_outlined,
-            'Other bank',
-            canMove ? () => _openConfirmation(primary, interbank: true) : null,
-          ),
-          const Divider(indent: 40),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
+          _actionGroup([
+            _serviceRow(
+              Icons.account_balance_outlined,
+              'Other bank',
+              canMove
+                  ? () => _openConfirmation(primary, interbank: true)
+                  : null,
+            ),
+          ]),
+          const SizedBox(height: 18),
           SectionTitle(context.tr('Cash')),
-          _serviceRow(
-            Icons.south_west_rounded,
-            'Deposit',
-            canMove
-                ? () => _openConfirmation(primary, cash: CashOperation.deposit)
-                : null,
-          ),
-          const Divider(indent: 40),
-          _serviceRow(
-            Icons.payments_outlined,
-            'Withdraw',
-            canMove
-                ? () =>
-                      _openConfirmation(primary, cash: CashOperation.withdrawal)
-                : null,
-          ),
-          const Divider(indent: 40),
-          const SizedBox(height: 14),
+          _actionGroup([
+            _serviceRow(
+              Icons.south_west_rounded,
+              'Deposit',
+              canMove
+                  ? () =>
+                        _openConfirmation(primary, cash: CashOperation.deposit)
+                  : null,
+            ),
+            _serviceRow(
+              Icons.payments_outlined,
+              'Withdraw',
+              canMove
+                  ? () => _openConfirmation(
+                      primary,
+                      cash: CashOperation.withdrawal,
+                    )
+                  : null,
+            ),
+          ]),
+          const SizedBox(height: 18),
           SectionTitle(context.tr('Payments')),
-          _serviceRow(
-            Icons.receipt_long_outlined,
-            'Bills',
-            _hasAccounts ? () => _openPayments() : null,
-          ),
-          const Divider(indent: 40),
-          _serviceRow(
-            Icons.phone_iphone_rounded,
-            'Top-up',
-            _hasAccounts ? () => _openPayments(service: 'phone') : null,
-          ),
-          const Divider(indent: 40),
-          _serviceRow(
-            Icons.local_movies_outlined,
-            'Movies',
-            _hasAccounts ? () => _openPayments(movies: true) : null,
-          ),
-          const Divider(indent: 40),
+          _actionGroup([
+            _serviceRow(
+              Icons.receipt_long_outlined,
+              'Bills',
+              _hasAccounts ? () => _openPayments() : null,
+            ),
+            _serviceRow(
+              Icons.phone_iphone_rounded,
+              'Top-up',
+              _hasAccounts ? () => _openPayments(service: 'phone') : null,
+            ),
+            _serviceRow(
+              Icons.local_movies_outlined,
+              'Movies',
+              _hasAccounts ? () => _openPayments(movies: true) : null,
+            ),
+          ]),
         ],
         if (widget.branches != null) ...[
-          if (widget.security != null) const SizedBox(height: 10),
-          _serviceRow(
-            Icons.location_on_outlined,
-            'Offices',
-            () => _go(_Page.branches),
-          ),
-          const Divider(indent: 40),
+          if (widget.security != null) const SizedBox(height: 16),
+          _actionGroup([
+            _serviceRow(
+              Icons.location_on_outlined,
+              'Offices',
+              () => _go(_Page.branches),
+            ),
+          ]),
         ],
       ],
     );
@@ -939,7 +946,7 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
 
   Widget _serviceRow(IconData icon, String title, VoidCallback? onTap) =>
       ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         minTileHeight: 48,
         iconColor: NeneColors.muted,
         leading: Icon(icon, size: 20),
@@ -981,12 +988,46 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
     key: const ValueKey(_Page.home),
     heading: _header(profile, subtitle: context.tr('Officer workspace')),
     highlight: Card(
+      color: NeneColors.brandDeep,
+      elevation: 4,
+      shadowColor: const Color(0x44154B53),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       clipBehavior: Clip.antiAlias,
-      child: ActionTile(
-        icon: Icons.manage_search_rounded,
-        title: context.tr('Find a customer'),
-        body: context.tr('Search by name or sign-in email.'),
-        emphasized: true,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        minVerticalPadding: 18,
+        leading: ExcludeSemantics(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .13),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const SizedBox.square(
+              dimension: 44,
+              child: Icon(
+                Icons.manage_search_rounded,
+                color: NeneColors.brandTint,
+              ),
+            ),
+          ),
+        ),
+        title: Text(
+          context.tr('Find a customer'),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          context.tr('Search by name or sign-in email.'),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: NeneColors.brandTint),
+        ),
+        trailing: const Icon(
+          Icons.chevron_right_rounded,
+          color: NeneColors.brandTint,
+        ),
         onTap: () => _go(_Page.search),
       ),
     ),
@@ -1760,6 +1801,11 @@ class _SearchCustomersState extends State<_SearchCustomers> {
     unawaited(widget.flow.search(_query.text));
   }
 
+  void _clearSearch() {
+    _query.clear();
+    unawaited(widget.flow.search(''));
+  }
+
   @override
   void dispose() {
     _query.dispose();
@@ -1768,91 +1814,128 @@ class _SearchCustomersState extends State<_SearchCustomers> {
 
   @override
   Widget build(BuildContext context) {
-    final customers = widget.flow.customers;
+    final flow = widget.flow;
+    final customers = flow.customers;
+    final hasQuery = flow.searchQuery.isNotEmpty;
+    final loadingLabel = hasQuery ? 'Searching customers' : 'Loading customers';
+    final text = Theme.of(context).textTheme;
     return WorkspaceContent(
       children: [
         NenePageIntro(
-          title: context.tr('Find a customer'),
+          title: context.tr('Customer directory'),
           icon: Icons.manage_search_rounded,
         ),
         NeneSurface(
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
-                controller: _query,
-                decoration: InputDecoration(
-                  labelText: context.tr('Name or email'),
-                  prefixIcon: Icon(Icons.search_rounded),
-                  counterText: '',
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _query,
+                builder: (context, value, _) => TextField(
+                  controller: _query,
+                  decoration: InputDecoration(
+                    labelText: context.tr('Name or email'),
+                    prefixIcon: Icon(Icons.search_rounded),
+                    suffixIcon: value.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: context.tr('Clear search'),
+                            onPressed: _clearSearch,
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                    counterText: '',
+                  ),
+                  textInputAction: TextInputAction.search,
+                  maxLength: 100,
+                  onSubmitted: (_) => _search(),
                 ),
-                textInputAction: TextInputAction.search,
-                maxLength: 100,
-                onSubmitted: (_) => _search(),
               ),
               const SizedBox(height: 12),
-              FilledButton(
-                onPressed: widget.flow.searching ? null : _search,
+              OutlinedButton(
+                onPressed: flow.searching ? null : _search,
                 child: Text(context.tr('Search customers')),
               ),
             ],
           ),
         ),
         const SizedBox(height: 24),
-        if (widget.flow.searching)
-          _Loading(context.tr('Searching customers'))
-        else if (widget.flow.searchError != null)
-          _Message(widget.flow.searchError!, error: true)
-        else if (customers == null)
-          _EmptyState(
-            icon: Icons.manage_search_rounded,
-            title: context.tr('Search to get started'),
-            body: context.tr('Enter a name or email to find a customer.'),
-          )
-        else if (customers.isEmpty)
+        if (customers == null) ...[
+          if (flow.searching)
+            _Loading(context.tr(loadingLabel))
+          else if (flow.searchError case final error?) ...[
+            _Message(error, error: true),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: _search,
+              child: Text(context.tr('Retry customers')),
+            ),
+          ],
+        ] else if (customers.isEmpty)
           _EmptyState(
             icon: Icons.person_search_outlined,
-            title: context.tr('No customers found'),
-            body: context.tr('Check the name or email and try again.'),
+            title: context.tr(
+              hasQuery ? 'No customers found' : 'No customers yet',
+            ),
+            body: context.tr(
+              hasQuery
+                  ? 'Check the name or email and try again.'
+                  : 'New customers will appear here.',
+            ),
           )
         else ...[
           SectionTitle(
-            customers.length == 1
-                ? context.tr('1 customer')
-                : context.tr('{count} customers', {'count': customers.length}),
+            context.tr(hasQuery ? 'Search results' : 'Customer list'),
           ),
-          for (final customer in customers) ...[
-            _TapCard(
-              leading: NeneAvatar(customer.displayName),
-              onTap: () => widget.onOpen(customer.id),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
               children: [
-                Text(
-                  customer.displayName,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  customer.email ?? context.tr('No email available'),
-                  style: const TextStyle(color: NeneColors.muted, fontSize: 13),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  context.tr('View customer'),
-                  style: TextStyle(
-                    color: NeneColors.ink,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                for (final (index, customer) in customers.indexed) ...[
+                  if (index > 0) const Divider(indent: 72, endIndent: 14),
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    minVerticalPadding: 12,
+                    leading: NeneAvatar(customer.displayName, size: 40),
+                    title: Text(customer.displayName, style: text.titleMedium),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          customer.email ?? context.tr('No email available'),
+                          style: text.bodySmall,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          context.tr('View customer'),
+                          style: text.labelMedium?.copyWith(
+                            color: NeneColors.brandDeep,
+                          ),
+                        ),
+                      ],
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: NeneColors.muted,
+                    ),
+                    onTap: () => widget.onOpen(customer.id),
                   ),
-                ),
+                ],
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          if (flow.searchError case final error?) ...[
+            _Message(error, error: true),
             const SizedBox(height: 12),
           ],
-          const SizedBox(height: 4),
-          _Note(
-            Icons.info_outline_rounded,
-            context.tr('Showing up to 20 results. Try a more specific search.'),
-          ),
+          if (flow.hasMoreCustomers)
+            OutlinedButton(
+              onPressed: flow.searching ? null : flow.loadMoreCustomers,
+              child: Text(
+                context.tr(flow.searching ? loadingLabel : 'Load more'),
+              ),
+            ),
         ],
       ],
     );
@@ -2476,6 +2559,93 @@ class _HomeShortcut extends StatelessWidget {
         const SizedBox(height: 7),
         Text(label, textAlign: TextAlign.center),
       ],
+    ),
+  );
+}
+
+class _WorkspaceBody extends StatefulWidget {
+  const _WorkspaceBody({
+    required this.page,
+    required this.header,
+    required this.child,
+  });
+
+  final _Page page;
+  final AppBar header;
+  final Widget child;
+
+  @override
+  State<_WorkspaceBody> createState() => _WorkspaceBodyState();
+}
+
+class _WorkspaceBodyState extends State<_WorkspaceBody> {
+  bool _collapsed = false;
+
+  @override
+  void didUpdateWidget(_WorkspaceBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.page != oldWidget.page) _collapsed = false;
+  }
+
+  bool _onUserScroll(UserScrollNotification notification) {
+    final metrics = notification.metrics;
+    if (notification.depth != 0 ||
+        metrics.axisDirection != AxisDirection.down ||
+        notification.direction == ScrollDirection.idle) {
+      return false;
+    }
+    final collapse = notification.direction == ScrollDirection.reverse;
+    if (collapse == _collapsed) return false;
+    // Keep the toolbar reachable on pages too short to scroll back once hidden.
+    if (collapse &&
+        metrics.maxScrollExtent - metrics.minScrollExtent <=
+            widget.header.preferredSize.height) {
+      return false;
+    }
+    setState(() => _collapsed = collapse);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value:
+        Theme.of(context).appBarTheme.systemOverlayStyle ??
+        SystemUiOverlayStyle.dark,
+    child: SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          ClipRect(
+            child: AnimatedAlign(
+              alignment: Alignment.bottomCenter,
+              heightFactor: _collapsed ? 0 : 1,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 160),
+              curve: Curves.easeOut,
+              child: ExcludeFocus(
+                excluding: _collapsed,
+                child: ExcludeSemantics(
+                  excluding: _collapsed,
+                  child: IgnorePointer(
+                    ignoring: _collapsed,
+                    child: SizedBox(
+                      height: widget.header.preferredSize.height,
+                      child: widget.header,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: NotificationListener<UserScrollNotification>(
+              onNotification: _onUserScroll,
+              child: widget.child,
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

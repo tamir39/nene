@@ -379,7 +379,8 @@ void main() {
         'I’ve checked that the photo belongs to this customer.',
       );
       await tap(tester, 'Accept reference');
-      await signOutFromToolbar(tester);
+      await session.signOut();
+      await tester.pumpAndSettle();
       expect(find.text('Welcome to Nene'), findsOneWidget);
       expect(find.text('Confirm review decision'), findsNothing);
       expect(find.text('Private reference photo'), findsNothing);
