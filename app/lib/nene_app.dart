@@ -95,7 +95,14 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
                   controller: controller,
                   accountAccess: widget.accountAccess,
                 ),
-                SessionStatus.loading => const _SessionLoading(),
+                SessionStatus.loading =>
+                  controller.isSigningIn
+                      ? SignInScreen(
+                          controller: controller,
+                          accountAccess: widget.accountAccess,
+                          isLoading: true,
+                        )
+                      : const _SessionLoading(),
                 SessionStatus.ready => CustomerWorkspace(
                   key: ValueKey(controller.generation),
                   session: controller,
@@ -183,9 +190,11 @@ class SignInScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.accountAccess,
+    this.isLoading = false,
   });
   final SessionController controller;
   final AccountAccessRepository? accountAccess;
+  final bool isLoading;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -292,8 +301,10 @@ class _SignInScreenState extends State<SignInScreen> {
                       ],
                       const SizedBox(height: 28),
                       FilledButton(
-                        onPressed: _submit,
-                        child: const Text('Sign in'),
+                        onPressed: widget.isLoading ? null : _submit,
+                        child: Text(
+                          widget.isLoading ? 'Signing in…' : 'Sign in',
+                        ),
                       ),
                       if (widget.accountAccess != null) ...[
                         const SizedBox(height: 8),

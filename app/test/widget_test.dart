@@ -33,6 +33,33 @@ void main() {
     await auth.events.close();
   });
 
+  testWidgets('failed sign-in keeps the email and password entered', (
+    tester,
+  ) async {
+    final auth = FakeAuth()..signInError = StateError('Invalid credentials');
+    final controller = SessionController(auth: auth, profiles: FakeProfiles());
+    await tester.pumpWidget(
+      NeneApp(controller: controller, banking: FakeBanking()),
+    );
+    const email = 'demo@example.test';
+    const password = 'incorrect-password';
+    await tester.enterText(find.byType(TextFormField).at(0), email);
+    await tester.enterText(find.byType(TextFormField).at(1), password);
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    final fields = tester.widgetList<TextFormField>(find.byType(TextFormField));
+    expect(fields.elementAt(0).controller!.text, email);
+    expect(fields.elementAt(1).controller!.text, password);
+    expect(
+      find.text('Unable to sign in. Check your details and connection.'),
+      findsOneWidget,
+    );
+    expect(find.text('Sign in'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await auth.events.close();
+  });
+
   testWidgets('officer view comes from API profile and sign-out clears it', (
     tester,
   ) async {
