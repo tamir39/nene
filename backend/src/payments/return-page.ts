@@ -11,6 +11,10 @@ const logo = `<svg class="logo" viewBox="0 0 320 320" aria-hidden="true">
 const receiptIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6"/></svg>`;
 const infoIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 11v5.5M12 7.6v.1"/></svg>`;
 
+// The Android browser fallback points to the same public page, with no order data.
+const appReturn =
+  'intent://payments/return#Intent;scheme=nene;package=vn.nene.bank;S.browser_fallback_url=https%3A%2F%2Fnene-43ej.onrender.com%2Fapi%2Fv1%2Fpayments%2Fvnpay%2Freturn%23switch-back;end';
+
 const styles = `
 :root {
   color-scheme: light;
@@ -70,17 +74,32 @@ main { padding-block: 1.5rem 2rem; }
   color: var(--brand-deep);
 }
 .status-mark svg { width: 1.5rem; height: 1.5rem; }
-h1, h2, p { margin: 0; }
+h1, p { margin: 0; }
 h1 { font-size: 1.625rem; line-height: 1.2; letter-spacing: -.02em; }
-h2 { font-size: 1rem; line-height: 1.35; }
 .lead { margin-top: .45rem; color: var(--muted); }
-.next-step {
+.handoff {
   margin-top: 1.25rem;
-  padding: .85rem 1rem;
-  background: var(--brand-tint);
-  border-radius: .75rem;
+  scroll-margin-block-start: 1rem;
 }
-.next-step p { margin-top: .35rem; }
+.return-link {
+  display: block;
+  min-block-size: 3rem;
+  padding: .7rem 1rem;
+  background: var(--brand-deep);
+  color: var(--surface);
+  border-radius: .625rem;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 650;
+}
+.return-link:focus-visible {
+  outline: 2px solid var(--brand-deep);
+  outline-offset: 3px;
+}
+.return-link:hover { text-decoration: underline; }
+.hint { margin-top: .75rem; color: var(--muted); font-size: .875rem; }
+.handoff:target .return-link { display: none; }
+.handoff:target .hint { margin-top: 0; }
 .footnote { margin-top: 1rem; color: var(--muted); font-size: .875rem; }
 `;
 
@@ -101,12 +120,10 @@ function page(title: string, lead: string, icon: string): string {
 <div class="status-mark">${icon}</div>
 <h1>${title}</h1>
 <p class="lead">${lead}</p>
-<section class="next-step" aria-labelledby="next-step-title">
-<h2 id="next-step-title">Check status in Nene</h2>
-<p>Switch back to the Nene app or tab and choose <strong>Check payment status</strong>.</p>
-<p>If you left the payment screen, open <strong>Services</strong>, select <strong>Bills</strong>, <strong>Top-up</strong> or <strong>Movies</strong>, then open the payment under <strong>Recent payments</strong>.</p>
-</section>
-<p class="footnote">Nene records the result only after verifying VNPay’s signature.</p>
+<div class="handoff" id="switch-back" tabindex="-1">
+<a class="return-link" href="${appReturn}">Back to Nene</a>
+<p class="hint">If Nene stays closed, switch back to the app and choose <strong>Check payment status</strong>.</p>
+</div>
 </article>
 <footer class="footnote">VNPay sandbox · Test payments only</footer>
 </main>
@@ -124,6 +141,6 @@ export const RETURN_PAGE_RECEIVED = page(
 /** Shown for every other visit: no query, tampered or unverifiable values. */
 export const RETURN_PAGE_DEFAULT = page(
   'Return to Nene',
-  'Check the payment status before trying again.',
+  'Nene records payment results only after verifying VNPay’s signature.',
   infoIcon,
 );

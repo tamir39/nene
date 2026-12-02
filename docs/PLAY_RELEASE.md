@@ -9,7 +9,7 @@ Added 24 November 2026 for TR-04. The user chose the **closed testing** track: a
 | Application ID | `vn.nene.bank`, permanent after the first upload |
 | Launcher name | Nene |
 | Store title (proposed) | Nene – Student Banking Demo |
-| Version | `1.0.9+10` in `app/pubspec.yaml`. Raise the `+N` build number for every upload. |
+| Version | `1.0.10+11` in `app/pubspec.yaml`. Raise the `+N` build number for every upload. |
 
 The iOS bundle identifier remains a generated placeholder; no iOS release is planned.
 
@@ -30,7 +30,7 @@ Without `key.properties`, `flutter build appbundle --release` fails rather than 
    ```powershell
    ..\.tools\flutter\bin\flutter build appbundle --release --dart-define-from-file=config/release.json
    ```
-3. Upload `app/build/app/outputs/bundle/release/app-release.aab` to the selected Play test track. Use internal testing for version 1.0.9.
+3. Upload `app/build/app/outputs/bundle/release/app-release.aab` to the selected Play test track. Use internal testing for version 1.0.10.
 
 ## Verification so far
 
