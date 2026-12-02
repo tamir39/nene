@@ -179,6 +179,49 @@ async function readBounded(response: Response, limit: number) {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
+/** Gemini may include prompt text or secrets in error messages. Keep fixed labels only. */
+async function providerRejection(response: Response): Promise<string> {
+  try {
+    const data: unknown = JSON.parse(await readBounded(response, 8 * 1024));
+    if (!isRecord(data) || !isRecord(data.error)) return 'unknown rejection';
+    const { status, details, message } = data.error;
+    const entries = Array.isArray(details) ? details.filter(isRecord) : [];
+    const reason = entries.find(
+      (entry) => entry['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo',
+    )?.reason;
+    if (typeof reason === 'string') {
+      const knownReasons = new Set([
+        'API_KEY_INVALID',
+        'API_KEY_EXPIRED',
+        'API_KEY_IP_ADDRESS_BLOCKED',
+        'API_KEY_SERVICE_BLOCKED',
+        'API_KEY_HTTP_REFERRER_BLOCKED',
+        'SERVICE_DISABLED',
+        'BILLING_DISABLED',
+        'CONSUMER_INVALID',
+      ]);
+      if (knownReasons.has(reason)) return reason;
+    }
+    if (
+      status === 'FAILED_PRECONDITION' &&
+      typeof message === 'string' &&
+      /user location is not supported/i.test(message)
+    ) {
+      return 'UNSUPPORTED_LOCATION';
+    }
+    if (
+      status === 'INVALID_ARGUMENT' ||
+      status === 'FAILED_PRECONDITION' ||
+      status === 'PERMISSION_DENIED'
+    ) {
+      return status;
+    }
+  } catch {
+    // An unreadable provider error must still reach the normal fallback.
+  }
+  return 'unknown rejection';
+}
+
 type Outcome = { answer: AssistantAnswer } | { failure: string };
 
 /**
@@ -360,8 +403,13 @@ export class AssistantModelService {
       }),
     });
     if (!response.ok) {
+      const { status } = response;
+      if (status === 400 || status === 403) {
+        const reason = await providerRejection(response);
+        return { failure: `HTTP ${status}, ${model}, ${reason}` };
+      }
       await response.body?.cancel();
-      return { failure: `HTTP ${response.status}` };
+      return { failure: `HTTP ${status}` };
     }
     let data: unknown;
     try {
