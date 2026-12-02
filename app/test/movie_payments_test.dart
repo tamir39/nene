@@ -245,8 +245,14 @@ void main() {
     );
   }
   testWidgets(
-    'home movie destination returns to an unchanged bills destination',
+    'Services keeps Movies separate from the combined bills and top-ups destination at large text size',
     (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final session = await chat.owner();
       final credentials = SessionOwner(Port());
       await credentials.signIn('', '');
@@ -271,6 +277,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       await chat.tap(tester, 'Services');
+      expect(find.text('Bills and top-ups'), findsOneWidget);
+      expect(find.text('Bills'), findsNothing);
+      expect(find.text('Top-up'), findsNothing);
       await chat.tap(tester, 'Movies');
       expect(
         tester.widget<PaymentsScreen>(find.byType(PaymentsScreen)).movies,
@@ -278,12 +287,17 @@ void main() {
       );
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      await chat.tap(tester, 'Bills');
-      expect(
-        tester.widget<PaymentsScreen>(find.byType(PaymentsScreen)).movies,
-        isFalse,
+      await chat.tap(tester, 'Bills and top-ups');
+      final payments = tester.widget<PaymentsScreen>(
+        find.byType(PaymentsScreen),
       );
+      expect(payments.movies, isFalse);
+      expect(payments.initialService, isNull);
+      expect(find.text('Review electricity bill'), findsOneWidget);
+      expect(find.text('Review water bill'), findsOneWidget);
+      expect(find.text('Review phone top-up'), findsOneWidget);
       expect(find.text('Matinee ticket'), findsNothing);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
   );
