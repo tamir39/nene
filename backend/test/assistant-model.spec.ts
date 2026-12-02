@@ -332,6 +332,46 @@ void describe('assistant AI fallback (Gemini API mocked, no network or key)', ()
     }
   });
 
+  void it('records only recognized provider rejection details', async (t) => {
+    const warnings: string[] = [];
+    t.mock.method(Logger.prototype, 'warn', (message: string) => {
+      warnings.push(message);
+    });
+    const privateText = `Provider echoed ${unrecognised} and ${apiKey}`;
+    const errors = [
+      {
+        status: 'INVALID_ARGUMENT',
+        message: privateText,
+        details: [
+          {
+            '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+            reason: 'API_KEY_INVALID',
+            metadata: { debug: privateText },
+          },
+        ],
+      },
+      {
+        status: 'FAILED_PRECONDITION',
+        message: `User location is not supported for the API use. ${privateText}`,
+      },
+      { status: privateText, message: 'x'.repeat(128 * 1024) },
+    ];
+    let next = 0;
+    const { sent } = mockModel(t, () =>
+      Response.json({ error: errors[next++] }, { status: 400 }),
+    );
+    for (let i = 0; i < errors.length; i++)
+      assert.deepEqual(await ask(unrecognised), unsupported);
+
+    assert.equal(sent.length, errors.length);
+    assert.ok(sent.every((request) => request.url === assistantModelEndpoint));
+    assert.deepEqual(warnings, [
+      `Assistant AI unavailable (HTTP 400, ${assistantModel}, API_KEY_INVALID); using the rule-based reply.`,
+      `Assistant AI unavailable (HTTP 400, ${assistantModel}, UNSUPPORTED_LOCATION); using the rule-based reply.`,
+      `Assistant AI unavailable (HTTP 400, ${assistantModel}, unknown rejection); using the rule-based reply.`,
+    ]);
+  });
+
   void it('never tries the backup for rejected requests or keys, or when both fail', async (t) => {
     for (const [status, code] of [
       [400, 'INVALID_ARGUMENT'],
