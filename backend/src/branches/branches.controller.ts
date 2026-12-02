@@ -8,6 +8,7 @@ import {
   HttpCode,
   NotFoundException,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/auth.types.js';
@@ -25,6 +26,14 @@ export type Branch = Point & {
   isDemo: boolean;
 };
 export const nearbyRadiusMeters = 5000;
+const hcmCatalog = 'hcm-city';
+const legacyBranchIds = [
+  'nene-tdtu-demo',
+  'nene-tan-phong-demo',
+  'nene-north-demo',
+];
+const branchSelect =
+  'select id, name, area, latitude, longitude, is_demo as "isDemo" from bank.branches';
 export function distanceMeters(a: Point, b: Point): number {
   const rad = Math.PI / 180;
   const h =
@@ -73,18 +82,31 @@ export class BranchesController {
     if (req.user.role !== 'customer')
       throw new ForbiddenException('A customer profile is required.');
   }
-  private async branches(): Promise<Branch[]> {
-    return this.db.query<Branch & Record<string, unknown>>(
-      'select id, name, area, latitude, longitude, is_demo as "isDemo" from bank.branches order by id',
-      [],
+  private async branches(catalog: unknown): Promise<Branch[]> {
+    if (catalog !== undefined && catalog !== hcmCatalog) {
+      throw new BadRequestException('Unknown office catalogue.');
+    }
+    if (catalog === hcmCatalog) {
+      const cityBranches = await this.db.query<Branch>(
+        `${branchSelect} where id like $1 order by id`,
+        ['nene-hcm-%'],
+      );
+      if (cityBranches.length > 0) return cityBranches;
+    }
+    return this.db.query<Branch>(
+      `${branchSelect} where id = any($1::text[]) order by id`,
+      [legacyBranchIds],
     );
   }
   @Get()
   @Header('Cache-Control', 'no-store')
-  async read(@Req() req: AuthenticatedRequest) {
+  async read(
+    @Req() req: AuthenticatedRequest,
+    @Query('catalog') catalog?: unknown,
+  ) {
     this.customer(req);
     return {
-      branches: await this.branches(),
+      branches: await this.branches(catalog),
       nearbyRadiusMeters,
       demoOrigin: { latitude: 10.7326, longitude: 106.6992 },
     };
@@ -92,10 +114,14 @@ export class BranchesController {
   @Post('route')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
-  async route(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+  async route(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+    @Query('catalog') catalog?: unknown,
+  ) {
     this.customer(req);
     const origin = locationInput(body);
-    const branch = nearestBranch(origin, await this.branches());
+    const branch = nearestBranch(origin, await this.branches(catalog));
     if (!branch)
       throw new NotFoundException(
         'No demo office within 5 km of this starting point.',
