@@ -492,7 +492,20 @@ void describe('environment boundaries', () => {
 
   void it('allows synthetic demo provisioning only locally or on the hosted sandbox', () => {
     assert.equal(allowsSyntheticDemo(readEnvironment(localEnvironment)), true);
+    assert.equal(
+      readEnvironment(localEnvironment).localAccountAccessDiagnosticsEnabled,
+      true,
+    );
+    assert.equal(
+      readEnvironment({ ...localEnvironment, HOST: '0.0.0.0' })
+        .localAccountAccessDiagnosticsEnabled,
+      false,
+    );
     assert.equal(allowsSyntheticDemo(readEnvironment(hostedSandbox)), true);
+    assert.equal(
+      readEnvironment(hostedSandbox).localAccountAccessDiagnosticsEnabled,
+      false,
+    );
     assert.equal(
       allowsSyntheticDemo(
         readEnvironment({ ...hostedSandbox, DEMO_DEPLOYMENT: '' }),

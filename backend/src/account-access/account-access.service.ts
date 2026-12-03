@@ -19,6 +19,13 @@ import type {
 
 const invalidCodeMessage = 'The code or request is invalid or expired.';
 const resendDelayMs = 60_000;
+const requestCodeMessage =
+  'If an eligible customer account matches that email, a six-digit code will be sent.';
+
+type RequestCodeDiagnostic =
+  | 'smtp_accepted'
+  | 'not_eligible'
+  | 'rate_limited';
 
 interface AccessRow {
   id: string;
@@ -46,11 +53,14 @@ export class AccountAccessService {
     @Inject(ENVIRONMENT) private readonly environment: Environment,
   ) {}
 
-  async requestCode(input: RequestCodeInput): Promise<{ message: string }> {
+  async requestCode(input: RequestCodeInput): Promise<{
+    message: string;
+    diagnostic?: RequestCodeDiagnostic;
+  }> {
     this.assertConfigured();
     await this.mail.verify();
     const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
-    await this.database.transaction(async (client) => {
+    const diagnostic = await this.database.transaction(async (client) => {
       const selected = await client.query<AccessRow>(
         `SELECT p.id, p.email, a.password_set_at, a.code_sent_at
          FROM bank.user_profiles p
@@ -60,13 +70,14 @@ export class AccountAccessService {
         [input.email],
       );
       const account = selected.rows[0];
-      if (!account) return;
-      if (input.purpose === 'activate' && account.password_set_at) return;
+      if (!account) return 'not_eligible' as const;
+      if (input.purpose === 'activate' && account.password_set_at)
+        return 'not_eligible' as const;
       if (
         account.code_sent_at &&
         Date.now() - new Date(account.code_sent_at).getTime() < resendDelayMs
       )
-        return;
+        return 'rate_limited' as const;
 
       await client.query(
         `UPDATE bank.customer_account_access
@@ -95,10 +106,13 @@ export class AccountAccessService {
           'The code expires in 10 minutes and can be used once. ' +
           'If you did not request this, you can ignore this email.',
       });
+      return 'smtp_accepted' as const;
     });
     return {
-      message:
-        'If an eligible customer account matches that email, a six-digit code will be sent.',
+      message: requestCodeMessage,
+      ...(this.environment.localAccountAccessDiagnosticsEnabled
+        ? { diagnostic }
+        : {}),
     };
   }
 

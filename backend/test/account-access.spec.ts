@@ -49,6 +49,9 @@ void describe('customer email-code account access', () => {
   let sent: SendMailInput[];
   let passwords: { id: string; email: string; password: string }[];
   let service: AccountAccessService;
+  let database: DatabaseService;
+  let admin: SupabaseAdminService;
+  let mail: MailService;
 
   beforeEachForTests();
 
@@ -97,7 +100,7 @@ void describe('customer email-code account access', () => {
         }
         throw new Error(`Unexpected account-access query: ${sql}`);
       };
-      const database = {
+      database = {
         query: async (sql: string) => {
           if (sql.includes('SET password_set_at = COALESCE')) {
             state.password_set_at = new Date();
@@ -121,7 +124,7 @@ void describe('customer email-code account access', () => {
             ) => query<R>(sql, values),
           } as unknown as PoolClient),
       } as unknown as DatabaseService;
-      const admin = {
+      admin = {
         setCustomerPassword: async (
           id: string,
           email: string,
@@ -130,7 +133,7 @@ void describe('customer email-code account access', () => {
           passwords.push({ id, email, password });
         },
       } as unknown as SupabaseAdminService;
-      const mail = {
+      mail = {
         isEnabled: () => true,
         verify: async () => {},
         sendMail: async (input: SendMailInput) => {
@@ -146,6 +149,7 @@ void describe('customer email-code account access', () => {
     const requestBody = { email: customerEmail, purpose: 'activate' as const };
     const accepted = await service.requestCode(requestBody);
     assert.match(accepted.message, /If an eligible customer account matches/);
+    assert.equal(accepted.diagnostic, 'smtp_accepted');
     const code = /\b\d{6}\b/.exec(sent[0]!.text)?.[0];
     assert.ok(code);
     assert.notEqual(state.code_hash, code);
@@ -212,13 +216,12 @@ void describe('customer email-code account access', () => {
   });
 
   void it('returns generic acceptance for unknown email and validates payloads', async () => {
-    const message = (
-      await service.requestCode({
-        email: 'unknown@example.test',
-        purpose: 'reset',
-      })
-    ).message;
-    assert.match(message, /If an eligible customer account matches/);
+    const accepted = await service.requestCode({
+      email: 'unknown@example.test',
+      purpose: 'reset',
+    });
+    assert.match(accepted.message, /If an eligible customer account matches/);
+    assert.equal(accepted.diagnostic, 'not_eligible');
     assert.equal(sent.length, 0);
     assert.throws(
       () => requestCodeInput({ email: customerEmail, purpose: 'other' }),
@@ -234,6 +237,32 @@ void describe('customer email-code account access', () => {
         }),
       BadRequestException,
     );
+  });
+
+  void it('keeps the public response generic outside loopback development', async () => {
+    const publicService = new AccountAccessService(database, admin, mail, {
+      ...environment,
+      localAccountAccessDiagnosticsEnabled: false,
+    });
+    const accepted = await publicService.requestCode({
+      email: 'unknown@example.test',
+      purpose: 'reset',
+    });
+    assert.deepEqual(accepted, {
+      message:
+        'If an eligible customer account matches that email, a six-digit code will be sent.',
+    });
+  });
+
+  void it('reports the local resend cooldown without exposing it in the public message', async () => {
+    state.code_sent_at = new Date();
+    const accepted = await service.requestCode({
+      email: customerEmail,
+      purpose: 'reset',
+    });
+    assert.match(accepted.message, /If an eligible customer account matches/);
+    assert.equal(accepted.diagnostic, 'rate_limited');
+    assert.equal(sent.length, 0);
   });
 });
 
@@ -253,6 +282,7 @@ void describe('public account-access HTTP contract', () => {
               requested = input;
               return {
                 message: 'If an eligible account matches, a code is sent.',
+                diagnostic: 'smtp_accepted',
               };
             },
             complete: async () => ({
@@ -285,6 +315,7 @@ void describe('public account-access HTTP contract', () => {
       purpose: 'reset',
     });
     assert.match(response.body.message, /eligible account/);
+    assert.equal(response.body.diagnostic, 'smtp_accepted');
   });
 
   void it('validates public completion inputs before calling the service', async () => {

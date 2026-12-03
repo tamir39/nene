@@ -15,6 +15,7 @@ export interface Environment {
   nodeEnv: 'development' | 'test' | 'production';
   host: string;
   port: number;
+  localAccountAccessDiagnosticsEnabled: boolean;
   supabaseUrl: string;
   supabasePublishableKey: string;
   supabaseSecretKey?: string;
@@ -148,6 +149,8 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     nodeEnv !== 'production' &&
     isLoopback(supabaseUrl.hostname) &&
     isLoopback(databaseUrl.hostname);
+  const localAccountAccessDiagnosticsEnabled =
+    localServices && isLoopback(env.HOST?.trim() || '127.0.0.1');
   if (
     env.LOCAL_TRANSFERS_ENABLED &&
     !['true', 'false'].includes(env.LOCAL_TRANSFERS_ENABLED)
@@ -312,6 +315,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     nodeEnv: nodeEnv as Environment['nodeEnv'],
     host: env.HOST?.trim() || '127.0.0.1',
     port,
+    localAccountAccessDiagnosticsEnabled,
     localTransfersEnabled,
     localCashEnabled,
     localInterbankEnabled,
