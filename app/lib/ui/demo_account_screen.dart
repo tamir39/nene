@@ -133,7 +133,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
               ].contains(error.failure);
           _message = _blocked
               ? context.tr(
-                  'This account could not be added. Use a test customer who doesn’t have this account type yet.',
+                  'This account could not be added. Choose Check customer to review the customer’s status and accounts.',
                 )
               : context.tr(
                   'Can’t confirm the account was created. Retry the same request or check the customer before starting again.',
@@ -180,7 +180,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
         _Note(
           icon: Icons.science_outlined,
           text: context.tr(
-            'Use a test customer (.invalid or .test email). Each account type starts at 0 VND and can be opened once.',
+            'Add one test account of each type per active customer. Savings starts at 0 VND.',
           ),
         ),
         const SizedBox(height: 24),

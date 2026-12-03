@@ -130,16 +130,12 @@ export class DemoAccountController {
         'select pg_advisory_xact_lock(hashtextextended($1,0))',
         [req.user.id + ':' + key],
       );
-      const profile = await client.query<{ email: string }>(
-        "select email from bank.user_profiles where id=$1 and role='customer' and status='active' for update",
+      const profile = await client.query(
+        "select 1 from bank.user_profiles where id=$1 and role='customer' and status='active' for update",
         [customer],
       );
       if (!profile.rows.length)
         throw new NotFoundException('Active customer not found.');
-      if (!/@[^@]+\.(invalid|test)$/i.test(profile.rows[0]!.email ?? ''))
-        throw new ForbiddenException(
-          'Use a synthetic customer with an .invalid or .test email.',
-        );
       const prior = await client.query<{
         customer_id: string;
         account_id: string;

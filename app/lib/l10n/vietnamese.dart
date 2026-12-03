@@ -249,13 +249,9 @@ const vietnamese = <String, String>{
       'Xác nhận dữ liệu thử và nhập lý do dài 5–500 ký tự. Với khoản vay, dùng số VND nguyên từ số tháng vay đến 1 nghìn tỷ, kỳ hạn 1–360 tháng và ngày trong khoảng 2000–2100.',
   'Check the account details and try again.':
       'Kiểm tra thông tin tài khoản rồi thử lại.',
-  'This account could not be added. Check that the customer is a test account and doesn’t have this account type yet.':
-      'Không thể thêm tài khoản. Hãy kiểm tra khách hàng dùng thử và loại tài khoản đã có.',
   'Creation could not be confirmed. Retry the same request, or check the customer before starting again. The details are kept unchanged for a safe retry.':
       'Chưa xác nhận việc tạo tài khoản. Gửi lại yêu cầu cũ hoặc kiểm tra hồ sơ trước khi tạo lại.',
   'Customer': 'Khách hàng',
-  'Use a test customer (.invalid or .test email). Add one account of each type. The opening balance is 0 VND.':
-      'Dùng khách hàng thử nghiệm (email đuôi .invalid hoặc .test). Mỗi loại được mở một tài khoản với 0 VND.',
   'Account type': 'Loại tài khoản',
   'Savings': 'Tiết kiệm',
   'Opens at 0 VND': 'Số dư ban đầu 0 VND',
@@ -1096,10 +1092,10 @@ const vietnamese = <String, String>{
       'Tuyến đi bộ ngắn nhất hiện có đến chi nhánh mẫu này.',
   'Sample office · No banking services':
       'Chi nhánh mẫu · Không có dịch vụ ngân hàng',
-  'Use a test customer (.invalid or .test email). Each account type starts at 0 VND and can be opened once.':
-      'Dùng khách hàng thử nghiệm (email đuôi .invalid hoặc .test). Mỗi loại tài khoản chỉ mở một lần, với số dư ban đầu 0 VND.',
-  'This account could not be added. Use a test customer who doesn’t have this account type yet.':
-      'Không thể thêm tài khoản. Hãy chọn khách hàng thử nghiệm chưa có loại tài khoản này.',
+  'Add one test account of each type per active customer. Savings starts at 0 VND.':
+      'Mỗi khách hàng đang hoạt động có thể mở một tài khoản thử nghiệm cho mỗi loại. Tài khoản tiết kiệm có số dư ban đầu 0 VND.',
+  'This account could not be added. Choose Check customer to review the customer’s status and accounts.':
+      'Không thể thêm tài khoản. Chọn Kiểm tra hồ sơ để xem trạng thái và các tài khoản của khách hàng.',
   'Can’t confirm the account was created. Retry the same request or check the customer before starting again.':
       'Chưa xác nhận được tài khoản đã tạo. Hãy thử lại cùng yêu cầu hoặc kiểm tra khách hàng trước khi bắt đầu lại.',
   'Sample schedule at 0% interest. The first payment is due one interval after setup.':
