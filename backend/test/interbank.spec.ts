@@ -48,6 +48,9 @@ function fixture({
   email = 'customer@example.invalid',
   isDemo = true,
   accountType = 'checking',
+  destinationEmail = 'destination@example.invalid',
+  destinationIsDemo = true,
+  destinationRole = 'customer',
 } = {}) {
   let attempt: Data | undefined, receipt: Data | undefined;
   let ready = true,
@@ -151,10 +154,30 @@ function fixture({
         },
       ];
     }
-    if (sql.startsWith('select a.id from bank.banking_accounts'))
-      return isDemo && email.endsWith('@example.invalid')
-        ? [{ id: source }, { id: other }]
-        : [{ id: other }];
+    if (sql.startsWith('select a.id from bank.banking_accounts')) {
+      const requiresSyntheticEmail = sql.includes(
+        "p.email like '%@example.invalid'",
+      );
+      const requiresCustomer = sql.includes("p.role='customer'");
+      const requiresDemo = sql.includes('a.is_demo');
+      return [
+        { id: source, email, isDemo, role: 'customer' },
+        {
+          id: other,
+          email: destinationEmail,
+          isDemo: destinationIsDemo,
+          role: destinationRole,
+        },
+      ]
+        .filter(
+          (account) =>
+            (!requiresDemo || account.isDemo) &&
+            (!requiresCustomer || account.role === 'customer') &&
+            (!requiresSyntheticEmail ||
+              account.email.endsWith('@example.invalid')),
+        )
+        .map(({ id }) => ({ id }));
+    }
     if (sql.startsWith('select r.id,r.account_number'))
       return values[0] === recipient.bankCode && values[1] === recipient.number
         ? [{ ...recipient }]
@@ -869,30 +892,49 @@ void test('cash still requires an owned demo account and enabled demo deployment
   }
 });
 
-void test('same-bank and interbank transfers keep the synthetic email boundary', async () => {
-  const f = fixture({ email: 'cash-customer@example.com' });
-  await rejectStatus(
-    f.service.review(
-      request(),
-      {
-        sourceAccountId: source,
-        destinationAccountNumber: '100000000002',
-        amountMinor: '100000',
-      },
-      true,
-    ),
-    400,
-  );
-  await rejectStatus(f.service.review(request(), body, 'interbank'), 400);
-  assert.equal(f.verifyCalls, 0);
-  assert.deepEqual(f.posts, []);
-});
-
 const sameBank = {
   sourceAccountId: source,
   destinationAccountNumber: '100000000002',
   amountMinor: '12000000',
 };
+
+void test('prepared same-bank and other-bank transfers support customer email domains', async () => {
+  for (const [operation, input, posting] of [
+    [true, { ...sameBank, amountMinor: '100000' }, /post_local_transfer\(/],
+    ['interbank', body, /post_local_interbank\(/],
+  ] as const) {
+    const f = fixture({
+      email: 'sender@example.com',
+      destinationEmail: 'recipient@example.org',
+    });
+    const review = await f.service.review(request(), input, operation);
+    const result = await f.service.confirm(
+      request(),
+      { reviewToken: review.reviewToken, code: '123456' },
+      operation,
+    );
+    assert.equal(result.state, 'posted');
+    assert.equal(f.verifyCalls, 1);
+    assert.match(f.posts[0]!.sql, posting);
+  }
+});
+
+void test('same-bank transfer still requires a prepared customer account on both sides', async () => {
+  for (const override of [
+    { isDemo: false },
+    { destinationIsDemo: false },
+    { destinationRole: 'officer' },
+  ]) {
+    const f = fixture({ email: 'sender@example.com', ...override });
+    await rejectStatus(
+      f.service.review(request(), { ...sameBank, amountMinor: '100000' }, true),
+      400,
+    );
+    assert.equal(f.verifyCalls, 0);
+    assert.deepEqual(f.posts, []);
+  }
+});
+
 const highValue = { ...body, amountMinor: '12000000' };
 function matchedCheck(
   f: ReturnType<typeof fixture>,

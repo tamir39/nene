@@ -362,7 +362,7 @@ export class ConfirmationService {
   ): Promise<{ from: Account; to: Destination }> {
     if (operation === 'interbank') {
       const { rows } = await client.query<Account>(
-        "select a.id,a.owner_id,a.account_number::text number,a.type,a.currency,a.status,p.status profile_status,a.balance_minor::text balance from bank.banking_accounts a join bank.user_profiles p on p.id=a.owner_id where a.id=$1 and a.owner_id=$2 and a.is_demo and a.type='checking' and a.currency='VND' and a.status='active' and p.status='active' and p.role='customer' and p.email like '%@example.invalid'",
+        "select a.id,a.owner_id,a.account_number::text number,a.type,a.currency,a.status,p.status profile_status,a.balance_minor::text balance from bank.banking_accounts a join bank.user_profiles p on p.id=a.owner_id where a.id=$1 and a.owner_id=$2 and a.is_demo and a.type='checking' and a.currency='VND' and a.status='active' and p.status='active' and p.role='customer'",
         [source, customer],
       );
       const from = rows[0];
@@ -536,7 +536,7 @@ export class ConfirmationService {
         : undefined;
       if (transfer === true) {
         const eligible = await client.query(
-          "select a.id from bank.banking_accounts a join bank.user_profiles p on p.id=a.owner_id where a.id=any($1::uuid[]) and a.is_demo and p.email like '%@example.invalid'",
+          "select a.id from bank.banking_accounts a join bank.user_profiles p on p.id=a.owner_id where a.id=any($1::uuid[]) and a.is_demo and p.role='customer'",
           [[from.id, to.id]],
         );
         if (eligible.rows.length !== 2)

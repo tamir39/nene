@@ -218,12 +218,19 @@ export class PaymentsService {
     expected?: Reference,
   ) {
     const profile = await client.query(
-      "select id from bank.user_profiles where id=$1 and role='customer' and status='active' and email like '%@example.invalid' for share",
+      `select p.id from bank.user_profiles p
+       where p.id = $1 and p.role = 'customer' and p.status = 'active'
+         and exists (
+           select 1 from bank.banking_accounts a
+           where a.owner_id = p.id
+             and a.type = 'checking' and a.currency = 'VND' and a.status = 'active' and a.is_demo
+         )
+       for share of p`,
       [customer],
     );
     if (!profile.rows.length)
       throw new ForbiddenException(
-        'Only a synthetic demo customer can start sandbox checkout.',
+        'An active demo checking account is required for sandbox checkout.',
       );
     const { rows } = await client.query<Reference>(
       "select i.id,i.version,i.revision,i.evidence_id from bank.identity_cases i join bank.identity_evidence e on e.id=i.evidence_id join bank.user_profiles p on p.id=i.customer_id where i.customer_id=$1 and i.state='reference_accepted' and i.profile_name=p.display_name and i.expires_at>clock_timestamp() and e.case_id=i.id and e.revision=i.revision and e.status='ready' and e.deleted_at is null and e.expires_at>clock_timestamp() for share of i,e",

@@ -8,7 +8,7 @@ Implemented 3 November 2026 for BR-04/08/09, following the user's explicit appro
 
 ## Rules and customer flow
 
-- Active VND checking accounts only, owned by active synthetic customer profiles with `@example.invalid` email addresses. Both accounts must be explicitly marked as demo accounts. The source belongs to the authenticated customer; destination differs from source.
+- Both accounts must be active VND checking accounts marked as demo accounts and owned by active customers. Customers can use any email domain. The source belongs to the authenticated customer. The destination must be a different account.
 - Positive integer whole VND, below **5,000,000 VND**, sufficient source funds, and a zero demo fee. Amounts at or above the threshold are blocked; no simulated identity success bypasses that gate.
 - The sender needs a current officer-accepted reference with matching name/revision and unexpired ready evidence. Reference acceptance is not completed eKYC or an actual operation-bound face comparison. The recipient does not need a reference for receiving this local demo transfer.
 - Every send requires a fresh code from the currently registered TOTP authenticator, bound to the exact signed review, customer, Auth session, policy, factor and security revision. Recovery codes and an already elevated session do not replace this step.

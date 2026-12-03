@@ -93,10 +93,7 @@ void main() {
             throwsA(isA<SessionCoordinationException>()),
           );
         }
-        expect(
-          api.security.owner.session?.pair.accessToken,
-          change.isEmpty ? 'test' : null,
-        );
+        expect(api.security.owner.session?.pair.accessToken, 'test');
       }
     },
   );

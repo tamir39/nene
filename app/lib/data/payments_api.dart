@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'security_api.dart';
@@ -201,9 +202,20 @@ class PaymentsApi {
             'Content-Type': 'application/json',
           });
     if (body != null) req.body = jsonEncode(body);
-    final response = await security.client
+    return security.client
         .send(req)
         .then((stream) async {
+          final status = stream.statusCode;
+          if (status < 200 || status >= 300) {
+            unawaited(
+              stream.stream.listen(null).cancel().catchError((Object _) {}),
+            );
+            if (status == 401) throw const SessionAuthenticationRequired();
+            if ([400, 403, 404, 409, 429].contains(status)) {
+              throw const SessionMutationRejected();
+            }
+            throw const SessionCoordinationException();
+          }
           final bytes = <int>[];
           await for (final chunk in stream.stream) {
             if (bytes.length + chunk.length > 65536) {
@@ -211,38 +223,36 @@ class PaymentsApi {
             }
             bytes.addAll(chunk);
           }
-          return http.Response.bytes(bytes, stream.statusCode);
+          return _object(jsonDecode(utf8.decode(bytes)));
         })
         .timeout(const Duration(seconds: 15));
-    if ([400, 404, 409, 429].contains(response.statusCode)) {
-      throw const SessionMutationRejected();
-    }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw const SessionCoordinationException();
-    }
-    return _object(jsonDecode(utf8.decode(response.bodyBytes)));
   }
 
-  Future<PaymentConfiguration> configuration() =>
-      security.owner.execute((s) async {
-        final data = await _request(s.pair.accessToken, 'configuration');
-        if (data['enabled'] is! bool ||
-            data['fulfillment'] != 'not_available' ||
-            data['services'] is! List ||
-            (data['services'] as List).length > 5) {
-          throw const SessionCoordinationException();
-        }
-        final services = (data['services'] as List)
-            .map(PaymentServiceOffer.fromJson)
-            .toList(growable: false);
-        if (services.map((s) => s.id).toSet().length != services.length) {
-          throw const SessionCoordinationException();
-        }
-        return PaymentConfiguration(data['enabled'] as bool, services);
-      });
+  Future<T> _nonRotating<T>(Future<T> Function(String token) perform) =>
+      security.owner.execute(
+        (session) => perform(session.pair.accessToken),
+        retainSessionOnFailure: true,
+      );
 
-  Future<List<PaymentOrder>> recent() => security.owner.execute((s) async {
-    final data = await _request(s.pair.accessToken, '');
+  Future<PaymentConfiguration> configuration() => _nonRotating((token) async {
+    final data = await _request(token, 'configuration');
+    if (data['enabled'] is! bool ||
+        data['fulfillment'] != 'not_available' ||
+        data['services'] is! List ||
+        (data['services'] as List).length > 5) {
+      throw const SessionCoordinationException();
+    }
+    final services = (data['services'] as List)
+        .map(PaymentServiceOffer.fromJson)
+        .toList(growable: false);
+    if (services.map((s) => s.id).toSet().length != services.length) {
+      throw const SessionCoordinationException();
+    }
+    return PaymentConfiguration(data['enabled'] as bool, services);
+  });
+
+  Future<List<PaymentOrder>> recent() => _nonRotating((token) async {
+    final data = await _request(token, '');
     if (data['orders'] is! List || (data['orders'] as List).length > 20) {
       throw const SessionCoordinationException();
     }
@@ -252,10 +262,8 @@ class PaymentsApi {
   });
 
   Future<PaymentPreview> preview(String serviceId) =>
-      security.owner.execute((s) async {
-        final data = await _request(s.pair.accessToken, 'preview', {
-          'serviceId': serviceId,
-        });
+      _nonRotating((token) async {
+        final data = await _request(token, 'preview', {'serviceId': serviceId});
         final service = PaymentServiceOffer.fromJson(data['service']);
         if (data.keys.any(
               (key) => !const {
@@ -281,10 +289,8 @@ class PaymentsApi {
   Future<PaymentReview> review(
     String serviceId, {
     PaymentServiceOffer? expected,
-  }) => security.owner.execute((s) async {
-    final data = await _request(s.pair.accessToken, 'review', {
-      'serviceId': serviceId,
-    });
+  }) => _nonRotating((token) async {
+    final data = await _request(token, 'review', {'serviceId': serviceId});
     final service = PaymentServiceOffer.fromJson(data['service']);
     if (service.id != serviceId ||
         (expected != null && !service.sameDetails(expected)) ||
@@ -303,8 +309,8 @@ class PaymentsApi {
     );
   });
 
-  Future<PaymentStatus> status(String id) => security.owner.execute((s) async {
-    final data = await _request(s.pair.accessToken, Uri.encodeComponent(id));
+  Future<PaymentStatus> status(String id) => _nonRotating((token) async {
+    final data = await _request(token, Uri.encodeComponent(id));
     final status = PaymentStatus.fromJson(data, id);
     if (status.order != null && status.order!.id != id) {
       throw const SessionCoordinationException();
