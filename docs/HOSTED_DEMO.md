@@ -43,6 +43,8 @@ Account email delivery is off by default. On Render Free, configure a verified R
 
 Build `1.0.13+14` uses the same Oregon API. Apply `20261203000800_demo_transfer_all_emails.sql` before deploying the matching API. Active customers can use prepared demo VND checking accounts for same-bank transfers, Other bank transfers and VNPay sandbox checkout regardless of email domain. The existing reference, authenticator, and transfer limit checks still apply. Build 14 keeps a valid session when a payment screen encounters a routine error.
 
+Build `1.0.14+15` updates the officer screen to match the [demo account provisioning rules](DEMO_ACCOUNT_PROVISIONING.md). Staff can open one demo Savings and one demo Mortgage account per active customer with any email address. Build 15 uses the existing Oregon API and requires no database migration.
+
 ## Setup checklist
 
 Never paste passwords or keys into chat, commits or screenshots.
