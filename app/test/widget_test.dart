@@ -62,6 +62,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Demo Officer'), findsNothing);
+    expect(
+      tester
+          .widget<TextFormField>(find.byType(TextFormField).at(0))
+          .controller
+          ?.text,
+      isEmpty,
+    );
+    expect(
+      tester
+          .widget<TextFormField>(find.byType(TextFormField).at(1))
+          .controller
+          ?.text,
+      isEmpty,
+    );
     await tester.pumpWidget(const SizedBox());
     await auth.events.close();
   });
@@ -99,6 +113,20 @@ void main() {
       expect(
         find.text('Unable to sign in. Check your details and connection.'),
         findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).at(0))
+            .controller
+            ?.text,
+        'demo@example.test',
+      );
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).at(1))
+            .controller
+            ?.text,
+        'test-password',
       );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

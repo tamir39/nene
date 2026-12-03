@@ -90,30 +90,36 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
           ? const _SetupUnavailable()
           : ListenableBuilder(
               listenable: controller,
-              builder: (context, _) => switch (controller.status) {
-                SessionStatus.signedOut => SignInScreen(
-                  controller: controller,
-                  accountAccess: widget.accountAccess,
-                ),
-                SessionStatus.loading => const _SessionLoading(),
-                SessionStatus.ready => CustomerWorkspace(
-                  key: ValueKey(controller.generation),
-                  session: controller,
-                  repository: widget.banking!,
-                  identity: widget.identity,
-                  photos: widget.photos,
-                  faceCheck: widget.faceCheck,
-                  security: widget.security,
-                  savingsPolicy: widget.savingsPolicy,
-                  demoAccounts: widget.demoAccounts,
-                  history: widget.history,
-                  branches: widget.branches,
-                  assistant: widget.assistant,
-                ),
-                SessionStatus.unavailable => _ProfileUnavailable(
-                  controller: controller,
-                ),
-              },
+              builder: (context, _) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (controller.status == SessionStatus.signedOut ||
+                      controller.status == SessionStatus.loading)
+                    SignInScreen(
+                      controller: controller,
+                      accountAccess: widget.accountAccess,
+                    ),
+                  if (controller.status == SessionStatus.loading)
+                    const _SessionLoading(),
+                  if (controller.status == SessionStatus.ready)
+                    CustomerWorkspace(
+                      key: ValueKey(controller.generation),
+                      session: controller,
+                      repository: widget.banking!,
+                      identity: widget.identity,
+                      photos: widget.photos,
+                      faceCheck: widget.faceCheck,
+                      security: widget.security,
+                      savingsPolicy: widget.savingsPolicy,
+                      demoAccounts: widget.demoAccounts,
+                      history: widget.history,
+                      branches: widget.branches,
+                      assistant: widget.assistant,
+                    ),
+                  if (controller.status == SessionStatus.unavailable)
+                    _ProfileUnavailable(controller: controller),
+                ],
+              ),
             ),
     );
   }
