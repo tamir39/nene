@@ -33,10 +33,13 @@ Base path: `/api/v1`. The Flutter client obtains its session from Supabase Auth 
 | Endpoint | Access | Response |
 | --- | --- | --- |
 | `GET /health` | Public | Liveness only: `status`, `service`, `check`. Does not claim the database or identity service is healthy. |
+| `GET /account-access/status` | Public | `{enabled: boolean}` reports whether email activation and password reset are configured. |
+| `POST /account-access/codes` | Public, email access enabled | `{email, purpose}` where purpose is `activate` or `reset`. Returns 202 `{message}` without reporting eligibility or delivery. |
+| `POST /account-access/complete` | Public, email access enabled | `{email, purpose, code, newPassword}`. Returns 200 `{message}` after password update. Invalid, expired, exhausted or used codes return 400. |
 | `GET /me` | Supabase session plus active server-owned profile | `id`, `email`, `displayName`, `role`, nullable `phone` and `address`. |
 | `GET /me/accounts` | Active customer | `{ accounts: Account[] }`, scoped to the authenticated customer. |
 | `PATCH /me/contact` | Active customer | Accepts only `phone` and `address` (nullable); returns the updated `/me` profile. |
-| `POST /officer/customers` | Active officer; local demo activation configured | Requires UUID `Idempotency-Key` and `email`, `displayName`, `phone`, `address`, `initialPassword`; returns `CustomerDetail`. |
+| `POST /officer/customers` | Active officer with demo provisioning configured | Requires UUID `Idempotency-Key` and `email`, `displayName`, `phone`, `address`. Include `initialPassword` for immediate access or omit it when email activation is enabled. Returns `CustomerDetail`. |
 | `GET /officer/customers` | Active officer | `{ customers: Customer[], nextOffset: number \| null }`. Lists active customers by name and ID, 20 per page. Optional `query` filters by name, email or phone (up to 100 characters). Pass `nextOffset` as `offset` with the same query to fetch another page. |
 | `GET /officer/customers/:id` | Active officer | `CustomerDetail` for an active customer; unknown/disabled customer returns 404. |
 | `PATCH /officer/customers/:id` | Active officer | Accepts `displayName`, `phone`, `address`, `requestReason`; returns updated `CustomerDetail`. |
@@ -60,7 +63,9 @@ Creation failure handling distinguishes a definitive rejection from an uncertain
 
 Flutter retains a pending request through ordinary background/resume and same-user token refresh. Every command still carries a bearer token and is authorized on the backend. Sign-out or confirmed session/permission changes clear protected state; process termination loses the in-memory key/password. An incomplete reservation after that loss needs trusted local investigation, as described in [CUSTOMER_FLOW.md](CUSTOMER_FLOW.md).
 
-Creation is available only against loopback Supabase outside production with backend-only `SUPABASE_SECRET_KEY`. It uses confirmed synthetic identities for local testing and sends no invitation message. Existing login/read flows do not require that key; hosted activation/reset is separate work.
+Creation requires the backend-only `SUPABASE_SECRET_KEY` and runs against local loopback Supabase or the explicitly configured hosted sandbox. For passwordless creation, the customer requests a code after the officer creates the account. Creation with an initial password remains supported, including retries from existing app builds. If activation is disabled, an omitted `initialPassword` returns 503 before a request is reserved. Existing sign-in and reads have no mail-provider dependency.
+
+Account access responses use `Cache-Control: no-store`. Codes contain six digits, expire after 10 minutes and allow five guesses. Requests are limited to one per minute and five per hour per customer. The process also limits incoming requests and caps verification attempts per minute. Both public POST endpoints return 503 when the feature is off. Password reset uses the existing Auth identity and preserves enrolled authenticators. See [the account access setup and flow](CUSTOMER_FLOW.md#email-activation-and-password-reset).
 
 Expected failures: `400` invalid fields/key, `401` absent/invalid authentication, `403` disallowed role or missing/disabled application profile, `404` unavailable customer, `409` duplicate/conflicting creation and `503` unavailable dependencies/provisioning configuration. The app presents useful messages without rendering provider errors, SQL or tokens. Data responses use `Cache-Control: no-store`.
 

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import type { CurrentUser } from '../src/auth/auth.types.js';
+import type { AccountAccessService } from '../src/account-access/account-access.service.js';
 import type { SupabaseAdminService } from '../src/auth/supabase-admin.service.js';
 import { CustomersService } from '../src/customers/customers.service.js';
 import type { DatabaseService } from '../src/database/database.service.js';
@@ -28,13 +29,13 @@ const customer: CurrentUser = {
   role: 'customer',
 };
 const key = 'b1000000-0000-4000-8000-000000000003';
-const input: CreateCustomerInput = {
+const input = {
   email: 'customer@example.invalid',
   displayName: 'Demo Customer',
   phone: '+84 900 123 456',
   address: 'Demo address 1',
   initialPassword: 'Synthetic-long-password',
-};
+} satisfies CreateCustomerInput;
 
 interface Reservation {
   customer_id: string;
@@ -55,6 +56,7 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
   let authFailsAfterCreation: boolean;
   let failAccountInsert: boolean;
   let adminAvailable: boolean;
+  let accountAccessEnabled: boolean;
   let tail: Promise<void>;
 
   beforeEach(() => {
@@ -67,6 +69,7 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
     authFailsAfterCreation = false;
     failAccountInsert = false;
     adminAvailable = true;
+    accountAccessEnabled = false;
     tail = Promise.resolve();
     const query = async (sql: string, values: unknown[]) => {
       calls.push({ sql, values });
@@ -118,6 +121,10 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
       if (sql.includes('UPDATE bank.customer_creation_requests')) {
         reservations.get(`${values[0]}:${values[1]}`)!.completed_at =
           'complete';
+        return [];
+      }
+      if (sql.includes('INSERT INTO bank.customer_account_access')) {
+        assert.ok(profiles.has(values[0] as string));
         return [];
       }
       if (sql.includes('FROM bank.user_profiles')) {
@@ -187,7 +194,35 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
           throw new ServiceUnavailableException('Uncertain Auth outcome.');
       },
     } as unknown as SupabaseAdminService;
-    service = new CustomersService(database, admin);
+    const accountAccess = {
+      isEnabled: () => accountAccessEnabled,
+    } as AccountAccessService;
+    service = new CustomersService(database, admin, accountAccess);
+  });
+
+  void it('rejects passwordless provisioning before writes unless email access is enabled', async () => {
+    const { email, displayName, phone, address } = input;
+    const passwordless = { email, displayName, phone, address };
+    await assert.rejects(
+      service.create(officer, key, passwordless),
+      ServiceUnavailableException,
+    );
+    assert.equal(calls.length, 0);
+    assert.equal(authCreates, 0);
+
+    accountAccessEnabled = true;
+    const created = await service.create(officer, key, passwordless);
+    assert.deepEqual(await service.create(officer, key, passwordless), created);
+    assert.equal(authCreates, 1);
+    const pending = calls.filter((call) =>
+      call.sql.includes('INSERT INTO bank.customer_account_access'),
+    );
+    assert.equal(pending.length, 1);
+    assert.deepEqual(pending[0]?.values, [created.id]);
+    await assert.rejects(
+      service.create(officer, key, input),
+      ConflictException,
+    );
   });
 
   void it('creates one zero-balance checking account and replays the same IDs', async () => {

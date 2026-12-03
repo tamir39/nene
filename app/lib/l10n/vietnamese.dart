@@ -206,6 +206,8 @@ const vietnamese = <String, String>{
   'Equivalent of the monthly schedule: the same yearly total over 26 payments, rounded up.':
       'Số tiền tương đương lịch trả hằng tháng, tính theo cùng tổng tiền năm chia cho 26 kỳ và làm tròn lên.',
   'Repayment schedule unavailable': 'Chưa có lịch trả nợ',
+  'Next payment day': 'Ngày trả kỳ tiếp theo',
+  'Payment date unavailable': 'Chưa có ngày trả nợ',
   'View only. Repayments aren’t available.': 'Chỉ xem. Chưa hỗ trợ trả nợ.',
   'Balance': 'Số dư',
   'Savings rate unavailable': 'Chưa có lãi suất tiết kiệm',
@@ -266,6 +268,7 @@ const vietnamese = <String, String>{
   'Sample principal (VND)': 'Tiền gốc mẫu (VND)',
   'Term (months)': 'Kỳ hạn (tháng)',
   'First due date (YYYY-MM-DD)': 'Ngày trả đầu tiên (YYYY-MM-DD)',
+  'Payment interval': 'Chu kỳ trả nợ',
   'Reason for demo account': 'Lý do mở tài khoản dùng thử',
   'I confirm these are test customer details.':
       'Tôi xác nhận đây là thông tin khách hàng thử nghiệm.',
@@ -1099,8 +1102,8 @@ const vietnamese = <String, String>{
       'Không thể thêm tài khoản. Hãy chọn khách hàng thử nghiệm chưa có loại tài khoản này.',
   'Can’t confirm the account was created. Retry the same request or check the customer before starting again.':
       'Chưa xác nhận được tài khoản đã tạo. Hãy thử lại cùng yêu cầu hoặc kiểm tra khách hàng trước khi bắt đầu lại.',
-  'Sample schedule at 0% interest. No loan is issued. Payments round down to whole VND. The last payment includes the remainder.':
-      'Lịch trả nợ mẫu với lãi suất 0%. Không cấp khoản vay. Khoản trả được làm tròn xuống đến đồng. Kỳ cuối gồm phần còn lại.',
+  'Sample schedule at 0% interest. The first payment is due one interval after setup.':
+      'Lịch trả nợ mẫu với lãi suất 0%. Kỳ trả đầu tiên đến hạn sau một chu kỳ kể từ ngày thiết lập.',
   'Reason for opening': 'Lý do mở tài khoản',
   'Creating account': 'Đang tạo tài khoản',
   'Create account': 'Tạo tài khoản',
@@ -1119,8 +1122,8 @@ const vietnamese = <String, String>{
       'Không có chi nhánh trong phạm vi 5 km tính từ điểm xuất phát này.',
   'Confirm the test details and enter a reason (5–500 characters).':
       'Xác nhận thông tin thử nghiệm và nhập lý do (5–500 ký tự).',
-  'Confirm the test details. Use a reason of 5–500 characters, 1–360 months and a date from 2000 to 2100. Enter whole VND, from the number of months up to 1 trillion.':
-      'Xác nhận thông tin thử nghiệm. Nhập lý do 5–500 ký tự, kỳ hạn 1–360 tháng và ngày từ năm 2000 đến 2100. Số tiền phải là VND nguyên, từ số tháng vay đến 1 nghìn tỷ đồng.',
+  'Confirm the test details. Enter a reason of 5–500 characters, a term of 1–360 months, and a whole VND principal between the number of months and 1 trillion.':
+      'Xác nhận thông tin thử nghiệm. Nhập lý do 5–500 ký tự, kỳ hạn 1–360 tháng và tiền gốc theo VND nguyên, từ số tháng vay đến 1 nghìn tỷ đồng.',
   'This course project stores one private reference photo for officer review and later identity-check development. Acceptance is not completed eKYC or proof of live presence. Access expires after 7 days; expired and abandoned files are removed when local maintenance runs. Use only agreed test images; do not submit real customer data.':
       'Dự án môn học lưu một ảnh đối chiếu riêng tư để nhân viên duyệt và phát triển tính năng xác minh danh tính. Việc duyệt ảnh không hoàn tất eKYC hay xác minh bạn đang có mặt. Quyền xem ảnh hết hạn sau 7 ngày. Tệp hết hạn và tệp bỏ dở được xóa khi chạy bảo trì cục bộ. Chỉ dùng ảnh thử nghiệm đã thống nhất, không gửi dữ liệu khách hàng thật.',
   'This course project stores one private reference photo for officer review and later identity-check development. Acceptance is not completed eKYC or proof of live presence. Access expires after 60 days; expired and abandoned files are removed when local maintenance runs. Use only agreed test images; do not submit real customer data.':
@@ -1272,4 +1275,34 @@ const vietnamese = <String, String>{
   'Return to Nene and try again.': 'Quay lại Nene rồi thử lại.',
   'Getting a code…': 'Đang lấy mã…',
   'Allow up to 30 seconds for a new code.': 'Đợi tối đa 30 giây để có mã mới.',
+  'Activate account': 'Kích hoạt tài khoản',
+  'Forgot password?': 'Quên mật khẩu?',
+  'Reset password': 'Đặt lại mật khẩu',
+  'Use the email your bank officer registered for you.':
+      'Dùng địa chỉ email mà nhân viên ngân hàng đã đăng ký cho bạn.',
+  'Use the email on your customer account.':
+      'Dùng địa chỉ email đã đăng ký với tài khoản của bạn.',
+  'If your email is eligible, a six-digit code will be sent.':
+      'Nếu địa chỉ email đủ điều kiện, bạn sẽ nhận được mã gồm 6 chữ số.',
+  'Six-digit email code': 'Mã email gồm 6 chữ số',
+  'Enter the six-digit code from your email.':
+      'Nhập mã gồm 6 chữ số trong email của bạn.',
+  'New password': 'Mật khẩu mới',
+  'Password saved': 'Đã lưu mật khẩu',
+  'Sign in with your new password.': 'Đăng nhập bằng mật khẩu mới.',
+  'Back to sign in': 'Quay lại đăng nhập',
+  'Send email code': 'Gửi mã qua email',
+  'Save new password': 'Lưu mật khẩu mới',
+  'Send another code': 'Gửi lại mã',
+  'Change email': 'Đổi địa chỉ email',
+  'Could not request an email code. Try again in a moment.':
+      'Chưa thể gửi yêu cầu nhận mã qua email. Vui lòng thử lại sau giây lát.',
+  'Check the code and password. If the code expired, request another.':
+      'Kiểm tra mã và mật khẩu. Nếu mã đã hết hạn, hãy yêu cầu mã mới.',
+  'Could not confirm the password update. Try signing in with the new password before requesting another code.':
+      'Chưa thể xác nhận đã đổi mật khẩu. Hãy thử đăng nhập bằng mật khẩu mới trước khi yêu cầu mã khác.',
+  'The customer will request an activation code from the Nene sign-in screen.':
+      'Khách hàng sẽ yêu cầu mã kích hoạt từ màn hình đăng nhập Nene.',
+  'Customer created. Ask them to choose Activate account on the sign-in screen.':
+      'Đã tạo khách hàng. Hãy hướng dẫn khách hàng chọn Kích hoạt tài khoản trên màn hình đăng nhập.',
 };

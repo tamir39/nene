@@ -20,6 +20,13 @@ const mortgage = {
   termMonths: 3,
   firstDueOn: '2026-12-01',
 };
+const intervalMortgage = {
+  ...saving,
+  type: 'mortgage',
+  principalMinor: '1000000',
+  termMonths: 3,
+  paymentInterval: 'biweekly',
+};
 void it('demo inputs normalize reasons and preserve exact integer principal', () => {
   assert.deepEqual(demoAccountInput(saving), {
     ...saving,
@@ -60,6 +67,29 @@ void it('demo inputs reject money injection, invalid dates and missing acknowled
     { firstDueOn: 'bad' },
   ])
     assert.throws(() => demoAccountInput({ ...mortgage, ...patch }));
+});
+void it('accepts an exact new mortgage interval without changing legacy normalized fields', () => {
+  assert.deepEqual(demoAccountInput(intervalMortgage), {
+    ...intervalMortgage,
+    reason: 'demo view',
+  });
+  for (const paymentInterval of [
+    'weekly',
+    ['monthly'],
+    null,
+    true,
+    { toString: 'monthly' },
+  ]) {
+    assert.throws(() =>
+      demoAccountInput({ ...intervalMortgage, paymentInterval }),
+    );
+  }
+  assert.throws(() =>
+    demoAccountInput({ ...mortgage, paymentInterval: 'monthly' }),
+  );
+  assert.throws(() =>
+    demoAccountInput({ ...saving, paymentInterval: 'monthly' }),
+  );
 });
 void it('demo endpoint denies customers, production and hosted Auth before touching the database', async () => {
   const db = {

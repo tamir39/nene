@@ -15,13 +15,19 @@ export function uuid(value: unknown, label = 'Customer ID'): string {
   return value.toLowerCase();
 }
 
-function object(body: unknown, keys: string[]): Record<string, unknown> {
+function object(
+  body: unknown,
+  keys: string[],
+  optionalKeys: string[] = [],
+): Record<string, unknown> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new BadRequestException('A JSON object is required.');
   }
   const value = body as Record<string, unknown>;
   if (
-    Object.keys(value).some((key) => !keys.includes(key)) ||
+    Object.keys(value).some(
+      (key) => !keys.includes(key) && !optionalKeys.includes(key),
+    ) ||
     keys.some((key) => !Object.hasOwn(value, key))
   ) {
     throw new BadRequestException(
@@ -64,21 +70,21 @@ export function contactInput(body: unknown): ContactInput {
 }
 
 export function createInput(body: unknown): CreateCustomerInput {
-  const value = object(body, [
-    'email',
-    'displayName',
-    'phone',
-    'address',
-    'initialPassword',
-  ]);
+  const value = object(
+    body,
+    ['email', 'displayName', 'phone', 'address'],
+    ['initialPassword'],
+  );
   const email = text(value.email, 'Email', 254).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     throw new BadRequestException('Email must be valid.');
+  const initialPassword = value.initialPassword;
   if (
-    typeof value.initialPassword !== 'string' ||
-    value.initialPassword.length < 12 ||
-    value.initialPassword.length > 128 ||
-    /\p{Cc}/u.test(value.initialPassword)
+    Object.hasOwn(value, 'initialPassword') &&
+    (typeof initialPassword !== 'string' ||
+      initialPassword.length < 12 ||
+      initialPassword.length > 128 ||
+      /\p{Cc}/u.test(initialPassword))
   ) {
     throw new BadRequestException(
       'Initial password must contain 12 to 128 characters without control characters.',
@@ -88,7 +94,7 @@ export function createInput(body: unknown): CreateCustomerInput {
     email,
     displayName: text(value.displayName, 'Display name', 120),
     ...contact(value),
-    initialPassword: value.initialPassword,
+    ...(typeof initialPassword === 'string' ? { initialPassword } : {}),
   };
 }
 

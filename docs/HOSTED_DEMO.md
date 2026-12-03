@@ -33,6 +33,12 @@ On 3 December 2026, Oregon passed Auth, role and account ownership, private refe
 
 Android build `1.0.11+12` uses the same Oregon API. The **Back to Nene** button on the VNPay return page opens the Android app using the fixed `nene://payments/return` link and targets the Nene package. The link carries no payment data. The app resumes its existing screen when the activity is still open and uses its normal sign-in flow on a cold start. Older builds and browsers can use the short switch-back instruction. The signed VNPay callback and the app's own payment status remain authoritative.
 
+## Oregon API for Android build 13
+
+Build `1.0.12+13` uses the same Oregon API and Supabase project. Apply the account-access and mortgage migrations (`20261203000300`, `20261203000400` and `20261203000600`) before deploying the matching API. Build 12 officer clients can still send an initial password and an explicit mortgage due date. The new mortgage form sends a repayment interval and the API calculates its first due date in Vietnam time.
+
+Account email delivery is off by default. On Render Free, configure a verified Resend sender in `RESEND_FROM` and a sending-only key in `RESEND_API_KEY`, then opt in with `ACCOUNT_ACCESS_ENABLED=true`. Check activation and password reset with controlled test inboxes before distributing with email enabled. While delivery is off, officers can continue provisioning with an initial password. The existing Singapore VNPay callback serves both builds.
+
 ## Setup checklist
 
 Never paste passwords or keys into chat, commits or screenshots.

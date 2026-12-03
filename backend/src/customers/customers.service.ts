@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -14,6 +15,7 @@ import {
 } from '../accounts/account-information.js';
 import { SupabaseAdminService } from '../auth/supabase-admin.service.js';
 import { DatabaseService } from '../database/database.service.js';
+import { AccountAccessService } from '../account-access/account-access.service.js';
 import type {
   Account,
   ContactInput,
@@ -46,6 +48,7 @@ export class CustomersService {
   constructor(
     private readonly database: DatabaseService,
     private readonly admin: SupabaseAdminService,
+    private readonly accountAccess: AccountAccessService,
   ) {}
 
   officer(user: CurrentUser): void {
@@ -168,12 +171,16 @@ export class CustomersService {
   ): Promise<CustomerDetail> {
     this.officer(user);
     this.admin.assertAvailable();
+    if (input.initialPassword === undefined && !this.accountAccess.isEnabled())
+      throw new ServiceUnavailableException(
+        'Email activation is not configured for this environment.',
+      );
     const canonical = JSON.stringify([
       input.email,
       input.displayName,
       input.phone,
       input.address,
-      input.initialPassword,
+      ...(input.initialPassword === undefined ? [] : [input.initialPassword]),
     ]);
     const salt = randomBytes(16).toString('hex');
     const fingerprint = (
@@ -240,6 +247,12 @@ export class CustomersService {
             initialAccount.currency,
           ],
         );
+        if (input.initialPassword === undefined) {
+          await client.query(
+            `INSERT INTO bank.customer_account_access (customer_id) VALUES ($1)`,
+            [reservation.customer_id],
+          );
+        }
         await client.query(
           `UPDATE bank.customer_creation_requests SET completed_at = now()
            WHERE officer_id = $1 AND idempotency_key = $2`,

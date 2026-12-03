@@ -118,6 +118,49 @@ void describe('local demo Auth provisioning adapter (HTTP responses mocked)', ()
     assert.deepEqual(methods, ['GET']);
   });
 
+  void it('creates an unconfirmed identity for passwordless enrollment', async () => {
+    mock.method(
+      globalThis,
+      'fetch',
+      async (_input: string | URL | Request, init?: RequestInit) => {
+        if (init?.method === 'GET') return missing();
+        assert.equal(init?.method, 'POST');
+        assert.deepEqual(JSON.parse(init?.body as string), { id, email });
+        return Response.json({ id, email }, { status: 201 });
+      },
+    );
+    await admin().ensureUser(id, email);
+  });
+
+  void it('updates only the matched Auth identity password and email confirmation', async () => {
+    const methods: string[] = [];
+    mock.method(
+      globalThis,
+      'fetch',
+      async (input: string | URL | Request, init?: RequestInit) => {
+        assert.equal(
+          String(input),
+          `http://127.0.0.1:54321/auth/v1/admin/users/${id}`,
+        );
+        methods.push(init?.method ?? 'GET');
+        if (init?.method === 'PUT')
+          assert.deepEqual(JSON.parse(init?.body as string), {
+            password,
+            email_confirm: true,
+          });
+        return Response.json({ id, email });
+      },
+    );
+    const instance = admin();
+    await assert.rejects(
+      instance.setCustomerPassword(id, 'other@example.invalid', password),
+      ServiceUnavailableException,
+    );
+    assert.deepEqual(methods, ['GET']);
+    await instance.setCustomerPassword(id, email, password);
+    assert.deepEqual(methods, ['GET', 'GET', 'PUT']);
+  });
+
   void it('reconciles when create commits but the response is unavailable', async () => {
     let exists = false;
     mock.method(

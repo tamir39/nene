@@ -289,6 +289,7 @@ void describe('customer HTTP permission/input boundaries (database/Auth fakes)',
       { ...validCreate, role: 'officer' },
       { ...validCreate, currency: 'USD' },
       { ...validCreate, initialPassword: 'short' },
+      { ...validCreate, initialPassword: null },
       { ...validCreate, initialPassword: 'x'.repeat(129) },
       { ...validCreate, email: 'bad-email' },
       { ...validCreate, displayName: '' },
@@ -306,6 +307,18 @@ void describe('customer HTTP permission/input boundaries (database/Auth fakes)',
       .set('Idempotency-Key', targetId)
       .send(validCreate)
       .expect(503);
+  });
+
+  void it('exposes the disabled account access status without an authenticated session', async () => {
+    await request(server)
+      .get('/api/v1/account-access/status')
+      .expect('Cache-Control', 'no-store')
+      .expect(200, { enabled: false });
+    await request(server)
+      .post('/api/v1/account-access/codes')
+      .send({ email: 'synthetic@example.invalid', purpose: 'reset' })
+      .expect(503);
+    assert.equal(mutations.length, 0);
   });
 
   void it('requires an officer edit reason and rejects changes to sign-in email', async () => {

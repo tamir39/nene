@@ -38,16 +38,16 @@ class DemoAccountScreen extends StatefulWidget {
 class _DemoAccountScreenState extends State<DemoAccountScreen> {
   final _reason = TextEditingController(),
       _principal = TextEditingController(),
-      _months = TextEditingController(),
-      _date = TextEditingController();
+      _months = TextEditingController();
   String _type = 'saving';
+  var _paymentInterval = _PaymentInterval.monthly;
   bool _confirmed = false, _busy = false, _blocked = false;
   String? _message, _key;
   Map<String, dynamic>? _attempt;
   bool get _editable => !_busy && _attempt == null;
   @override
   void dispose() {
-    for (final controller in [_reason, _principal, _months, _date]) {
+    for (final controller in [_reason, _principal, _months]) {
       controller.dispose();
     }
     super.dispose();
@@ -67,11 +67,9 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
     FocusScope.of(context).unfocus();
     if (_attempt == null) {
       final reason = _reason.text.trim(),
-          raw = VndAmountFormatter.digits(_principal.text) ?? '',
-          date = _date.text.trim();
+          raw = VndAmountFormatter.digits(_principal.text) ?? '';
       final months = int.tryParse(_months.text.trim());
       final principal = BigInt.tryParse(raw);
-      final parsedDate = DateTime.tryParse('${date}T00:00:00Z');
       if (!_confirmed ||
           reason.length < 5 ||
           reason.length > 500 ||
@@ -83,16 +81,11 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                   months == null ||
                   months < 1 ||
                   months > 360 ||
-                  principal < BigInt.from(months) ||
-                  !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date) ||
-                  parsedDate == null ||
-                  parsedDate.toIso8601String().substring(0, 10) != date ||
-                  date.compareTo('2000-01-01') < 0 ||
-                  date.compareTo('2100-12-31') > 0))) {
+                  principal < BigInt.from(months)))) {
         setState(
           () => _message = context.tr(
             _type == 'mortgage'
-                ? 'Confirm the test details. Use a reason of 5–500 characters, 1–360 months and a date from 2000 to 2100. Enter whole VND, from the number of months up to 1 trillion.'
+                ? 'Confirm the test details. Enter a reason of 5–500 characters, a term of 1–360 months, and a whole VND principal between the number of months and 1 trillion.'
                 : 'Confirm the test details and enter a reason (5–500 characters).',
           ),
         );
@@ -105,7 +98,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
         if (_type == 'mortgage') ...{
           'principalMinor': raw,
           'termMonths': months,
-          'firstDueOn': date,
+          'paymentInterval': _paymentInterval.name,
         },
       });
       _key = _newKey();
@@ -233,7 +226,7 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                 _Note(
                   icon: Icons.info_outline_rounded,
                   text: context.tr(
-                    'Sample schedule at 0% interest. No loan is issued. Payments round down to whole VND. The last payment includes the remainder.',
+                    'Sample schedule at 0% interest. The first payment is due one interval after setup.',
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -266,16 +259,31 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _date,
-                  enabled: _editable,
-                  keyboardType: TextInputType.datetime,
-                  style: const TextStyle(fontFeatures: neneTabularFigures),
-                  decoration: InputDecoration(
-                    labelText: context.tr('First due date (YYYY-MM-DD)'),
-                    suffixIcon: NeneClearTextButton(
-                      controller: _date,
-                      enabled: _editable,
+                SectionTitle(context.tr('Payment interval')),
+                Material(
+                  type: MaterialType.transparency,
+                  child: RadioGroup<_PaymentInterval>(
+                    groupValue: _paymentInterval,
+                    onChanged: (interval) {
+                      if (_editable && interval != null) {
+                        setState(() => _paymentInterval = interval);
+                      }
+                    },
+                    child: Column(
+                      children: [
+                        RadioListTile<_PaymentInterval>(
+                          value: _PaymentInterval.monthly,
+                          title: Text(context.tr('Monthly')),
+                          contentPadding: EdgeInsets.zero,
+                          enabled: _editable,
+                        ),
+                        RadioListTile<_PaymentInterval>(
+                          value: _PaymentInterval.biweekly,
+                          title: Text(context.tr('Every 2 weeks')),
+                          contentPadding: EdgeInsets.zero,
+                          enabled: _editable,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -349,6 +357,8 @@ class _DemoAccountScreenState extends State<DemoAccountScreen> {
     );
   }
 }
+
+enum _PaymentInterval { monthly, biweekly }
 
 /// One option of the Savings / Mortgage selector.
 class _TypeTile extends StatelessWidget {
