@@ -38,7 +38,6 @@ Future<void> fillCreation(WidgetTester tester) async {
   await tester.enterText(fields.at(1), 'new@example.test');
   await tester.enterText(fields.at(2), '+84 12345');
   await tester.enterText(fields.at(3), 'Demo address');
-  await tester.enterText(fields.at(4), 'synthetic-demo-password');
 }
 
 void main() {
@@ -110,17 +109,9 @@ void main() {
       expect(repository.accountsCalls, 0);
       await tapText(tester, 'Create customer');
       await fillCreation(tester);
-      final password = tester.widget<TextFormField>(
-        find.byType(TextFormField).at(4),
-      );
-      expect(password.controller?.text, 'synthetic-demo-password');
-      expect(
-        tester.widget<EditableText>(find.byType(EditableText).last).obscureText,
-        isTrue,
-      );
+      expect(find.text('Initial password'), findsNothing);
       await tapText(tester, 'Review customer');
       expect(repository.createCalls, 0);
-      expect(find.text('synthetic-demo-password'), findsNothing);
       await tapText(tester, 'Confirm and create');
       expect(repository.createCalls, 1);
       expect(find.text('Retry same request'), findsOneWidget);
@@ -131,7 +122,6 @@ void main() {
       expect(repository.creationDrafts[0], same(repository.creationDrafts[1]));
       expect(find.text('Customer details'), findsOneWidget);
       expect(find.text('0 VND'), findsOneWidget);
-      expect(find.text('synthetic-demo-password'), findsNothing);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       // Customer search is an officer tab now; return Home through the bar.
@@ -197,7 +187,6 @@ void main() {
       expect(find.text('Welcome back'), findsOneWidget);
       expect(find.text('Customer details'), findsNothing);
       expect(find.text('New Customer'), findsNothing);
-      expect(find.text('synthetic-demo-password'), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('New Customer'), findsNothing);

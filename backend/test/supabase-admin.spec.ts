@@ -11,7 +11,6 @@ import { SupabaseAdminService } from '../src/auth/supabase-admin.service.js';
 
 const id = 'b2000000-0000-4000-8000-000000000001';
 const email = 'synthetic@example.invalid';
-const password = 'Synthetic-initial-password';
 
 function admin(overrides: NodeJS.ProcessEnv = {}) {
   return new SupabaseAdminService(
@@ -44,7 +43,7 @@ void describe('local demo Auth provisioning adapter (HTTP responses mocked)', ()
       admin({ SUPABASE_URL: 'https://hosted.example' }),
     ]) {
       await assert.rejects(
-        instance.ensureUser(id, email, password),
+        instance.ensureUser(id, email),
         ServiceUnavailableException,
       );
     }
@@ -71,7 +70,7 @@ void describe('local demo Auth provisioning adapter (HTTP responses mocked)', ()
     );
   });
 
-  void it('uses the durable ID and local password activation without sending invitations', async () => {
+  void it('creates a passwordless identity using the durable ID without sending invitations', async () => {
     const requests: string[] = [];
     mock.method(
       globalThis,
@@ -90,13 +89,11 @@ void describe('local demo Auth provisioning adapter (HTTP responses mocked)', ()
         assert.deepEqual(JSON.parse(init?.body as string), {
           id,
           email,
-          password,
-          email_confirm: true,
         });
         return Response.json({ id, email }, { status: 201 });
       },
     );
-    await admin().ensureUser(id, email, password);
+    await admin().ensureUser(id, email);
     assert.equal(requests.length, 2);
     assert.equal(
       requests.some((url) => url.includes('invite')),
@@ -114,7 +111,7 @@ void describe('local demo Auth provisioning adapter (HTTP responses mocked)', ()
         return Response.json({ id, email });
       },
     );
-    await admin().ensureUser(id, email, password);
+    await admin().ensureUser(id, email);
     assert.deepEqual(methods, ['GET']);
   });
 
@@ -131,17 +128,14 @@ void describe('local demo Auth provisioning adapter (HTTP responses mocked)', ()
         return exists ? Response.json({ id, email }) : missing();
       },
     );
-    await admin().ensureUser(id, email, password);
+    await admin().ensureUser(id, email);
   });
 
   void it('rejects a conflicting reserved identity without altering it', async () => {
     mock.method(globalThis, 'fetch', async () =>
       Response.json({ id, email: 'unrelated@example.invalid' }),
     );
-    await assert.rejects(
-      admin().ensureUser(id, email, password),
-      ConflictException,
-    );
+    await assert.rejects(admin().ensureUser(id, email), ConflictException);
   });
 
   void it('reports an already used email without adopting or deleting that user', async () => {
@@ -163,7 +157,7 @@ void describe('local demo Auth provisioning adapter (HTTP responses mocked)', ()
       },
     );
     await assert.rejects(
-      admin().ensureUser(id, email, password),
+      admin().ensureUser(id, email),
       (error: unknown) =>
         error instanceof ConflictException &&
         (error.getResponse() as { code: string }).code ===
@@ -173,7 +167,7 @@ void describe('local demo Auth provisioning adapter (HTTP responses mocked)', ()
   });
 
   void it('permits correction of definite Auth validation failures only after reconciliation', async () => {
-    for (const code of ['email_address_invalid', 'weak_password']) {
+    for (const code of ['email_address_invalid']) {
       mock.method(
         globalThis,
         'fetch',
@@ -189,7 +183,7 @@ void describe('local demo Auth provisioning adapter (HTTP responses mocked)', ()
             : missing(),
       );
       await assert.rejects(
-        admin().ensureUser(id, email, password),
+        admin().ensureUser(id, email),
         (error: unknown) =>
           error instanceof BadRequestException &&
           !error.message.includes('private'),
@@ -203,7 +197,7 @@ void describe('local demo Auth provisioning adapter (HTTP responses mocked)', ()
       throw new Error('private provider data');
     });
     await assert.rejects(
-      admin().ensureUser(id, email, password),
+      admin().ensureUser(id, email),
       (error: unknown) =>
         error instanceof ServiceUnavailableException &&
         !error.message.includes('private'),

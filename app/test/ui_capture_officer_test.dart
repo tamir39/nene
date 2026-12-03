@@ -188,7 +188,6 @@ Future<void> _fillCreation(WidgetTester tester) async {
   await tester.enterText(fields.at(1), 'Binh.Tran@example.invalid');
   await tester.enterText(fields.at(2), '+84 902 000 002');
   await tester.enterText(fields.at(3), '19 Nguyễn Hữu Thọ, Quận 7');
-  await tester.enterText(fields.at(4), 'synthetic-demo-password');
   await tester.pumpAndSettle();
 }
 

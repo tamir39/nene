@@ -21,7 +21,6 @@ const validCreate = {
   displayName: 'New Customer',
   phone: null,
   address: null,
-  initialPassword: 'Synthetic-initial-password',
 };
 
 void describe('customer HTTP permission/input boundaries (database/Auth fakes)', () => {
@@ -278,7 +277,7 @@ void describe('customer HTTP permission/input boundaries (database/Auth fakes)',
     }
   });
 
-  void it('requires exact creation fields, a request UUID and valid initial password', async () => {
+  void it('requires only customer details and an idempotency UUID', async () => {
     profile.role = 'officer';
     await request(server)
       .post('/api/v1/officer/customers')
@@ -288,8 +287,7 @@ void describe('customer HTTP permission/input boundaries (database/Auth fakes)',
     for (const body of [
       { ...validCreate, role: 'officer' },
       { ...validCreate, currency: 'USD' },
-      { ...validCreate, initialPassword: 'short' },
-      { ...validCreate, initialPassword: 'x'.repeat(129) },
+      { ...validCreate, initialPassword: 'officer supplied password' },
       { ...validCreate, email: 'bad-email' },
       { ...validCreate, displayName: '' },
     ]) {

@@ -40,7 +40,7 @@ enabled = true
 port = 54323
 api_url = "http://127.0.0.1"
 
-# All development email stays inside the local test inbox.
+# All Supabase Auth development email stays inside the local test inbox.
 [local_smtp]
 enabled = true
 port = 54324

@@ -1,6 +1,16 @@
 import { readFileSync } from 'node:fs';
 import type { PoolConfig } from 'pg';
 
+export interface SmtpConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  from: string;
+  senderName: string;
+}
+
 export interface Environment {
   nodeEnv: 'development' | 'test' | 'production';
   host: string;
@@ -20,6 +30,8 @@ export interface Environment {
   };
   /** Optional AI fallback for unrecognised assistant messages; see docs/ASSISTANT.md. */
   assistantAi?: { apiKey: string; model?: string };
+  /** Optional SMTP transport for sending real email (e.g. Gmail App Password). */
+  smtp?: SmtpConfig;
   /** Cosine-similarity threshold for high-value transfer face checks; see docs/LOCAL_TRANSFERS.md. */
   faceMatchThreshold?: number;
   /**
@@ -223,6 +235,52 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
       );
     assistantAi = model ? { apiKey, model } : { apiKey };
   }
+  if (env.SMTP_ENABLED && !['true', 'false'].includes(env.SMTP_ENABLED))
+    throw new Error('SMTP_ENABLED must be true or false.');
+  let smtp: SmtpConfig | undefined;
+  if (env.SMTP_ENABLED === 'true') {
+    const smtpHost = env.SMTP_HOST?.trim() || 'smtp.gmail.com';
+    if (
+      smtpHost.length > 253 ||
+      /\s/.test(smtpHost) ||
+      smtpHost.includes('://')
+    )
+      throw new Error('SMTP_HOST must be a valid hostname.');
+    const smtpPort = Number(env.SMTP_PORT?.trim() || 587);
+    if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535)
+      throw new Error('SMTP_PORT must be an integer between 1 and 65535.');
+    const secureText = env.SMTP_SECURE?.trim();
+    if (
+      secureText !== undefined &&
+      secureText !== '' &&
+      !['true', 'false'].includes(secureText)
+    )
+      throw new Error('SMTP_SECURE must be true or false when set.');
+    const secure = secureText ? secureText === 'true' : smtpPort === 465;
+    const user = required(env, 'SMTP_USER');
+    if (/[\r\n\s]/.test(user))
+      throw new Error('SMTP_USER must not contain spaces or line breaks.');
+    const pass = required(env, 'SMTP_PASS');
+    if (/[\r\n]/.test(pass))
+      throw new Error('SMTP_PASS must not contain line breaks.');
+    const from = env.SMTP_FROM?.trim() || user;
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(from))
+      throw new Error('SMTP_FROM must be a valid email address.');
+    const senderName = env.SMTP_SENDER_NAME?.trim() || 'Nene';
+    if (senderName.length > 100 || /[\r\n<>]/.test(senderName))
+      throw new Error(
+        'SMTP_SENDER_NAME must be a single-line name without angle brackets.',
+      );
+    smtp = {
+      host: smtpHost,
+      port: smtpPort,
+      secure,
+      user,
+      pass,
+      from,
+      senderName,
+    };
+  }
   const recoveryText = env.MFA_RECOVERY_CODES_ENABLED?.trim();
   if (
     recoveryText !== undefined &&
@@ -260,6 +318,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     ...(hostedSandbox ? { demoDeployment: 'hosted-sandbox' as const } : {}),
     ...(vnpaySandbox ? { vnpaySandbox } : {}),
     ...(assistantAi ? { assistantAi } : {}),
+    ...(smtp ? { smtp } : {}),
     faceMatchThreshold: Number(thresholdText),
     recoveryCodesEnabled,
     supabaseUrl: supabaseUrl.toString().replace(/\/$/, ''),

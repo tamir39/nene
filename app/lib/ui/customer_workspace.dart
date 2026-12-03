@@ -1090,9 +1090,7 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
   final _email = TextEditingController();
   final _phone = TextEditingController();
   final _address = TextEditingController();
-  final _password = TextEditingController();
   CustomerDraft? _review;
-  bool _hidePassword = true;
 
   void _prepareReview() {
     if (!_form.currentState!.validate()) return;
@@ -1103,7 +1101,6 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
         displayName: _name.text.trim(),
         phone: _nullable(_phone.text),
         address: _nullable(_address.text),
-        initialPassword: _password.text,
       );
     });
   }
@@ -1111,7 +1108,6 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
   Future<void> _create() async {
     if (widget.flow.creating) return;
     final pendingDraft = _review;
-    _password.clear();
     final result = await widget.flow.createCustomer(pendingDraft);
     if (!mounted) return;
     if (result != null) {
@@ -1135,7 +1131,7 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
   @override
   void dispose() {
     _review = null;
-    for (final field in [_name, _email, _phone, _address, _password]) {
+    for (final field in [_name, _email, _phone, _address]) {
       field.clear();
       field.dispose();
     }
@@ -1185,8 +1181,6 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
                     'Address',
                     _nullable(_address.text) ?? 'Not provided',
                   ),
-                  const Divider(),
-                  const _SummaryRow('Initial password', 'Set · hidden'),
                 ],
               ),
             ),
@@ -1194,9 +1188,9 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
           const SizedBox(height: 16),
           const _Note(
             Icons.privacy_tip_outlined,
-            'Use synthetic details for this project demo. Share the access '
-            'details privately with the customer. There is no invitation email '
-            'or password-reset flow in this slice.',
+            'After creation, the customer activates their account from the '
+            'sign-in screen using a one-time email code and chooses their own '
+            'password.',
           ),
           if (widget.flow.creationError != null) ...[
             const SizedBox(height: 16),
@@ -1270,44 +1264,6 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
                   children: [_ContactFields(phone: _phone, address: _address)],
                 ),
                 const SizedBox(height: 16),
-                _FormCard(
-                  title: 'Sign-in',
-                  children: [
-                    TextFormField(
-                      controller: _password,
-                      obscureText: _hidePassword,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      keyboardType: TextInputType.visiblePassword,
-                      textInputAction: TextInputAction.done,
-                      maxLength: 128,
-                      decoration: InputDecoration(
-                        labelText: 'Initial password',
-                        helperText: 'Use 12–128 characters.',
-                        prefixIcon: const Icon(Icons.lock_outline_rounded),
-                        suffixIcon: IconButton(
-                          tooltip: _hidePassword
-                              ? 'Show password'
-                              : 'Hide password',
-                          onPressed: () =>
-                              setState(() => _hidePassword = !_hidePassword),
-                          icon: Icon(
-                            _hidePassword
-                                ? Icons.visibility
-                                : Icons.visibility_off,
-                          ),
-                        ),
-                      ),
-                      validator: (value) =>
-                          value != null &&
-                              value.length >= 12 &&
-                              value.length <= 128 &&
-                              !_hasControl(value)
-                          ? null
-                          : 'Enter 12–128 characters without control characters.',
-                    ),
-                  ],
-                ),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: _prepareReview,

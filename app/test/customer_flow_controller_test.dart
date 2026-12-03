@@ -165,7 +165,6 @@ void main() {
         displayName: 'Different body',
         phone: null,
         address: null,
-        initialPassword: 'different-password',
       ),
     );
     expect(result?.id, demoCustomer.id);

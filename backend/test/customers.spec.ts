@@ -33,7 +33,6 @@ const input: CreateCustomerInput = {
   displayName: 'Demo Customer',
   phone: '+84 900 123 456',
   address: 'Demo address 1',
-  initialPassword: 'Synthetic-long-password',
 };
 
 interface Reservation {
@@ -50,6 +49,7 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
   let identities: Map<string, string>;
   let profiles: Map<string, Record<string, unknown>>;
   let accounts: Map<string, Record<string, unknown>>;
+  let accessStates: Set<string>;
   let calls: { sql: string; values: unknown[] }[];
   let authCreates: number;
   let authFailsAfterCreation: boolean;
@@ -62,6 +62,7 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
     identities = new Map();
     profiles = new Map();
     accounts = new Map();
+    accessStates = new Set();
     calls = [];
     authCreates = 0;
     authFailsAfterCreation = false;
@@ -99,6 +100,10 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
           phone: values[3],
           address: values[4],
         });
+        return [];
+      }
+      if (sql.includes('INSERT INTO bank.customer_account_access')) {
+        accessStates.add(values[0] as string);
         return [];
       }
       if (sql.includes('INSERT INTO bank.banking_accounts')) {
@@ -149,6 +154,7 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
         await previous;
         const savedProfiles = structuredClone(profiles);
         const savedAccounts = structuredClone(accounts);
+        const savedAccessStates = structuredClone(accessStates);
         const completed = new Map(
           [...reservations].map(([k, v]) => [k, v.completed_at]),
         );
@@ -161,6 +167,7 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
         } catch (error) {
           profiles = savedProfiles;
           accounts = savedAccounts;
+          accessStates = savedAccessStates;
           for (const [k, state] of completed)
             reservations.get(k)!.completed_at = state;
           throw error;
@@ -200,13 +207,7 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
     assert.equal(first.accounts[0]?.currency, 'VND');
     assert.equal(first.accounts[0]?.type, 'checking');
     assert.equal(authCreates, 1);
-    assert.equal(
-      JSON.stringify([...reservations.values()]).includes(
-        input.initialPassword,
-      ),
-      false,
-    );
-    assert.equal(JSON.stringify(calls).includes(input.initialPassword), false);
+    assert.equal(accessStates.has(first.id), true);
   });
 
   void it('serializes simultaneous retries into one identity and account', async () => {
@@ -220,10 +221,10 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
     assert.equal(accounts.size, 1);
   });
 
-  void it('rejects changes to the original password or business payload on replay', async () => {
+  void it('rejects changes to the original personal details on replay', async () => {
     await service.create(officer, key, input);
     for (const changed of [
-      { ...input, initialPassword: 'Different-long-password' },
+      { ...input, displayName: 'Different customer' },
       { ...input, phone: null },
     ]) {
       await assert.rejects(

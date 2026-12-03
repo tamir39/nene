@@ -152,21 +152,18 @@ class CustomerDraft {
     required this.displayName,
     required this.phone,
     required this.address,
-    required this.initialPassword,
   });
 
   final String email;
   final String displayName;
   final String? phone;
   final String? address;
-  final String initialPassword;
 
   Map<String, Object?> toJson() => {
     'email': email,
     'displayName': displayName,
     'phone': phone,
     'address': address,
-    'initialPassword': initialPassword,
   };
 }
 

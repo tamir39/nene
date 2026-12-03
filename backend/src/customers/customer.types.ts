@@ -35,7 +35,6 @@ export interface ContactInput {
 export interface CreateCustomerInput extends ContactInput {
   email: string;
   displayName: string;
-  initialPassword: string;
 }
 
 export interface EditCustomerInput extends ContactInput {

@@ -3,6 +3,7 @@ import 'data/branches_api.dart';
 import 'data/savings_policy_api.dart';
 import 'data/demo_accounts_api.dart';
 import 'data/account_history_api.dart';
+import 'data/account_activation_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'data/session_owner.dart';
@@ -43,6 +44,10 @@ Future<void> main() async {
       NeneApp(
         controller: controller,
         assistant: AssistantApi(baseUrl: config.apiBaseUrl, client: httpClient),
+        accountAccess: AccountActivationApi(
+          baseUrl: config.apiBaseUrl,
+          client: httpClient,
+        ),
         branches: BranchesApi(baseUrl: config.apiBaseUrl, client: httpClient),
         history: AccountHistoryApi(
           baseUrl: config.apiBaseUrl,

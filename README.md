@@ -46,11 +46,11 @@ The brief requires Android, permits on-device SQLite, and prefers a cloud databa
 ## Current foundation
 
 - `app/`: Flutter sign-in and distinct customer/officer workspaces. Customer profiles/accounts and permitted edits come through the API. Android is the delivery target; iOS platform files preserve a future starting point. A local Microsoft Edge preview runs the same app for development.
-- `backend/`: one NestJS API with server-verified sessions, scoped customer/account reads and writes, local Auth provisioning and safe creation retries.
+- `backend/`: one NestJS API with server-verified sessions, scoped customer/account reads and writes, local passwordless customer provisioning, safe retries, and email-code activation/password recovery.
 - `infrastructure/`: local Supabase configuration, restricted database privileges, profile/account/request/audit migrations, private identity bucket and access tests.
 - `scripts/`: local configuration, an explicit local migration fallback, and API/Auth/database checks that remove their synthetic fixtures afterward.
 
-This demonstrates a local BR-01/BR-02 customer flow and partial BR-03/BR-05/TR-03 support. There are no money movements, saving/mortgage flows, eKYC checks, transaction 2FA, external integrations, maps or chatbot yet. Customer creation uses local-only synthetic activation; hosted onboarding remains open. No cloud resources or store release have been provisioned. The private identity bucket now supports backend-authorized reference upload/preview and officer review. AWS and the later comparison provider remain undecided.
+This demonstrates a local BR-01/BR-02 customer flow and partial BR-03/BR-05/TR-03 support. There are no money movements, saving/mortgage flows, completed eKYC, external integrations, maps or chatbot yet. Customer provisioning remains local-only; email-code activation/password recovery requires backend SMTP and remains unverified against hosted services. No cloud resources or store release have been provisioned. The private identity bucket now supports backend-authorized reference upload/preview and officer review. AWS and the later comparison provider remain undecided.
 
 Start Docker, then use the commands in [the setup guide](docs/SETUP.md). Local configuration and SDK files are ignored by Git. Never put database or Supabase administrative credentials in the app.
 

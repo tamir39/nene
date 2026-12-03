@@ -38,6 +38,9 @@ import { FaceCheckController } from './face/face-check.controller.js';
 import { FaceCheckService } from './face/face-check.service.js';
 import { FaceMatchService } from './face/face-match.service.js';
 import { FaceMatcher } from './face/face-matcher.js';
+import { MailService } from './mail/mail.service.js';
+import { AccountAccessController } from './account-access/account-access.controller.js';
+import { AccountAccessService } from './account-access/account-access.service.js';
 
 @Module({
   imports: [ConfigModule],
@@ -60,6 +63,7 @@ import { FaceMatcher } from './face/face-matcher.js';
     OfficerCustomersController,
     IdentityController,
     FaceCheckController,
+    AccountAccessController,
   ],
   providers: [
     AssistantModelService,
@@ -76,6 +80,8 @@ import { FaceMatcher } from './face/face-matcher.js';
     IdentityStorageService,
     ProfilesRepository,
     FaceCheckService,
+    MailService,
+    AccountAccessService,
     { provide: FaceMatcher, useClass: FaceMatchService },
     { provide: APP_GUARD, useClass: SessionGuard },
   ],

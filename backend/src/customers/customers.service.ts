@@ -173,7 +173,6 @@ export class CustomersService {
       input.displayName,
       input.phone,
       input.address,
-      input.initialPassword,
     ]);
     const salt = randomBytes(16).toString('hex');
     const fingerprint = (
@@ -214,11 +213,7 @@ export class CustomersService {
         );
       }
       if (!reservation.completed_at) {
-        await this.admin.ensureUser(
-          reservation.customer_id,
-          input.email,
-          input.initialPassword,
-        );
+        await this.admin.ensureUser(reservation.customer_id, input.email);
         await client.query(
           `INSERT INTO bank.user_profiles (id, email, display_name, phone, address)
            VALUES ($1, $2, $3, $4, $5)`,
@@ -229,6 +224,11 @@ export class CustomersService {
             input.phone,
             input.address,
           ],
+        );
+        await client.query(
+          `INSERT INTO bank.customer_account_access (customer_id)
+           VALUES ($1)`,
+          [reservation.customer_id],
         );
         await client.query(
           `INSERT INTO bank.banking_accounts (id, owner_id, type, currency)

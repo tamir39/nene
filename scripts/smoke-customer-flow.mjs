@@ -48,6 +48,19 @@ async function signIn(email, password) {
   return session.access_token;
 }
 
+async function setFixturePassword(id, password) {
+  const updated = await request(`${origin}/auth/v1/admin/users/${id}`, {
+    method: 'PUT',
+    headers: adminHeaders,
+    body: JSON.stringify({ password, email_confirm: true }),
+  });
+  assert.equal(updated.status, 200);
+  assert.match(
+    sql(`update bank.customer_account_access set password_set_at = now() where customer_id = '${id}';`),
+    /^UPDATE 1$/,
+  );
+}
+
 function call(endpoint, token, method = 'GET', body, extraHeaders = {}) {
   return request(`${base}${endpoint}`, {
     method,
@@ -130,12 +143,12 @@ try {
   stage = 'officer fixture password sign-in';
   const officerToken = await signIn(officerEmail, officerPassword);
   stage = 'officer creates customer and zero-balance account';
+  const customerPassword = randomBytes(24).toString('base64url');
   const payload = {
     email: `flow-customer-${randomUUID()}@example.invalid`,
     displayName: 'Synthetic flow customer',
     phone: '+84 900 123 456',
     address: 'Demo address 1',
-    initialPassword: randomBytes(24).toString('base64url'),
   };
   const key = randomUUID();
   const idempotency = { 'Idempotency-Key': key };
@@ -156,7 +169,7 @@ try {
   assert.equal(customer.accounts[0].type, 'checking');
   assert.equal(customer.accounts[0].currency, 'VND');
   assert.equal(customer.accounts[0].balanceMinor, '0');
-  assert.equal(JSON.stringify(customer).includes(payload.initialPassword), false);
+  assert.equal(JSON.stringify(customer).includes(customerPassword), false);
   stage = 'concurrent replay and changed-payload rejection';
   for (const replay of await Promise.all([create(), create()])) {
     assert.ok(replay.status === 200 || replay.status === 201);
@@ -166,7 +179,7 @@ try {
   }
   for (const altered of [
     { ...payload, displayName: 'Different requested name' },
-    { ...payload, initialPassword: `${payload.initialPassword}x` },
+    { ...payload, address: 'Different requested address' },
   ]) {
     assert.equal((await call('/officer/customers', officerToken, 'POST', altered, idempotency)).status, 409);
   }
@@ -174,7 +187,8 @@ try {
   assert.equal((await call('/officer/customers', officerToken, 'POST', payload,
     { 'Idempotency-Key': randomUUID() })).status, 409);
   stage = 'customer sign-in, ownership and edit permissions';
-  const customerToken = await signIn(payload.email, payload.initialPassword);
+  await setFixturePassword(customer.id, customerPassword);
+  const customerToken = await signIn(payload.email, customerPassword);
   const me = await call('/me', customerToken);
   assert.equal(me.status, 200);
   assert.equal((await me.json()).role, 'customer');
@@ -213,12 +227,14 @@ try {
   assert.equal(officerUpdated.status, 200);
   assert.equal((await officerUpdated.json()).displayName, officerChange.displayName);
   stage = 'ownership with a separate customer';
+  const otherPassword = randomBytes(24).toString('base64url');
   const otherPayload = { ...payload, email: `flow-other-${randomUUID()}@example.invalid`, displayName: 'Other synthetic customer' };
   const otherResponse = await call('/officer/customers', officerToken, 'POST', otherPayload, { 'Idempotency-Key': randomUUID() });
   assert.equal(otherResponse.status, 201);
   const other = await otherResponse.json();
   fixtureIds.add(other.id);
-  const otherToken = await signIn(otherPayload.email, otherPayload.initialPassword);
+  await setFixturePassword(other.id, otherPassword);
+  const otherToken = await signIn(otherPayload.email, otherPassword);
   const otherAccounts = (await (await call('/me/accounts', otherToken)).json()).accounts;
   assert.equal(otherAccounts.length, 1);
   assert.notEqual(otherAccounts[0].id, customer.accounts[0].id);

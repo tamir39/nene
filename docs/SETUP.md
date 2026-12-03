@@ -1,6 +1,6 @@
 # Local development
 
-The project uses one Flutter app, one NestJS API, and a local Supabase stack. The first flow supports officer customer creation, initial checking accounts and permitted customer/officer profile edits alongside sign-in. It does not implement money movements, saving/mortgage flows, eKYC, transaction 2FA or external integrations.
+The project uses one Flutter app, one NestJS API, and a local Supabase stack. Customer creation collects an email and personal details; the customer activates or resets their password with a six-digit email code. Activation/reset email is sent by the NestJS backend. Local Supabase Auth mail remains isolated in Mailpit.
 
 ## Prerequisites
 
@@ -30,6 +30,8 @@ npm run api:dev
 
 `db:start` applies migrations on a fresh local database. After adding migrations to an existing database, use `npm run db:migrate`. This workstation's Supabase CLI reports a local PostgreSQL connection timeout; `npm run db:migrate:docker` is an explicit local-only fallback. It verifies the named Nene container and applies each pending migration plus its CLI history entry in one transaction. It does not reset data. Avoid database reset commands: they delete local development data.
 
+If you deliberately want to wipe all local Auth users and their Nene data, review [reset-local-accounts.sql](../scripts/reset-local-accounts.sql) first and run it manually in the local Supabase SQL editor only. It also deletes private identity evidence and removes the officer, so bootstrap a new local officer afterward. Do not run it against hosted or production databases.
+
 `setup:local` uses only the named Nene local stack. It creates a random password for the restricted `nene_api` database login, then writes ignored files:
 
 - `infrastructure/.env.api.local`: restricted local PostgreSQL credential.
@@ -38,11 +40,39 @@ npm run api:dev
 
 It refuses to overwrite existing backend/app configuration. Reuse those files on subsequent starts; update them deliberately if necessary. No cloud project, payment service, or provider account is created.
 
-For an existing foundation configuration, run `npm run setup:local:provisioning` after starting Supabase. This explicitly writes/refreshes only `SUPABASE_SECRET_KEY` in the ignored local backend configuration; it refuses a nonlocal/production target and never adds the secret to Flutter. Without this key, login/read behavior remains available and customer creation returns 503. Creation is deliberately disabled against hosted Auth or in production until hosted activation is designed.
+For an existing foundation configuration, run `npm run setup:local:provisioning` after starting Supabase. This explicitly writes/refreshes only `SUPABASE_SECRET_KEY` in the ignored local backend configuration; it refuses a nonlocal/production target and never adds the secret to Flutter. Without this key, login/read behavior remains available and customer creation or password setup returns 503. Customer provisioning remains disabled against hosted Auth or in production.
 
 The API defaults to `127.0.0.1:3000`, Supabase to `127.0.0.1:54321`, and local Studio to `127.0.0.1:54323`. This workstation's manual demo uses API port **3001** because another application uses 3000: set `$env:PORT='3001'` before starting the API and use `http://10.0.2.2:3001/api/v1` as `API_BASE_URL` in the ignored app configuration. The API prefix is `/api/v1`. `GET /api/v1/health` checks process liveness only. See [API.md](API.md) for authentication and profile behavior.
 
 Local Supabase includes development administration tools. Keep it on a trusted development machine. `npm run db:status` displays local credentials, so do not paste its output into reports, screenshots, or chat. `npm run db:stop` stops the local stack while retaining its data. Stop the API with Ctrl+C.
+
+## Email delivery (Gmail App Password)
+
+The NestJS backend sends account activation and password-reset codes. Supabase Auth's local email remains in Mailpit; no Supabase SMTP change or container restart is required for this feature.
+
+1. Enable 2-Step Verification on the Gmail account and create a Gmail App Password. Do not use the normal Gmail password.
+2. In ignored `backend/.env`, set the following values (using the sample names in [backend/.env.example](../backend/.env.example)):
+   ```dotenv
+   SMTP_ENABLED=true
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=your-account@gmail.com
+   SMTP_PASS=your16charapppass
+   SMTP_FROM=your-account@gmail.com
+   SMTP_SENDER_NAME=Nene
+   ```
+3. Ensure local setup has populated the backend-only `SUPABASE_SECRET_KEY` with `npm run setup:local:provisioning`. Restart the API after changing `.env`. Keep all credentials private; do not paste them into source control, screenshots or chat.
+
+With `SMTP_ENABLED=false` (the default), account activation/reset returns a clear service-unavailable message and sends no email. The request response does not reveal whether the supplied email belongs to a customer.
+
+After code or migration changes, restart the affected local services:
+
+```powershell
+npm run db:migrate
+npm run api:dev
+```
+
+Stop an already running API with Ctrl+C before starting it again. In the Flutter terminal, press `R` for a hot restart, or stop and rerun the `flutter run` command below after changing Flutter code. No Supabase restart is needed for backend-only SMTP or API changes.
 
 ## Run the Android app
 
@@ -163,4 +193,12 @@ The interactive demo is the same Flutter app in Edge. The user runs the local `r
 
 Private reference upload/status and officer acceptance/correction are implemented. No actual face comparison, liveness or high-value verification exists; accepting a reference does not complete eKYC. Password login is not transaction 2FA. No financial endpoint is exposed before the required authorization flow is designed. All seven assignment feature groups remain in [REQUIREMENTS.md](../REQUIREMENTS.md) and [SCOPE.md](../SCOPE.md).
 
-The shared policy directory `D:\Data\Downloads\Policies` was unavailable when rechecked on 2026-10-20. No contents were read or policy compliance claimed.
+The shared policy directory `D:\Data\Downloads\Policies` was unavailable when rechecked on 2026-10-20 and 2026-12-03. No contents were read or policy compliance claimed.
+
+## Account activation and password recovery verification (3 December 2026)
+
+- `npm --prefix backend run check` passed: lint, TypeScript build and all 236 backend tests.
+- `npm run db:test` passed all 192 pgTAP assertions, including the account-access table grants, row security and code-digest constraints. The runner applies pending migrations only inside rolled-back test transactions.
+- From `app/`, `flutter test --no-pub` passed all 391 tests. `flutter analyze --no-fatal-infos` completed without errors or warnings; Flutter 3.47.7 reports 41 informational `flutter/material.dart` deprecation notices across the existing app and the new screen.
+- Live Gmail delivery was not tested because no SMTP credentials were available. Configure the ignored `backend/.env`, apply migrations and restart the API before trying the email flow.
+- The destructive [local account reset script](../scripts/reset-local-accounts.sql) was not executed.

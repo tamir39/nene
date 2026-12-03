@@ -69,7 +69,7 @@ export class SupabaseAdminService {
     }
   }
 
-  async ensureUser(id: string, email: string, password: string): Promise<void> {
+  async ensureUser(id: string, email: string): Promise<void> {
     this.assertAvailable();
     const existing = await this.find(id);
     if (existing) {
@@ -79,12 +79,10 @@ export class SupabaseAdminService {
     let duplicate = false;
     let invalidInput = false;
     try {
-      // Local synthetic demo activation only; not eKYC or proof of email ownership.
+      // The customer sets a password only after proving control of this email.
       const { data, error } = await this.client!.auth.admin.createUser({
         id,
         email,
-        password,
-        email_confirm: true,
       });
       if (!error && data.user) {
         this.matching(data.user, id, email);
@@ -113,10 +111,39 @@ export class SupabaseAdminService {
       });
     if (invalidInput)
       throw new BadRequestException(
-        'The sign-in email or initial password was not accepted. Check the details and start a new request.',
+        'The sign-in email was not accepted. Check the details and start a new request.',
       );
     throw new ServiceUnavailableException(
       'Customer sign-in setup is temporarily unavailable. Retry the same request.',
     );
+  }
+
+  async setCustomerPassword(
+    id: string,
+    email: string,
+    password: string,
+  ): Promise<void> {
+    if (!this.client)
+      throw new ServiceUnavailableException(
+        'Customer password setup is not configured for this environment.',
+      );
+    const existing = await this.find(id);
+    if (!existing) {
+      throw new ServiceUnavailableException(
+        'Customer sign-in setup is temporarily unavailable.',
+      );
+    }
+    this.matching(existing, id, email);
+    try {
+      const { error } = await this.client.auth.admin.updateUserById(id, {
+        password,
+        email_confirm: true,
+      });
+      if (error) throw new Error('unavailable');
+    } catch {
+      throw new ServiceUnavailableException(
+        'Customer password setup is temporarily unavailable.',
+      );
+    }
   }
 }

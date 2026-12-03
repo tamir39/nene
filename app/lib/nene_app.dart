@@ -3,6 +3,7 @@ import 'data/branches_api.dart';
 import 'data/savings_policy_api.dart';
 import 'data/demo_accounts_api.dart';
 import 'data/account_history_api.dart';
+import 'data/account_activation_repository.dart';
 import 'data/security_api.dart';
 import 'dart:async';
 
@@ -15,6 +16,7 @@ import 'data/identity_repository.dart';
 import 'data/reference_photo_source.dart';
 import 'session_controller.dart';
 import 'ui/customer_workspace.dart';
+import 'ui/account_activation_screen.dart';
 import 'ui/nene_brand.dart';
 
 class NeneApp extends StatefulWidget {
@@ -31,6 +33,7 @@ class NeneApp extends StatefulWidget {
     this.history,
     this.branches,
     this.assistant,
+    this.accountAccess,
     this.onDispose,
   }) : assert((controller == null) == (banking == null));
 
@@ -45,6 +48,7 @@ class NeneApp extends StatefulWidget {
   final AccountHistoryApi? history;
   final BranchesApi? branches;
   final AssistantApi? assistant;
+  final AccountAccessRepository? accountAccess;
   final VoidCallback? onDispose;
 
   @override
@@ -87,7 +91,10 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
           : ListenableBuilder(
               listenable: controller,
               builder: (context, _) => switch (controller.status) {
-                SessionStatus.signedOut => SignInScreen(controller: controller),
+                SessionStatus.signedOut => SignInScreen(
+                  controller: controller,
+                  accountAccess: widget.accountAccess,
+                ),
                 SessionStatus.loading => const _SessionLoading(),
                 SessionStatus.ready => CustomerWorkspace(
                   key: ValueKey(controller.generation),
@@ -171,8 +178,9 @@ class _SessionLoading extends StatelessWidget {
 }
 
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.controller});
+  const SignInScreen({super.key, required this.controller, this.accountAccess});
   final SessionController controller;
+  final AccountAccessRepository? accountAccess;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -183,6 +191,17 @@ class _SignInScreenState extends State<SignInScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _hidePassword = true;
+
+  void _openAccountAccess(AccountAccessPurpose purpose) {
+    final repository = widget.accountAccess;
+    if (repository == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            AccountActivationScreen(repository: repository, purpose: purpose),
+      ),
+    );
+  }
 
   void _submit() {
     if (!_form.currentState!.validate()) return;
@@ -282,6 +301,27 @@ class _SignInScreenState extends State<SignInScreen> {
                         onPressed: _submit,
                         child: const Text('Sign in'),
                       ),
+                      if (widget.accountAccess != null) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          children: [
+                            TextButton(
+                              onPressed: () => _openAccountAccess(
+                                AccountAccessPurpose.activate,
+                              ),
+                              child: const Text('Activate account'),
+                            ),
+                            TextButton(
+                              onPressed: () => _openAccountAccess(
+                                AccountAccessPurpose.reset,
+                              ),
+                              child: const Text('Forgot password?'),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 28),
                       const Row(
                         children: [

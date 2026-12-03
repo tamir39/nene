@@ -509,4 +509,88 @@ void describe('environment boundaries', () => {
       false,
     );
   });
+
+  void it('keeps SMTP off by default and validates Gmail SMTP settings when enabled', () => {
+    const appPassword = 'test-only-app-password-abcd';
+    assert.equal(readEnvironment(localEnvironment).smtp, undefined);
+    assert.equal(
+      readEnvironment({
+        ...localEnvironment,
+        SMTP_ENABLED: 'false',
+        SMTP_USER: 'nene@gmail.com',
+        SMTP_PASS: appPassword,
+      }).smtp,
+      undefined,
+    );
+    assert.deepEqual(
+      readEnvironment({
+        ...localEnvironment,
+        SMTP_ENABLED: 'true',
+        SMTP_USER: ' nene@gmail.com ',
+        SMTP_PASS: ` ${appPassword} `,
+      }).smtp,
+      {
+        host: 'smtp.gmail.com',
+        port: 587,
+        secure: false,
+        user: 'nene@gmail.com',
+        pass: appPassword,
+        from: 'nene@gmail.com',
+        senderName: 'Nene',
+      },
+    );
+    assert.deepEqual(
+      readEnvironment({
+        ...localEnvironment,
+        SMTP_ENABLED: 'true',
+        SMTP_HOST: 'smtp.example.com',
+        SMTP_PORT: '465',
+        SMTP_USER: 'mailer',
+        SMTP_PASS: appPassword,
+        SMTP_FROM: 'no-reply@example.com',
+        SMTP_SENDER_NAME: 'Nene Bank',
+      }).smtp,
+      {
+        host: 'smtp.example.com',
+        port: 465,
+        secure: true,
+        user: 'mailer',
+        pass: appPassword,
+        from: 'no-reply@example.com',
+        senderName: 'Nene Bank',
+      },
+    );
+    assert.throws(
+      () => readEnvironment({ ...localEnvironment, SMTP_ENABLED: 'yes' }),
+      { message: 'SMTP_ENABLED must be true or false.' },
+    );
+    assert.throws(
+      () =>
+        readEnvironment({
+          ...localEnvironment,
+          SMTP_ENABLED: 'true',
+          SMTP_USER: 'nene@gmail.com',
+        }),
+      { message: 'SMTP_PASS is required.' },
+    );
+    for (const override of [
+      { SMTP_HOST: 'https://smtp.gmail.com' },
+      { SMTP_PORT: '70000' },
+      { SMTP_SECURE: 'yes' },
+      { SMTP_USER: 'bad user@gmail.com' },
+      { SMTP_PASS: 'line1\nline2' },
+      { SMTP_FROM: 'not-an-email' },
+      { SMTP_SENDER_NAME: 'Nene <bad>' },
+    ]) {
+      assert.throws(() =>
+        readEnvironment({
+          ...localEnvironment,
+          SMTP_ENABLED: 'true',
+          SMTP_USER: 'nene@gmail.com',
+          SMTP_PASS: appPassword,
+          ...override,
+        }),
+      );
+    }
+  });
 });

@@ -30,7 +30,6 @@ const creationDraft = CustomerDraft(
   displayName: 'New Customer',
   phone: null,
   address: null,
-  initialPassword: 'synthetic-demo-password',
 );
 
 void main() {

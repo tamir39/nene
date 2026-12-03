@@ -69,22 +69,23 @@ public signup API. Session authentication is not eKYC or transaction-bound 2FA.
 
 ## Provisioning and retry behavior
 
-Creation requires a UUID `Idempotency-Key` and the same original payload on retry,
-including the initial password. The server commits a request row with reserved
-customer/account UUIDs before contacting Auth. A salted scrypt fingerprint checks
-payload equality without persisting plaintext credentials. A bounded row lock
-serializes a request; Auth lookup reconciles the reserved identity after a crash or
-timeout. Profile, initial account and request completion commit together. An
+Creation requires a UUID `Idempotency-Key` and the same original email and personal
+details on retry. The server commits a request row with reserved customer/account
+UUIDs before contacting Auth. A salted scrypt fingerprint checks payload equality
+without persisting credentials. A bounded row lock serializes a request; Auth
+lookup reconciles the reserved identity after a crash or timeout. Profile, pending
+password-access state, initial account and request completion commit together. An
 uncertain result never causes automatic deletion or a replacement identity.
 
-The initial password is supplied for the synthetic demo, not sent by email or
-returned in the API response. Existing unrelated sign-in identities are never
-adopted. The local adapter explicitly confirms the email for demo activation; this
-does not establish email ownership or eKYC. Creation returns 503 without a backend
-secret, in production, or with a non-loopback Auth URL. Hosted activation and
-password recovery remain separate work. A caller must retain the request key and
-original payload to recover a pending creation; plaintext passwords are held only
-in request memory. There is no background creation worker or request-expiry cleanup.
+The officer creates a passwordless identity and the customer chooses a password
+after receiving a six-digit email code. Activation and forgotten-password recovery
+share the public account-access endpoints. Requests return a generic message,
+codes are HMAC-digested, expire in ten minutes, allow five attempts and are
+rate-limited to one request per minute. Existing unrelated sign-in identities are
+never adopted. Customer creation remains restricted to local Supabase outside
+production; activation/reset require backend SMTP and the backend Supabase secret.
+A caller retains the request key and personal details only to recover a pending
+creation; no password is retained by the creation flow.
 
 ## Configuration and data boundary
 

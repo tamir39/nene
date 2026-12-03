@@ -13,18 +13,19 @@ These are provisional implementation defaults for the officer-to-customer flow a
 | Opening balance | Zero | Funding is a separate financial operation requiring the chosen identity/2FA checks. |
 | Customer edits | Own phone and address | Extend the backend's allowlist and validation deliberately. |
 | Officer edits | Customer display name, phone and address, with a customer-request reason | Sign-in email changes need a coordinated Auth flow and are deferred. Role, balance and identity outcome remain protected. |
-| Access setup | Officer enters a masked initial password for a synthetic customer | Local-only demo activation. Hosted activation, password reset and secure persistent sessions remain separate work. |
+| Access setup | Officer enters the customer's email and personal details only; customer sets their own password using a six-digit email code from the sign-in screen | The code is a one-use, 10-minute email ownership check with five attempts and one request per minute. Forgot-password uses the same flow. Secure persistent sessions and hosted provisioning remain separate work. |
 
 Creation rules belong in the backend. Mobile forms explain the current defaults but cannot assign a role, currency, balance, account owner or verification result.
 
 ## Journey and recovery
 
 1. An existing officer signs in. Officer roles are bootstrapped through trusted local administration; the customer endpoint cannot create officers.
-2. The officer enters synthetic customer details and an initial password, reviews the information, then creates the customer.
+2. The officer enters the customer's email and personal details, reviews them, then creates the customer.
 3. The backend reserves a request and customer identity, creates or reconciles that exact Supabase Auth identity, then commits the customer profile and initial checking account together.
-4. The officer receives confirmation and gives the customer their sign-in details privately. The result does not return the password. No invitation email is sent.
-5. The customer signs in, views their own profile and account, and updates their phone/address.
-6. An officer can find the customer and make a permitted change upon request, recording a reason.
+4. The officer receives confirmation; no password is created or shared by the officer.
+5. From the sign-in screen, the customer selects **Activate account**, enters their registered email and requests a code. If an eligible customer exists, NestJS sends a six-digit code through configured SMTP. The customer enters it and chooses their password. **Forgot password?** uses the same email-code flow. Request responses do not reveal whether an email matches an account.
+6. The customer signs in, views their own profile and account, and updates their phone/address.
+7. An officer can find the customer and make a permitted change upon request, recording a reason.
 
 Identity remains unverified. No deposit, withdrawal, transfer, saving-rate change or payment is enabled by this slice. Authentication setup is not eKYC; creating a zero-balance account is not a deposit.
 
@@ -43,15 +44,15 @@ sequenceDiagram
     Note over API,Auth: A retry uses the same UUID; Auth and PostgreSQL are not one distributed transaction.
 ```
 
-An uncertain network outcome retains the creation request in the open form. Retrying sends the same key and payload. Reusing a key with changed details, including a different initial password, is a conflict. Auth creation may finish before a database/network failure; the durable reservation allows the backend to reconcile the same identity later. Never adopt another identity merely because its email already exists.
+An uncertain network outcome retains the creation request in the open form. Retrying sends the same key and personal details. Reusing a key with changed details is a conflict. Auth creation may finish before a database/network failure; the durable reservation allows the backend to reconcile the same identity later. Never adopt another identity merely because its email already exists.
 
 Correction is available after a validation `400` or a `409` carrying the allowlisted `CUSTOMER_EMAIL_EXISTS` code. The duplicate-email code is returned only after Auth reports the conflict and the backend confirms that the reserved identity is absent. These definitive rejections permit **Edit details** and a new request key. A generic `409`, timeout, unavailable service or invalid response retains the original draft/key for **Retry same request**; it does not permit an automatic replacement creation.
 
-The database retains a salted scrypt-derived request fingerprint, not the plaintext password. This sensitive verifier is server-only. The password is held in form memory during the attempt and sent only to the backend/Auth; it is not returned or logged. Local debug traffic uses the emulator loopback development configuration. Hosted activation must be designed before enabling this creation flow against a hosted Auth service.
+The database retains a salted scrypt-derived request fingerprint of the email and personal details. Passwords are never entered by the officer or retained in a customer-creation request. OTP values are HMAC-digested with a backend-only secret and are never logged or returned. Local debug traffic uses the emulator loopback development configuration. Customer provisioning remains local-only; activation/reset can be enabled only where backend SMTP and the Supabase Admin secret are configured.
 
 Ordinary app background/resume and token refresh for the same user revalidate the profile without replacing the workspace or pending draft/key. A transient profile-read failure retains that existing workspace; it does not bypass the backend's authorization of subsequent requests. Sign-out, confirmed expiry/access denial, or a changed identity/role clears protected state and invalidates outstanding results.
 
-The current retry form is memory-only. Process termination, an app restart, or clearing the authenticated workspace loses its request key and password. Backgrounding preserves them only while the process and authorized session survive. A completed customer can be found through officer search; an unfinished reservation after a lost form needs trusted local investigation. This does not justify resetting the database or attaching an unrelated Auth user. Recovery after process death is not implemented.
+The current retry form is memory-only. Process termination, an app restart, or clearing the authenticated workspace loses its request key and details. Backgrounding preserves them only while the process and authorized session survive. A completed customer can be found through officer search; an unfinished reservation after a lost form needs trusted local investigation. This does not justify resetting the database or attaching an unrelated Auth user. Recovery after process death is not implemented.
 
 ## Data and permission boundaries
 
@@ -111,4 +112,4 @@ See [API.md](API.md) for the contract and [SETUP.md](SETUP.md) for commands and 
 - Retained server-owned roles, private storage and denied direct mobile table access.
 - Accurate empty/error/loading states and a usable phone layout.
 
-This slice is not completion of BR-03, BR-04 or BR-05. Saving/mortgage accounts, identity verification, transaction 2FA, hosted activation, integrations and all later [roadmap](../ROADMAP.md) items remain required.
+This slice is not completion of BR-03, BR-04 or BR-05. Saving/mortgage accounts, identity verification, transaction 2FA, hosted customer provisioning, integrations and all later [roadmap](../ROADMAP.md) items remain required.
