@@ -7,8 +7,8 @@ select no_plan();
 insert into auth.users (id, email) values
  ('dc910000-0000-4000-8000-000000000001', 'cash-officer-test@example.invalid'),
  ('dc910000-0000-4000-8000-000000000002', 'cash-disabled-test@example.invalid'),
- ('dc910000-0000-4000-8000-000000000003', 'cash-new-test@example.invalid'),
- ('dc910000-0000-4000-8000-000000000004', 'cash-nondemo-test@notexample.invalid'),
+ ('dc910000-0000-4000-8000-000000000003', 'cash-new-test@example.test'),
+ ('dc910000-0000-4000-8000-000000000004', 'cash-other-email-test@example.org'),
  ('dc910000-0000-4000-8000-000000000005', 'cash-legacy-test@example.invalid');
 
 insert into bank.user_profiles (id, display_name, role, email) values
@@ -32,8 +32,8 @@ values
 
 insert into bank.user_profiles (id, email, display_name) values
  ('dc910000-0000-4000-8000-000000000002', 'cash-disabled-test@example.invalid', 'Cash disabled customer'),
- ('dc910000-0000-4000-8000-000000000003', 'cash-new-test@example.invalid', 'New demo customer'),
- ('dc910000-0000-4000-8000-000000000004', 'cash-nondemo-test@notexample.invalid', 'Non-demo customer'),
+ ('dc910000-0000-4000-8000-000000000003', 'cash-new-test@example.test', 'New demo customer'),
+ ('dc910000-0000-4000-8000-000000000004', 'cash-other-email-test@example.org', 'Other email customer'),
  ('dc910000-0000-4000-8000-000000000005', 'cash-legacy-test@example.invalid', 'Legacy demo customer');
 
 insert into bank.banking_accounts (id, owner_id, type, currency)
@@ -64,7 +64,7 @@ set local role nene_api;
 select lives_ok(
  $$update bank.customer_creation_requests set completed_at = now()
    where officer_id = 'dc910000-0000-4000-8000-000000000001' and completed_at is null$$,
- 'API officer provisioning completes for customers with and without simulated cash eligibility'
+ 'API officer provisioning completes across email domains'
 );
 select is(
  (select count(*) from bank.demo_cash_balances where customer_id = 'dc910000-0000-4000-8000-000000000003'),
@@ -84,11 +84,11 @@ select results_eq(
 );
 select is(
  (select count(*) from bank.demo_cash_balances where customer_id = 'dc910000-0000-4000-8000-000000000004'),
- 0::bigint, 'An email outside the exact example.invalid domain receives no simulated cash'
+ 1::bigint, 'A different email domain also receives one pool'
 );
 select is(
  (select is_demo from bank.banking_accounts where id = 'dc920000-0000-4000-8000-000000000004'),
- false, 'The non-demo customer retains the ordinary checking account'
+ true, 'That customer’s initial checking account is prepared for simulated cash'
 );
 select results_eq(
  $$select balance_minor, opening_minor from bank.demo_cash_balances
@@ -126,7 +126,7 @@ select lives_ok(
  $$select bank.post_local_cash('dc990000-0000-4000-8000-000000000003', 'dc910000-0000-4000-8000-000000000003',
    'dc950000-0000-4000-8000-000000000003', 'deposit-test-digest', 'dc920000-0000-4000-8000-000000000003',
    'deposit', 100000, 'dc970000-0000-4000-8000-000000000003', 1, 1, 'dc980000-0000-4000-8000-000000000003')$$,
- 'The normal posting function deposits from automatically prepared cash'
+ 'The same posting function deposits simulated cash for a non-example.invalid customer'
 );
 select is(
  (select balance_minor from bank.banking_accounts where id = 'dc920000-0000-4000-8000-000000000003'),
@@ -135,6 +135,12 @@ select is(
 select is(
  (select balance_minor from bank.demo_cash_balances where customer_id = 'dc910000-0000-4000-8000-000000000003'),
  9999900000::bigint, 'Posting the deposit debits the simulated cash'
+);
+select results_eq(
+ $$select kind, direction, amount_minor from bank.account_history
+   where operation_id = 'dc990000-0000-4000-8000-000000000003'$$,
+ $$values ('deposit'::text, 'credit'::text, 100000::bigint)$$,
+ 'Posting writes one typed history entry within the same transaction'
 );
 
 select lives_ok(
@@ -150,6 +156,17 @@ select ok(
  not has_table_privilege('nene_api', 'bank.demo_cash_balances', 'INSERT')
  and not has_table_privilege('nene_api', 'bank.demo_cash_balances', 'UPDATE'),
  'The API has no direct simulated cash write grants'
+);
+select ok(
+ not has_column_privilege('nene_api', 'bank.banking_accounts', 'balance_minor', 'UPDATE')
+ and not has_column_privilege('nene_api', 'bank.banking_accounts', 'is_demo', 'UPDATE'),
+ 'The API cannot directly change checking eligibility or banking balances'
+);
+select ok(
+ (select bool_and(not has_function_privilege(actor,
+    'bank.post_local_cash(uuid,uuid,uuid,text,uuid,text,bigint,uuid,integer,integer,uuid)', 'EXECUTE'))
+  from (values ('anon'), ('authenticated'), ('service_role')) as roles(actor)),
+ 'Client and service roles cannot execute the cash posting function'
 );
 
 reset role;

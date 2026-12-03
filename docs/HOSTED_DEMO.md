@@ -70,9 +70,11 @@ Never paste passwords or keys into chat, commits or screenshots.
    ```powershell
    node scripts/hosted-seed-sql.mjs <source-account> <recipient-account>
    ```
-   This first-time seed enables the transfer, cash and other-bank settings and prepares the two original test accounts. With cash enabled and migration `20261203000100_auto_demo_cash.sql` applied, later officer-created @example.invalid customers automatically receive 10,000,000,000 VND in simulated cash. Their checking account starts at zero. Each deposit still needs an accepted reference, TOTP and an amount below 5,000,000 VND.
+   This first-time seed enables the transfer, cash and other-bank settings and prepares the two original test accounts. Existing transfer rules and their opening seed continue to apply to transfers.
 
-   To disable new automatic funding, remove the preparation trigger in a follow-up migration. Keep existing balances and the expanded opening-amount constraint so already prepared customers can continue to use their funds.
+   With the database cash setting enabled, migration `20261203000700_demo_cash_all_emails.sql` prepares eligible existing checking and saving accounts and brings each active customer's shared simulated cash pool to at least 10,000,000,000 VND once. This includes customers who use a working inbox for email activation. It preserves larger pools, recorded opening amounts, bank balances and transaction history. Newly officer-provisioned customers start with the same simulated cash pool and a zero-balance checking account, regardless of email address.
+
+   Customers can see their available simulated cash in **Deposit**. Each deposit still needs an accepted reference, a fresh authenticator code and an amount below 5,000,000 VND. [Demo deposits and withdrawals](LOCAL_CASH.md)
 8. **VNPay (optional until credentials arrive):** register the sandbox with return URL `https://<render-service>.onrender.com/api/v1/payments/vnpay/return` and IPN URL `https://<render-service>.onrender.com/api/v1/payments/vnpay/ipn`, then set the `VNPAY_*` variables and redeploy. Verified 25 Nov 2026 with terminal registration through the sandbox form: the test-card payment succeeded at VNPay, but no IPN arrived because the form has no IPN field and the portal notification page was unavailable. The signed browser return now records the result through the IPN verifier; ask VNPay support to register the IPN URL as well.
 
 ## Known limits and unverified points
