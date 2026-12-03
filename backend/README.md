@@ -6,9 +6,11 @@ This is the single NestJS backend selected for Nene. It establishes configuratio
 session verification, customer/officer permissions, local synthetic customer
 creation, requested officer profile edits, customer contact edits and own account
 views. This supports BR-01/BR-02, the login part of BR-03, partial BR-05 and TR-03.
-The first demo creates one zero-balance VND checking account. These are project
-choices, not PDF rules. eKYC, saving/mortgage behavior, transaction 2FA, financial
-operations, utilities, maps and chatbot remain to implement under
+The first demo creates one VND checking account with a fixed 15,000,000 VND
+synthetic opening credit and posted history entry. This is demo fixture money,
+not a deposit or real-provider settlement. These are project choices, not PDF
+rules. eKYC, transaction 2FA, real financial integrations, utilities, maps and
+chatbot remain to implement under
 [SCOPE.md](../SCOPE.md).
 
 ## Local setup
@@ -62,8 +64,9 @@ protected by default; health and the strictly validated/static VNPay IPN/return 
 missing/disabled profiles return 403; dependency failures return 503.
 
 The SQL role has narrowly scoped column grants for this flow. Customer creation
-cannot choose a role or opening balance. Profile edits cannot modify roles, status,
-sign-in email or banking balances. An officer profile must still be provisioned
+cannot choose a role or opening balance; a dedicated database function atomically
+posts only the fixed synthetic opening credit for the reserved initial account.
+Profile edits cannot modify roles, status, sign-in email or banking balances. An officer profile must still be provisioned
 through a trusted local development procedure; there is no officer creation or
 public signup API. Session authentication is not eKYC or transaction-bound 2FA.
 
@@ -74,7 +77,8 @@ details on retry. The server commits a request row with reserved customer/accoun
 UUIDs before contacting Auth. A salted scrypt fingerprint checks payload equality
 without persisting credentials. A bounded row lock serializes a request; Auth
 lookup reconciles the reserved identity after a crash or timeout. Profile, pending
-password-access state, initial account and request completion commit together. An
+password-access state, initial account, synthetic opening-funds operation/history
+and request completion commit together. An
 uncertain result never causes automatic deletion or a replacement identity.
 
 The officer creates a passwordless identity and the customer chooses a password

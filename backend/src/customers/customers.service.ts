@@ -25,7 +25,11 @@ import type {
 
 const derive = promisify(scrypt);
 // First-demo choices, not requirements imposed by the assignment.
-const initialAccount = { type: 'checking', currency: 'VND' } as const;
+const initialAccount = {
+  type: 'checking',
+  currency: 'VND',
+  isDemo: true,
+} as const;
 const customerPageSize = 20;
 const customerColumns =
   'id, email, display_name AS "displayName", phone, address';
@@ -231,19 +235,24 @@ export class CustomersService {
           [reservation.customer_id],
         );
         await client.query(
-          `INSERT INTO bank.banking_accounts (id, owner_id, type, currency)
-           VALUES ($1, $2, $3, $4)`,
+          `INSERT INTO bank.banking_accounts (id, owner_id, type, currency, is_demo)
+           VALUES ($1, $2, $3, $4, $5)`,
           [
             reservation.account_id,
             reservation.customer_id,
             initialAccount.type,
             initialAccount.currency,
+            initialAccount.isDemo,
           ],
         );
         await client.query(
           `UPDATE bank.customer_creation_requests SET completed_at = now()
            WHERE officer_id = $1 AND idempotency_key = $2`,
           [user.id, key],
+        );
+        await client.query(
+          `SELECT bank.post_synthetic_opening_funds($1, $2)`,
+          [reservation.customer_id, reservation.account_id],
         );
       }
       return this.readDetail(client, reservation.customer_id);

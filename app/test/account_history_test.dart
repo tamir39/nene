@@ -179,6 +179,10 @@ void main() {
         HistoryEntry({...entry(1), 'kind': 'interbank_transfer'}).kindLabel,
         'Other-bank transfer (demo)',
       );
+      expect(
+        HistoryEntry({...entry(1), 'kind': 'synthetic_opening'}).kindLabel,
+        'Synthetic opening funds',
+      );
     },
   );
   testWidgets('customer opens empty history from account card and returns', (

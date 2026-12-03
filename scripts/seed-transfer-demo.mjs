@@ -72,11 +72,11 @@ try {
     { mode: 0o600 },
   );
   console.log(
-    "Prepared synthetic accounts with a one-time 3,000,000 VND opening fixture (repeat is a no-op). No deposit or real money. Restart run.bat to load the local-only flag.",
+    "Prepared local synthetic transfers. A new customer’s 15,000,000 VND opening funds are left unchanged; an empty legacy source receives the separate one-time 3,000,000 VND transfer fixture. No deposit or real money. Restart run.bat to load the local-only flag.",
   );
 } catch {
   console.error(
-    "Demo preparation failed. Usage: node scripts/seed-transfer-demo.mjs SOURCE_ACCOUNT_NUMBER RECIPIENT_ACCOUNT_NUMBER. Start Nene with current migrations first; use active @example.invalid checking accounts and a never-funded source. No credentials printed.",
+    "Demo preparation failed. Usage: node scripts/seed-transfer-demo.mjs SOURCE_ACCOUNT_NUMBER RECIPIENT_ACCOUNT_NUMBER. Start Nene with current migrations first; use active @example.invalid checking accounts and an opening-funded or never-funded source. No credentials printed.",
   );
   process.exitCode = 1;
 }

@@ -34,7 +34,7 @@ The [PDF](../FinalProject_2026_2027.pdf), p. 2 Business 2–5, and [requirement 
 
 Coverage includes deposits, withdrawals, same-bank and other-bank transfers, electricity/water payments, phone top-ups and the purchase/booking categories still awaiting lecturer interpretation. Funding/cash-out mechanisms, eligible account types and external-provider access remain unresolved; this plan does not turn a deposit into an unrestricted balance-credit endpoint.
 
-Account reads, contact edits, zero-balance account creation, reference review, rate-policy editing, savings-profit display and mortgage-due calculations are not automatically financial postings. Do not add automatic interest credits, scheduled mortgage debits, a general accounting product or a new officer payment role to exercise 2FA.
+Account reads, contact edits, the one-time synthetic opening credit, reference review, rate-policy editing, savings-profit display and mortgage-due calculations are not customer-authorized financial operations. The opening credit is demo fixture data, not a deposit or real external settlement. Do not add automatic interest credits, scheduled mortgage debits, a general accounting product or a new officer payment role to exercise 2FA.
 
 **Persistence interpretation remains open:** storing an unposted intent/challenge for recovery is different from persisting a completed financial transaction. The brief does not define that lifecycle. The schema below proposes the distinction; confirm the lecturer's interpretation before implementing durable pre-authorization records. No balance change or posted financial transaction may precede the required checks.
 
@@ -50,7 +50,7 @@ Account reads, contact edits, zero-balance account creation, reference review, r
 
 Preserve the approved ivory/teal/apricot theme, existing logo and one-column phone layout. Use readable formatted VND amounts backed by integer minor-unit strings, persistent labels, at least 48-pixel targets, keyboard-safe scrolling and 200% text wrapping. The final button must name the financial action/total clearly; an OTP instruction must not masquerade as ordinary sign-in.
 
-The first financial implementation should be one **same-bank checking-account transfer** with explicit synthetic test funding and no external provider. This is a delivery order, not permission to omit deposits, withdrawals or later feature groups. It remains blocked until the account rules and authorization gates below are resolved; existing zero balances are not silently changed to make a demo work.
+The first financial implementation should be one **same-bank checking-account transfer** with explicit synthetic test funding and no external provider. This is a delivery order, not permission to omit deposits, withdrawals or later feature groups. It remains blocked until the account rules and authorization gates below are resolved; existing customer balances are not silently changed, and newly created accounts receive only the documented fixed opening fixture.
 
 ```mermaid
 flowchart TD

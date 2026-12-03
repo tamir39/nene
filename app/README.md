@@ -1,6 +1,6 @@
 # Nene mobile app
 
-Flutter/Dart app for the Android assignment and future iOS compatibility, with a local Microsoft Edge preview of the same app. The first customer flow supports officer customer creation with an initial account, officer search and customer-requested profile edits, customer account viewing and phone/address edits, existing-account sign-in and sign-out. The approved lighter Open pocket identity is shared across these screens. Money movements, eKYC, transaction 2FA, saving/mortgage management, utilities, maps and chat remain unimplemented. The complete requirements remain in [REQUIREMENTS.md](../REQUIREMENTS.md) and [SCOPE.md](../SCOPE.md).
+Flutter/Dart app for the Android assignment and future iOS compatibility, with a local Microsoft Edge preview of the same app. The first customer flow supports officer customer creation with synthetic opening funds, officer search and customer-requested profile edits, customer account viewing and phone/address edits, existing-account sign-in and sign-out. The approved lighter Open pocket identity is shared across these screens. Real-provider money movement, eKYC, utilities, maps and chat remain open; bounded local transfer/cash simulations and mortgage/savings views are documented separately. The complete requirements remain in [REQUIREMENTS.md](../REQUIREMENTS.md) and [SCOPE.md](../SCOPE.md).
 
 ## Structure
 
@@ -14,7 +14,7 @@ Flutter/Dart app for the Android assignment and future iOS compatibility, with a
 
 There is no direct Supabase database or Storage access from Flutter. The app signs in through Supabase Auth and sends its bearer token to NestJS. The backend supplies the application role, account type, currency and balance; the client cannot choose these in a creation request. Neither a role selector nor editable auth metadata grants permissions.
 
-The first demo defaults are one VND checking account with a zero balance. Account amounts use string-encoded integer minor units and are displayed without floating-point conversion. A missing/failed account response never becomes a zero balance. Customers edit only phone/address; officers can make a requested name/phone/address change with a reason. Sign-in email is read-only after creation. These are provisional design choices, not additional PDF requirements.
+The first demo defaults are one VND checking account with a fixed 15,000,000 VND synthetic opening credit, shown in history as **Synthetic opening funds**. This is not a deposit or real-provider settlement. Account amounts use string-encoded integer minor units and are displayed without floating-point conversion. A missing/failed account response never becomes a zero balance. Customers edit only phone/address; officers can make a requested name/phone/address change with a reason. Sign-in email is read-only after creation. These are provisional design choices, not additional PDF requirements.
 
 ## Public configuration
 

@@ -31,7 +31,10 @@ try {
         "20261020000100_customer_accounts.sql",
         "20261103000200_account_information.sql",
         "20261103000300_demo_account_provisioning.sql",
+        "20261103000400_account_history.sql",
+        "20261203000300_customer_account_access_codes.sql",
         "20261203000400_mortgage_payment_intervals.sql",
+        "20261203000500_synthetic_opening_funds.sql",
       ])
         await admin.query(
           readFileSync(
@@ -188,6 +191,92 @@ try {
         ).rows[0].n,
         1,
       );
+      stage = "one-time synthetic opening funds";
+      let authCreates = 0;
+      const customerCreator = new CustomersService(db, {
+        assertAvailable() {},
+        async ensureUser(id) {
+          await admin.query("insert into auth.users(id) values($1)", [id]);
+          authCreates++;
+        },
+      });
+      const openingInput = {
+          email: `opening-${randomUUID()}@example.invalid`,
+          displayName: "Synthetic opening-funds fixture",
+          phone: null,
+          address: null,
+        },
+        openingKey = randomUUID(),
+        funded = await customerCreator.create(
+          officer,
+          openingKey,
+          openingInput,
+        ),
+        replayed = await customerCreator.create(
+          officer,
+          openingKey,
+          openingInput,
+        ),
+        openingAccountId = funded.accounts[0].id;
+      assert.equal(authCreates, 1);
+      assert.deepEqual(replayed, funded);
+      assert.equal(funded.accounts.length, 1);
+      assert.equal(funded.accounts[0].balanceMinor, "15000000");
+      assert.equal(funded.accounts[0].isDemo, true);
+      const opening = await admin.query(
+        `select a.balance_minor::text balance,h.kind,h.direction,h.amount_minor::text amount,
+                h.currency,h.operation_id=f.operation_id as operation_matches
+           from bank.banking_accounts a
+           join bank.synthetic_opening_funds f on f.account_id=a.id
+           join bank.account_history h on h.account_id=a.id and h.operation_id=f.operation_id
+          where a.id=$1`,
+        [openingAccountId],
+      );
+      assert.deepEqual(opening.rows[0], {
+        balance: "15000000",
+        kind: "synthetic_opening",
+        direction: "credit",
+        amount: "15000000",
+        currency: "VND",
+        operation_matches: true,
+      });
+      assert.equal(
+        (
+          await admin.query(
+            "select count(*)::int n from bank.synthetic_opening_funds where account_id=$1",
+            [openingAccountId],
+          )
+        ).rows[0].n,
+        1,
+      );
+      await assert.rejects(
+        db.query("update bank.banking_accounts set balance_minor=1", []),
+      );
+      await assert.rejects(
+        db.query("select * from bank.synthetic_opening_funds", []),
+      );
+      for (const role of ["anon", "authenticated", "service_role"]) {
+        const access = await admin.query(
+          `select has_table_privilege($1,'bank.synthetic_opening_funds','select') can_read,
+                  has_function_privilege($1,'bank.post_synthetic_opening_funds(uuid,uuid)','execute') can_post`,
+          [role],
+        );
+        assert.deepEqual(access.rows[0], { can_read: false, can_post: false });
+      }
+      await assert.rejects(
+        db.query(
+          "select bank.post_synthetic_opening_funds($1,$2)",
+          [customer.id, loan.id],
+        ),
+      );
+      assert.equal(
+        (
+          await admin.query(
+            "select sum(balance_minor)::text amount from bank.banking_accounts",
+          )
+        ).rows[0].amount,
+        "15000000",
+      );
       await admin.query(
         "drop trigger fixture_failure on bank.demo_account_requests;drop function bank.reject_fixture_request()",
       );
@@ -226,7 +315,7 @@ try {
             "select sum(balance_minor)::text amount from bank.banking_accounts",
           )
         ).rows[0].amount,
-        "0",
+        "15000000",
       );
       assert.equal(
         (
@@ -258,8 +347,14 @@ try {
             "schedule updates denied",
             "audit deletion denied",
             "client-role audit access denied",
-            "zero total balances",
+            "fixed one-time opening balance",
             "one audit per created account",
+            "fixed synthetic opening credit",
+            "atomic balance/history/source operation",
+            "idempotent opening credit",
+            "direct balance writes and source reads denied",
+            "client roles cannot inspect or post opening funds",
+            "unrelated accounts cannot be credited",
           ],
         }),
       );

@@ -1153,7 +1153,8 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
         _Steps(reviewing ? 1 : 0),
         const SizedBox(height: 20),
         const _Message(
-          'This demo creates one VND checking account with a zero balance. '
+          'This demo creates one VND checking account with 15,000,000 VND of '
+          'synthetic opening funds, not a deposit. '
           'Money movements stay locked until a reference photo is accepted '
           'and the customer sets up an authenticator.',
         ),

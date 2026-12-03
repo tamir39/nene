@@ -4,13 +4,13 @@ This implements part of BR-01/BR-02/BR-03/BR-05 and TR-03/TR-05/TR-06. The PDF r
 
 ## First-demo decisions
 
-These are provisional implementation defaults for the officer-to-customer flow authorized and discussed on 20 October 2026. They are project decisions, not assignment rules.
+These are provisional implementation defaults for the officer-to-customer flow authorized and discussed on 20 October 2026. The opening-funds value was updated subsequently; all are project decisions, not assignment rules.
 
 | Decision | First implementation | Later change |
 | --- | --- | --- |
 | Initial account | One checking account | Change new-customer defaults or add account-opening flows; saving and mortgage remain required. |
 | Currency | VND, with integer minor units; VND has no fractional minor unit | New accounts may use an explicitly supported currency. Never relabel historical balances or transactions. |
-| Opening balance | Zero | Funding is a separate financial operation requiring the chosen identity/2FA checks. |
+| Opening funds | One fixed 15,000,000 VND synthetic external credit in the initial checking account | This is demo fixture money, not a deposit or real-provider settlement; later funding still requires the chosen identity/2FA checks. |
 | Customer edits | Own phone and address | Extend the backend's allowlist and validation deliberately. |
 | Officer edits | Customer display name, phone and address, with a customer-request reason | Sign-in email changes need a coordinated Auth flow and are deferred. Role, balance and identity outcome remain protected. |
 | Access setup | Officer enters the customer's email and personal details only; customer sets their own password using a six-digit email code from the sign-in screen | The code is a one-use, 10-minute email ownership check with five attempts and one request per minute. Forgot-password uses the same flow. Secure persistent sessions and hosted provisioning remain separate work. |
@@ -21,13 +21,13 @@ Creation rules belong in the backend. Mobile forms explain the current defaults 
 
 1. An existing officer signs in. Officer roles are bootstrapped through trusted local administration; the customer endpoint cannot create officers.
 2. The officer enters the customer's email and personal details, reviews them, then creates the customer.
-3. The backend reserves a request and customer identity, creates or reconciles that exact Supabase Auth identity, then commits the customer profile and initial checking account together.
+3. The backend reserves a request and customer identity, creates or reconciles that exact Supabase Auth identity, then commits the customer profile, initial checking account, one-time synthetic opening credit and posted history entry together.
 4. The officer receives confirmation; no password is created or shared by the officer.
 5. From the sign-in screen, the customer selects **Activate account**, enters their registered email and requests a code. If an eligible customer exists, NestJS sends a six-digit code through configured SMTP. The customer enters it and chooses their password. **Forgot password?** uses the same email-code flow. Request responses do not reveal whether an email matches an account.
 6. The customer signs in, views their own profile and account, and updates their phone/address.
 7. An officer can find the customer and make a permitted change upon request, recording a reason.
 
-Identity remains unverified. No deposit, withdrawal, transfer, saving-rate change or payment is enabled by this slice. Authentication setup is not eKYC; creating a zero-balance account is not a deposit.
+Identity remains unverified. The fixed opening credit is synthetic demo data, not a deposit, customer funds or an external-provider settlement. It does not enable money movements or satisfy eKYC/transaction-2FA requirements. Authentication setup is not eKYC.
 
 ```mermaid
 sequenceDiagram
@@ -39,7 +39,7 @@ sequenceDiagram
     API->>DB: Reserve request and identity UUID
     API->>DB: Lock reserved request
     API->>Auth: Find reserved UUID; create if absent
-    API->>DB: Commit profile + account + completed request
+    API->>DB: Commit profile + account + synthetic opening credit + history
     API-->>Officer: Customer and initial account
     Note over API,Auth: A retry uses the same UUID; Auth and PostgreSQL are not one distributed transaction.
 ```
@@ -88,6 +88,15 @@ erDiagram
         text payload_fingerprint
         timestamptz completed_at
     }
+    BANKING_ACCOUNTS ||--o| SYNTHETIC_OPENING_FUNDS : receives
+    SYNTHETIC_OPENING_FUNDS {
+        uuid operation_id PK
+        uuid account_id FK
+        uuid customer_id FK
+        bigint amount_minor
+        text source_kind
+        timestamptz posted_at
+    }
     PROFILE_EDIT_AUDIT {
         uuid actor_id FK
         uuid customer_id FK
@@ -97,7 +106,7 @@ erDiagram
 
 The request's reserved customer/account UUIDs exist before Auth/profile/account creation, so they are intentionally not foreign keys. The audit stores the actor, target, reason, submitted field names and time, avoiding copies of old/new personal values.
 
-NestJS checks the active server-owned role on each request. Customer reads/edits are scoped to the authenticated subject. The database API role receives only the columns/operations this flow needs; it cannot update roles, status or financial balances. Mobile-facing Supabase roles remain blocked from the banking schema. Administrative Auth credentials stay on the backend.
+NestJS checks the active server-owned role on each request. Customer reads/edits are scoped to the authenticated subject. The database API role receives only the columns/operations this flow needs; it cannot update roles or status, directly write balances, or call a general balance-write API. It can execute only the fixed opening-credit function for a completed customer-creation request. Mobile-facing Supabase roles remain blocked from the banking schema. Administrative Auth credentials stay on the backend.
 
 ## Acceptance evidence
 
@@ -105,7 +114,7 @@ See [API.md](API.md) for the contract and [SETUP.md](SETUP.md) for commands and 
 
 - Officer-only customer creation, search and requested edits; no public signup or officer creation endpoint.
 - Customer isolation, strict writable-field validation and persistent contact edits.
-- Exactly one initial checking account with an explicit currency and zero balance.
+- Exactly one initial demo checking account with an explicit VND currency, 15,000,000 VND synthetic opening funds and one matching posted history entry.
 - Duplicate email rejection, same-key/concurrent replay, changed-payload conflicts and failure recovery.
 - Correction after definitive validation/duplicate-email rejection, with exact retries retained for uncertain outcomes.
 - Same-user background/resume and token-refresh preservation; sign-out, expiry and role-change clearing.

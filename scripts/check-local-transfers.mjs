@@ -295,6 +295,49 @@ try {
 
     stage = "one-time seed";
     security.provider = provider;
+    const openingSource = await f.customer(),
+      openingRecipient = await f.customer(),
+      openingOperation = randomUUID();
+    await admin.query(
+      "update bank.banking_accounts set balance_minor=15000000 where id=$1",
+      [openingSource.account.id],
+    );
+    await admin.query(
+      `insert into bank.synthetic_opening_funds
+       (operation_id,account_id,customer_id,amount_minor,currency,source_kind,posted_at)
+       values($1,$2,$3,15000000,'VND','synthetic_external',now())`,
+      [openingOperation, openingSource.account.id, openingSource.user.id],
+    );
+    await admin.query(
+      `insert into bank.account_history
+       (id,account_id,operation_id,kind,direction,amount_minor,currency,posted_at)
+       values($1,$2,$3,'synthetic_opening','credit',15000000,'VND',now())`,
+      [randomUUID(), openingSource.account.id, openingOperation],
+    );
+    await admin.query(
+      transferSeedSql(
+        openingSource.account.number,
+        openingRecipient.account.number,
+      ),
+    );
+    assert.equal(
+      (
+        await admin.query(
+          "select balance_minor::text balance from bank.banking_accounts where id=$1",
+          [openingSource.account.id],
+        )
+      ).rows[0].balance,
+      "15000000",
+    );
+    assert.equal(
+      (
+        await admin.query(
+          "select count(*)::int n from bank.demo_transfer_seeds where source_id=$1",
+          [openingSource.account.id],
+        )
+      ).rows[0].n,
+      0,
+    );
     // Fresh synthetic accounts, without changing the normal local demo.
     const c = await f.customer(),
       d = await f.customer();
@@ -321,7 +364,7 @@ try {
       transferSeedSql("100000000001;drop table x", "100000000002"),
     );
     checks.push(
-      "local opening seed is idempotent and cannot reset or top up a funded source",
+      "opening funds stay unchanged; the separate legacy fixture is idempotent and cannot reset a funded source",
     );
     stage = "database privileges";
     for (const role of ["anon", "authenticated", "service_role", "nene_api"])

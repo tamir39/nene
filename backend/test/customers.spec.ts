@@ -54,6 +54,7 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
   let authCreates: number;
   let authFailsAfterCreation: boolean;
   let failAccountInsert: boolean;
+  let failOpeningFunds: boolean;
   let adminAvailable: boolean;
   let tail: Promise<void>;
 
@@ -67,6 +68,7 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
     authCreates = 0;
     authFailsAfterCreation = false;
     failAccountInsert = false;
+    failOpeningFunds = false;
     adminAvailable = true;
     tail = Promise.resolve();
     const query = async (sql: string, values: unknown[]) => {
@@ -117,7 +119,16 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
           accountNumber: '100000000001',
           balanceMinor: '0',
           status: 'active',
+          isDemo: values[4],
         });
+        return [];
+      }
+      if (sql.includes('bank.post_synthetic_opening_funds')) {
+        if (failOpeningFunds)
+          throw new ServiceUnavailableException('Simulated posting failure.');
+        const account = accounts.get(values[1] as string);
+        assert.ok(account, 'the opening account must exist before funding');
+        account.balanceMinor = '15000000';
         return [];
       }
       if (sql.includes('UPDATE bank.customer_creation_requests')) {
@@ -197,17 +208,24 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
     service = new CustomersService(database, admin);
   });
 
-  void it('creates one zero-balance checking account and replays the same IDs', async () => {
+  void it('creates one synthetic-funded checking account and replays the same IDs', async () => {
     const first = await service.create(officer, key, input);
     const replay = await service.create(officer, key, input);
     assert.deepEqual(replay, first);
     assert.equal(first.email, input.email);
     assert.equal(first.accounts.length, 1);
-    assert.equal(first.accounts[0]?.balanceMinor, '0');
+    assert.equal(first.accounts[0]?.balanceMinor, '15000000');
     assert.equal(first.accounts[0]?.currency, 'VND');
     assert.equal(first.accounts[0]?.type, 'checking');
+    assert.equal(first.accounts[0]?.isDemo, true);
     assert.equal(authCreates, 1);
     assert.equal(accessStates.has(first.id), true);
+    assert.equal(
+      calls.filter((call) =>
+        call.sql.includes('bank.post_synthetic_opening_funds'),
+      ).length,
+      1,
+    );
   });
 
   void it('serializes simultaneous retries into one identity and account', async () => {
@@ -261,6 +279,21 @@ void describe('customer provisioning orchestration (transaction/Auth fakes)', ()
     failAccountInsert = false;
     const result = await service.create(officer, key, input);
     assert.equal(result.accounts.length, 1);
+    assert.equal(authCreates, 1);
+  });
+
+  void it('rolls back provisioning if the opening-funds posting fails', async () => {
+    failOpeningFunds = true;
+    await assert.rejects(
+      service.create(officer, key, input),
+      ServiceUnavailableException,
+    );
+    assert.equal(profiles.size, 0);
+    assert.equal(accounts.size, 0);
+    assert.equal(accessStates.size, 0);
+    failOpeningFunds = false;
+    const result = await service.create(officer, key, input);
+    assert.equal(result.accounts[0]?.balanceMinor, '15000000');
     assert.equal(authCreates, 1);
   });
 

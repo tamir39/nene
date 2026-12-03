@@ -142,7 +142,7 @@ try {
   sql(`insert into bank.user_profiles (id, display_name, role) values ('${officerId}', 'Synthetic flow officer', 'officer');`);
   stage = 'officer fixture password sign-in';
   const officerToken = await signIn(officerEmail, officerPassword);
-  stage = 'officer creates customer and zero-balance account';
+  stage = 'officer creates customer and synthetic-funded account';
   const customerPassword = randomBytes(24).toString('base64url');
   const payload = {
     email: `flow-customer-${randomUUID()}@example.invalid`,
@@ -168,7 +168,7 @@ try {
   assert.equal(customer.accounts.length, 1);
   assert.equal(customer.accounts[0].type, 'checking');
   assert.equal(customer.accounts[0].currency, 'VND');
-  assert.equal(customer.accounts[0].balanceMinor, '0');
+  assert.equal(customer.accounts[0].balanceMinor, '15000000');
   assert.equal(JSON.stringify(customer).includes(customerPassword), false);
   stage = 'concurrent replay and changed-payload rejection';
   for (const replay of await Promise.all([create(), create()])) {
