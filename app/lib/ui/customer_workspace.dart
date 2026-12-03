@@ -1684,17 +1684,6 @@ class AccountCard extends StatelessWidget {
                 amountStyle: amount,
               ),
               const SizedBox(height: 8),
-              if (account.nextDueOn != null)
-                Text('Next due: ${account.nextDueOn}'),
-              if (account.principalRemainingMinor != null)
-                Text(
-                  'Principal remaining: ${account.amountLabel(account.principalRemainingMinor!)}',
-                  style: muted,
-                ),
-              const Text(
-                'Monthly schedule. Repayment is not available yet.',
-                style: muted,
-              ),
             ] else ...[
               const Text('Balance', style: muted),
               const SizedBox(height: 2),
@@ -1762,10 +1751,7 @@ class AccountCard extends StatelessWidget {
   }
 }
 
-/// Switches between the stored monthly amount and the backend-derived two-week
-/// equivalent (same yearly total over 26 payments). The toggle is hidden when
-/// the response has no two-week amount, e.g. from an older API.
-class _MortgageRepayment extends StatefulWidget {
+class _MortgageRepayment extends StatelessWidget {
   const _MortgageRepayment(
     this.account, {
     super.key,
@@ -1776,87 +1762,34 @@ class _MortgageRepayment extends StatefulWidget {
   final TextStyle labelStyle, amountStyle;
 
   @override
-  State<_MortgageRepayment> createState() => _MortgageRepaymentState();
-}
-
-class _MortgageRepaymentState extends State<_MortgageRepayment> {
-  static const _twoWeekOption = 'Every 2 weeks';
-  var _twoWeeks = false;
-
-  @override
   Widget build(BuildContext context) {
-    final account = widget.account;
-    final monthly = account.monthlyDueMinor;
-    final twoWeek = monthly == null ? null : account.biweeklyDueMinor;
-    final showTwoWeeks = _twoWeeks && twoWeek != null;
+    final interval = account.paymentInterval ?? 'monthly';
+    final due = interval == 'biweekly'
+        ? account.biweeklyDueMinor
+        : account.monthlyDueMinor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (twoWeek != null) ...[
-          LayoutBuilder(
-            builder: (context, constraints) =>
-                _toggle(context, constraints.maxWidth),
-          ),
-          const SizedBox(height: 12),
-        ],
+        Text('Next payment day', style: labelStyle),
+        const SizedBox(height: 2),
         Text(
-          showTwoWeeks ? 'Repayment every 2 weeks' : 'Monthly repayment',
-          style: widget.labelStyle,
+          account.nextDueOn ?? 'Payment day unavailable',
+          style: amountStyle,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          interval == 'biweekly'
+              ? 'Amount due every 2 weeks'
+              : 'Amount due monthly',
+          style: labelStyle,
         ),
         const SizedBox(height: 2),
         Text(
-          monthly == null
-              ? 'Repayment schedule unavailable'
-              : account.amountLabel(showTwoWeeks ? twoWeek : monthly),
-          style: widget.amountStyle,
+          due == null ? 'Payment amount unavailable' : account.amountLabel(due),
+          style: amountStyle,
         ),
-        if (showTwoWeeks) ...[
-          const SizedBox(height: 4),
-          Text(
-            'Equivalent of the monthly schedule: the same yearly total '
-            'over 26 payments, rounded up.',
-            style: widget.labelStyle,
-          ),
-        ],
       ],
     );
-  }
-
-  Widget _toggle(BuildContext context, double width) {
-    // Stack the segments when large text would not fit them side by side.
-    final label = TextPainter(
-      text: TextSpan(
-        text: _twoWeekOption,
-        style: Theme.of(context).textTheme.labelLarge,
-      ),
-      textScaler: MediaQuery.textScalerOf(context),
-      textDirection: Directionality.of(context),
-      maxLines: 1,
-    )..layout();
-    final sideBySide = 2 * (label.width + 32) <= width;
-    label.dispose();
-    final toggle = SegmentedButton<bool>(
-      direction: sideBySide ? Axis.horizontal : Axis.vertical,
-      showSelectedIcon: false,
-      style: SegmentedButton.styleFrom(
-        foregroundColor: NeneColors.muted,
-        selectedForegroundColor: NeneColors.action,
-        selectedBackgroundColor: NeneColors.pale,
-        side: const BorderSide(color: NeneColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      segments: const [
-        ButtonSegment(value: false, label: Text('Monthly')),
-        ButtonSegment(value: true, label: Text(_twoWeekOption)),
-      ],
-      selected: {_twoWeeks},
-      onSelectionChanged: (selection) =>
-          setState(() => _twoWeeks = selection.single),
-    );
-    // Stacked segments use the full card width so labels keep clear margins.
-    return sideBySide
-        ? toggle
-        : SizedBox(width: double.infinity, child: toggle);
   }
 }
 

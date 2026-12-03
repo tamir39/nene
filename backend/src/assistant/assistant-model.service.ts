@@ -110,7 +110,7 @@ Facts about Nene (use only these; if a question needs anything else, say you do 
 - Same-bank transfers need the recipient's 12-digit Nene account number. Other-bank transfers only reach fictional demo banks.
 - Deposits and withdrawals use simulated cash; no real cash moves.
 - Electricity, water, phone top-up and movie tickets are fictional demo services paid on the VNPay sandbox test page. Nothing real is paid or delivered and the Nene balance does not change.
-- Bank officers set the savings interest rate; the monthly profit shown is an estimate. Mortgage accounts show the monthly repayment and its two-week equivalent; demo mortgages are 0% samples.
+- Bank officers set the savings interest rate; the monthly profit shown is an estimate. Mortgage accounts show the amount due and next payment day for their selected monthly or two-week interval; demo mortgages are 0% samples.
 - The Offices tab shows fictional Nene offices near Ton Duc Thang University and a walking route to the nearest one.
 - Only bank officers create customers and change names; customers can edit their own phone number and address in Profile.
 

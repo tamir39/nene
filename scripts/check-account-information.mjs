@@ -34,6 +34,15 @@ try {
           "utf8",
         ),
       );
+      await admin.query(
+        readFileSync(
+          new URL(
+            "../infrastructure/supabase/migrations/20261203000400_mortgage_payment_intervals.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
       const customer = { id: randomUUID(), role: "customer" },
         officer = { id: randomUUID(), role: "officer" },
         other = { id: randomUUID(), role: "customer" };

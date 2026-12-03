@@ -31,6 +31,7 @@ try {
         "20261020000100_customer_accounts.sql",
         "20261103000200_account_information.sql",
         "20261103000300_demo_account_provisioning.sql",
+        "20261203000400_mortgage_payment_intervals.sql",
       ])
         await admin.query(
           readFileSync(
@@ -77,8 +78,9 @@ try {
         type: "mortgage",
         principalMinor: "1000000",
         termMonths: 3,
-        firstDueOn: "2026-12-01",
+        paymentInterval: "monthly",
       };
+      const biweeklyMortgage = { ...mortgage, paymentInterval: "biweekly" };
       stage = "saving and replay";
       const key = randomUUID(),
         first = await controller.create(req, customer.id, key, saving);
@@ -147,9 +149,15 @@ try {
         "0",
       );
       const loan = result.accounts.find((x) => x.type === "mortgage");
+      const expectedDates = (
+        await admin.query(
+          "select to_char((current_date+interval '1 month')::date,'YYYY-MM-DD') monthly,to_char(current_date+14,'YYYY-MM-DD') biweekly",
+        )
+      ).rows[0];
       assert.equal(loan.monthlyDueMinor, "333333");
       assert.equal(loan.principalRemainingMinor, "1000000");
-      assert.equal(loan.nextDueOn, "2026-12-01");
+      assert.equal(loan.paymentInterval, "monthly");
+      assert.equal(loan.nextDueOn, expectedDates.monthly);
       assert.equal((await service.ownAccounts(other)).accounts.length, 1);
       assert.equal(
         (await service.detail(officer, customer.id)).accounts.length,
@@ -161,7 +169,7 @@ try {
       );
       const rollbackKey = randomUUID();
       await assert.rejects(
-        controller.create(req, other.id, rollbackKey, mortgage),
+        controller.create(req, other.id, rollbackKey, biweeklyMortgage),
       );
       assert.equal(
         (
@@ -183,7 +191,12 @@ try {
       await admin.query(
         "drop trigger fixture_failure on bank.demo_account_requests;drop function bank.reject_fixture_request()",
       );
-      await controller.create(req, other.id, rollbackKey, mortgage);
+      await controller.create(req, other.id, rollbackKey, biweeklyMortgage);
+      const otherLoan = (await service.ownAccounts(other)).accounts.find(
+        (x) => x.type === "mortgage",
+      );
+      assert.equal(otherLoan.paymentInterval, "biweekly");
+      assert.equal(otherLoan.nextDueOn, expectedDates.biweekly);
       stage = "least privilege";
       await assert.rejects(
         db.query("update bank.banking_accounts set balance_minor=1", []),
@@ -256,7 +269,13 @@ try {
     }
   });
   console.log("Owned fixture cleaned.");
-} catch {
-  console.error(JSON.stringify({ result: "failed", stage }));
+} catch (error) {
+  console.error(
+    JSON.stringify({
+      result: "failed",
+      stage,
+      error: error instanceof Error ? error.message : String(error),
+    }),
+  );
   process.exitCode = 1;
 }

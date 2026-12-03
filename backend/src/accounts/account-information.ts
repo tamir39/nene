@@ -26,6 +26,7 @@ export const informationColumns = `
   case when type='saving' then (select revision from bank.savings_policy where id) end as "rateRevision",
   case when type='mortgage' then (select principal_remaining_minor::text from bank.mortgage_schedule where account_id=banking_accounts.id) end as "principalRemainingMinor",
   case when type='mortgage' then (select monthly_due_minor::text from bank.mortgage_schedule where account_id=banking_accounts.id) end as "monthlyDueMinor",
+  case when type='mortgage' then (select payment_interval from bank.mortgage_schedule where account_id=banking_accounts.id) end as "paymentInterval",
   case when type='mortgage' then (select to_char(next_due_on,'YYYY-MM-DD') from bank.mortgage_schedule where account_id=banking_accounts.id) end as "nextDueOn"`;
 
 export function withInformation<

@@ -12,6 +12,7 @@ export interface Account {
   principalRemainingMinor?: string | null;
   monthlyDueMinor?: string | null;
   biweeklyDueMinor?: string | null;
+  paymentInterval?: 'monthly' | 'biweekly' | null;
   nextDueOn?: string | null;
 }
 

@@ -18,7 +18,7 @@ const mortgage = {
   type: 'mortgage',
   principalMinor: '1000000',
   termMonths: 3,
-  firstDueOn: '2026-12-01',
+  paymentInterval: 'monthly',
 };
 void it('demo inputs normalize reasons and preserve exact integer principal', () => {
   assert.deepEqual(demoAccountInput(saving), {
@@ -29,12 +29,16 @@ void it('demo inputs normalize reasons and preserve exact integer principal', ()
     ...mortgage,
     reason: 'demo view',
   });
-  assert.equal(
-    demoAccountInput({ ...mortgage, firstDueOn: '2028-02-29' }).type,
-    'mortgage',
+  assert.deepEqual(
+    demoAccountInput({ ...mortgage, paymentInterval: 'biweekly' }),
+    {
+      ...mortgage,
+      reason: 'demo view',
+      paymentInterval: 'biweekly',
+    },
   );
 });
-void it('demo inputs reject money injection, invalid dates and missing acknowledgement', () => {
+void it('demo inputs reject money injection, invalid intervals and missing acknowledgement', () => {
   for (const patch of [
     { type: 'checking' },
     { balanceMinor: '1' },
@@ -53,11 +57,9 @@ void it('demo inputs reject money injection, invalid dates and missing acknowled
     { termMonths: 0 },
     { termMonths: 361 },
     { termMonths: 1.5 },
-    { firstDueOn: '2026-02-29' },
-    { firstDueOn: '2026-04-31' },
-    { firstDueOn: '1999-12-31' },
-    { firstDueOn: '2101-01-01' },
-    { firstDueOn: 'bad' },
+    { paymentInterval: 'weekly' },
+    { paymentInterval: '' },
+    { firstDueOn: '2026-12-01' },
   ])
     assert.throws(() => demoAccountInput({ ...mortgage, ...patch }));
 });

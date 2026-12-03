@@ -35,7 +35,7 @@ export function demoAccountInput(body: unknown) {
           'syntheticConfirmed',
           'principalMinor',
           'termMonths',
-          'firstDueOn',
+          'paymentInterval',
         ];
   if (
     Object.keys(data).length !== fields.length ||
@@ -65,25 +65,16 @@ export function demoAccountInput(body: unknown) {
     data.termMonths < 1 ||
     data.termMonths > 360 ||
     BigInt(data.principalMinor) < BigInt(data.termMonths) ||
-    typeof data.firstDueOn !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(data.firstDueOn)
+    !['monthly', 'biweekly'].includes(String(data.paymentInterval))
   )
     throw new BadRequestException(
-      'Use a VND principal from the term length up to 1 trillion, 1–360 months and a valid date.',
+      'Use a VND principal from the term length up to 1 trillion, a 1–360 month term and a monthly or biweekly interval.',
     );
-  const date = new Date(data.firstDueOn + 'T00:00:00Z');
-  if (
-    !Number.isFinite(date.getTime()) ||
-    date.toISOString().slice(0, 10) !== data.firstDueOn ||
-    data.firstDueOn < '2000-01-01' ||
-    data.firstDueOn > '2100-12-31'
-  )
-    throw new BadRequestException('Invalid first payment date.');
   return {
     ...base,
     principalMinor: data.principalMinor,
     termMonths: data.termMonths,
-    firstDueOn: data.firstDueOn,
+    paymentInterval: data.paymentInterval as 'monthly' | 'biweekly',
   };
 }
 @Controller('officer/customers/:customerId/demo-accounts')
@@ -158,12 +149,21 @@ export class DemoAccountController {
           BigInt(input.principalMinor) / BigInt(input.termMonths)
         ).toString();
         await client.query(
-          'insert into bank.mortgage_schedule(account_id,principal_remaining_minor,monthly_due_minor,next_due_on,term_months) values($1,$2,$3,$4,$5)',
+          `insert into bank.mortgage_schedule
+             (account_id,principal_remaining_minor,monthly_due_minor,next_due_on,term_months,payment_interval)
+           values(
+             $1,$2,$3,
+             case when $4='monthly'
+               then (current_date + interval '1 month')::date
+               else current_date + 14
+             end,
+             $5,$4
+           )`,
           [
             accountId,
             input.principalMinor,
             due,
-            input.firstDueOn,
+            input.paymentInterval,
             input.termMonths,
           ],
         );

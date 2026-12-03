@@ -14,6 +14,7 @@ class BankAccount {
     this.principalRemainingMinor,
     this.monthlyDueMinor,
     this.biweeklyDueMinor,
+    this.paymentInterval,
     this.nextDueOn,
   });
 
@@ -41,6 +42,7 @@ class BankAccount {
       monthlyDueMinor: _amount(json['monthlyDueMinor']),
       // Backend-derived two-week equivalent; older responses omit it.
       biweeklyDueMinor: _amount(json['biweeklyDueMinor']),
+      paymentInterval: _paymentInterval(json['paymentInterval']),
       nextDueOn: optionalText(json, 'nextDueOn'),
     );
   }
@@ -58,6 +60,7 @@ class BankAccount {
       monthlyDueMinor,
       biweeklyDueMinor,
       nextDueOn;
+  final String? paymentInterval;
   static int? _rate(Object? value) {
     if (value == null) return null;
     if (value is! int || value < 0 || value > 2000) {
@@ -70,6 +73,14 @@ class BankAccount {
     if (value == null) return null;
     if (value is! String || !RegExp(r'^\d+$').hasMatch(value)) {
       throw const FormatException('Invalid amount.');
+    }
+    return value;
+  }
+
+  static String? _paymentInterval(Object? value) {
+    if (value == null) return null;
+    if (value is! String || !['monthly', 'biweekly'].contains(value)) {
+      throw const FormatException('Invalid payment interval.');
     }
     return value;
   }
