@@ -44,7 +44,11 @@ type Data = Record<string, unknown>;
 
 // This stand-in verifies service sequencing, proof isolation and response contracts.
 // Atomic balances, locks and SQL permissions are covered by check-local-interbank.mjs.
-function fixture() {
+function fixture({
+  email = 'customer@example.invalid',
+  isDemo = true,
+  accountType = 'checking',
+} = {}) {
   let attempt: Data | undefined, receipt: Data | undefined;
   let ready = true,
     eligible = true,
@@ -76,7 +80,7 @@ function fixture() {
     id: source,
     owner_id: customer,
     number: '100000000001',
-    type: 'checking',
+    type: accountType,
     currency: 'VND',
     status: 'active',
     profile_status: 'active',
@@ -125,8 +129,18 @@ function fixture() {
       return [{ customer_id: customer }];
     if (sql.startsWith('select a.id,a.owner_id')) {
       if (!eligible || values[0] !== source) return [];
-      if (sql.includes('a.owner_id=$2'))
-        return values[1] === customer ? [sourceAccount()] : [];
+      if (sql.includes('a.owner_id=$2')) {
+        if (values[1] !== customer) return [];
+        if (sql.includes('a.is_demo') && !isDemo) return [];
+        if (sql.includes("a.type='checking'") && accountType !== 'checking')
+          return [];
+        if (
+          sql.includes("p.email like '%@example.invalid'") &&
+          !email.endsWith('@example.invalid')
+        )
+          return [];
+        return [sourceAccount()];
+      }
       return [
         sourceAccount(),
         {
@@ -138,7 +152,9 @@ function fixture() {
       ];
     }
     if (sql.startsWith('select a.id from bank.banking_accounts'))
-      return [{ id: source }, { id: other }];
+      return isDemo && email.endsWith('@example.invalid')
+        ? [{ id: source }, { id: other }]
+        : [{ id: other }];
     if (sql.startsWith('select r.id,r.account_number'))
       return values[0] === recipient.bankCode && values[1] === recipient.number
         ? [{ ...recipient }]
@@ -804,6 +820,72 @@ void test('shared lifecycle retains preview, same-bank and cash purpose separati
         cash ? /post_local_cash\(/ : /post_local_transfer\(/,
       );
   }
+});
+
+void test('prepared checking and savings accounts support cash across email domains', async () => {
+  for (const [operation, accountType] of [
+    ['deposit', 'checking'],
+    ['withdrawal', 'saving'],
+  ] as const) {
+    const f = fixture({ email: 'cash-customer@example.com', accountType });
+    const review = await f.service.review(
+      request(),
+      { accountId: source, amountMinor: '100000' },
+      operation,
+    );
+    const result = await f.service.confirm(
+      request(),
+      { reviewToken: review.reviewToken, code: '123456' },
+      operation,
+    );
+    assert.equal(result.state, 'posted');
+    assert.equal(f.verifyCalls, 1);
+    assert.match(f.posts[0]!.sql, /post_local_cash\(/);
+  }
+});
+
+void test('cash still requires an owned demo account and enabled demo deployment', async () => {
+  const email = 'cash-customer@example.com';
+  const unprepared = fixture({ email, isDemo: false });
+  const owned = fixture({ email });
+  const production = fixture({ email });
+  production.env.nodeEnv = 'production';
+  const input = { accountId: source, amountMinor: '100000' };
+  await rejectStatus(
+    unprepared.service.review(request(), input, 'deposit'),
+    400,
+  );
+  await rejectStatus(
+    owned.service.review(request(other), input, 'withdrawal'),
+    400,
+  );
+  await rejectStatus(
+    production.service.review(request(), input, 'deposit'),
+    409,
+  );
+  for (const f of [unprepared, owned, production]) {
+    assert.equal(f.verifyCalls, 0);
+    assert.deepEqual(f.posts, []);
+  }
+});
+
+void test('same-bank and interbank transfers keep the synthetic email boundary', async () => {
+  const f = fixture({ email: 'cash-customer@example.com' });
+  await rejectStatus(
+    f.service.review(
+      request(),
+      {
+        sourceAccountId: source,
+        destinationAccountNumber: '100000000002',
+        amountMinor: '100000',
+      },
+      true,
+    ),
+    400,
+  );
+  await rejectStatus(f.service.review(request(), body, 'interbank'), 400);
+  assert.equal(f.verifyCalls, 0);
+  assert.deepEqual(f.posts, []);
 });
 
 const sameBank = {
