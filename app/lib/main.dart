@@ -1,3 +1,4 @@
+import 'data/account_activation_repository.dart';
 import 'data/assistant_api.dart';
 import 'data/branches_api.dart';
 import 'data/savings_policy_api.dart';
@@ -44,6 +45,10 @@ Future<void> main() async {
       NeneApp(
         controller: controller,
         languagePreference: NeneLanguagePreference(),
+        accountAccess: AccountActivationApi(
+          baseUrl: config.apiBaseUrl,
+          client: httpClient,
+        ),
         assistant: AssistantApi(baseUrl: config.apiBaseUrl, client: httpClient),
         branches: BranchesApi(baseUrl: config.apiBaseUrl, client: httpClient),
         history: AccountHistoryApi(

@@ -21,11 +21,13 @@ import {
 } from '../config/environment.js';
 import { DatabaseService } from '../database/database.service.js';
 import { uuid } from '../customers/customer.validation.js';
+import { firstMortgageDueOn } from './account-information.js';
 
 export function demoAccountInput(body: unknown) {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     throw new BadRequestException();
   const data = body as Record<string, unknown>;
+  const intervalRequest = Object.hasOwn(data, 'paymentInterval');
   const fields =
     data.type === 'saving'
       ? ['type', 'reason', 'syntheticConfirmed']
@@ -35,12 +37,12 @@ export function demoAccountInput(body: unknown) {
           'syntheticConfirmed',
           'principalMinor',
           'termMonths',
-          'firstDueOn',
+          intervalRequest ? 'paymentInterval' : 'firstDueOn',
         ];
   if (
     Object.keys(data).length !== fields.length ||
     fields.some((k) => !Object.hasOwn(data, k)) ||
-    !['saving', 'mortgage'].includes(String(data.type)) ||
+    (data.type !== 'saving' && data.type !== 'mortgage') ||
     data.syntheticConfirmed !== true ||
     typeof data.reason !== 'string' ||
     data.reason.trim().length < 5 ||
@@ -51,7 +53,7 @@ export function demoAccountInput(body: unknown) {
       'Confirm synthetic data and provide a reason of 5–500 characters.',
     );
   const base = {
-    type: data.type as 'saving' | 'mortgage',
+    type: data.type,
     reason: data.reason.trim(),
     syntheticConfirmed: true,
   };
@@ -64,13 +66,31 @@ export function demoAccountInput(body: unknown) {
     !Number.isInteger(data.termMonths) ||
     data.termMonths < 1 ||
     data.termMonths > 360 ||
-    BigInt(data.principalMinor) < BigInt(data.termMonths) ||
+    BigInt(data.principalMinor) < BigInt(data.termMonths)
+  )
+    throw new BadRequestException(
+      'Use a VND principal from the term length up to 1 trillion and a term of 1–360 months.',
+    );
+  const mortgage = {
+    ...base,
+    principalMinor: data.principalMinor,
+    termMonths: data.termMonths,
+  };
+  if (intervalRequest) {
+    if (
+      data.paymentInterval !== 'monthly' &&
+      data.paymentInterval !== 'biweekly'
+    )
+      throw new BadRequestException(
+        'Choose a monthly or biweekly payment interval.',
+      );
+    return { ...mortgage, paymentInterval: data.paymentInterval } as const;
+  }
+  if (
     typeof data.firstDueOn !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(data.firstDueOn)
   )
-    throw new BadRequestException(
-      'Use a VND principal from the term length up to 1 trillion, 1–360 months and a valid date.',
-    );
+    throw new BadRequestException('Invalid first payment date.');
   const date = new Date(data.firstDueOn + 'T00:00:00Z');
   if (
     !Number.isFinite(date.getTime()) ||
@@ -79,12 +99,8 @@ export function demoAccountInput(body: unknown) {
     data.firstDueOn > '2100-12-31'
   )
     throw new BadRequestException('Invalid first payment date.');
-  return {
-    ...base,
-    principalMinor: data.principalMinor,
-    termMonths: data.termMonths,
-    firstDueOn: data.firstDueOn,
-  };
+  // Older clients replay the existing request shape and retain the chosen date.
+  return { ...mortgage, firstDueOn: data.firstDueOn };
 }
 @Controller('officer/customers/:customerId/demo-accounts')
 export class DemoAccountController {
@@ -157,14 +173,24 @@ export class DemoAccountController {
         const due = (
           BigInt(input.principalMinor) / BigInt(input.termMonths)
         ).toString();
+        const [firstDueOn, paymentInterval] =
+          'paymentInterval' in input
+            ? [
+                firstMortgageDueOn(new Date(), input.paymentInterval),
+                input.paymentInterval,
+              ]
+            : [input.firstDueOn, 'monthly'];
         await client.query(
-          'insert into bank.mortgage_schedule(account_id,principal_remaining_minor,monthly_due_minor,next_due_on,term_months) values($1,$2,$3,$4,$5)',
+          `insert into bank.mortgage_schedule
+             (account_id,principal_remaining_minor,monthly_due_minor,next_due_on,term_months,payment_interval)
+           values($1,$2,$3,$4,$5,$6)`,
           [
             accountId,
             input.principalMinor,
             due,
-            input.firstDueOn,
+            firstDueOn,
             input.termMonths,
+            paymentInterval,
           ],
         );
       }

@@ -69,7 +69,11 @@ export class SupabaseAdminService {
     }
   }
 
-  async ensureUser(id: string, email: string, password: string): Promise<void> {
+  async ensureUser(
+    id: string,
+    email: string,
+    password?: string,
+  ): Promise<void> {
     this.assertAvailable();
     const existing = await this.find(id);
     if (existing) {
@@ -79,12 +83,10 @@ export class SupabaseAdminService {
     let duplicate = false;
     let invalidInput = false;
     try {
-      // Local synthetic demo activation only; not eKYC or proof of email ownership.
       const { data, error } = await this.client!.auth.admin.createUser({
         id,
         email,
-        password,
-        email_confirm: true,
+        ...(password === undefined ? {} : { password, email_confirm: true }),
       });
       if (!error && data.user) {
         this.matching(data.user, id, email);
@@ -118,5 +120,38 @@ export class SupabaseAdminService {
     throw new ServiceUnavailableException(
       'Customer sign-in setup is temporarily unavailable. Retry the same request.',
     );
+  }
+
+  async setCustomerPassword(
+    id: string,
+    email: string,
+    password: string,
+  ): Promise<void> {
+    this.assertAvailable();
+    const unavailable = new ServiceUnavailableException(
+      'Customer password setup is temporarily unavailable.',
+    );
+    const existing = await this.find(id);
+    if (
+      !existing ||
+      existing.id !== id ||
+      existing.email?.toLowerCase() !== email
+    )
+      throw unavailable;
+    const result = await this.client!.auth.admin.updateUserById(id, {
+      password,
+      email_confirm: true,
+    }).catch(() => {
+      throw unavailable;
+    });
+    if (result.error?.code === 'weak_password')
+      throw new BadRequestException(
+        'Choose a stronger password and request a new code.',
+      );
+    if (result.error?.code === 'same_password')
+      throw new BadRequestException(
+        'Choose a different password and request a new code.',
+      );
+    if (result.error || !result.data.user) throw unavailable;
   }
 }

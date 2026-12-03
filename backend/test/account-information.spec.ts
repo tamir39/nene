@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
   biweeklyDue,
+  firstMortgageDueOn,
   monthlyProfit,
   withInformation,
 } from '../src/accounts/account-information.js';
@@ -45,6 +46,21 @@ void it('two-week equivalent keeps precision beyond 2^53 and rejects malformed i
   assert.equal(biweeklyDue('999999999999999999999'), '461538461538461538462');
   for (const monthly of ['-1', '1.5', 'abc', '', ' 1'])
     assert.throws(() => biweeklyDue(monthly));
+});
+void it('first mortgage due dates use the Vietnam calendar at midnight and clamp month ends', () => {
+  const beforeMidnight = new Date('2027-01-30T16:59:59.999Z');
+  const atMidnight = new Date('2027-01-30T17:00:00.000Z');
+  assert.equal(firstMortgageDueOn(beforeMidnight, 'biweekly'), '2027-02-13');
+  assert.equal(firstMortgageDueOn(atMidnight, 'biweekly'), '2027-02-14');
+  assert.equal(firstMortgageDueOn(atMidnight, 'monthly'), '2027-02-28');
+  assert.equal(
+    firstMortgageDueOn(new Date('2028-01-31T15:00:00Z'), 'monthly'),
+    '2028-02-29',
+  );
+  assert.equal(
+    firstMortgageDueOn(new Date('2026-12-31T15:00:00Z'), 'monthly'),
+    '2027-01-31',
+  );
 });
 void it('mortgage information adds the two-week amount only alongside a monthly amount', () => {
   const mortgage = { type: 'mortgage', balanceMinor: '0' };

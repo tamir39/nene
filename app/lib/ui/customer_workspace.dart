@@ -74,6 +74,7 @@ class CustomerWorkspace extends StatefulWidget {
     this.history,
     this.branches,
     this.assistant,
+    this.emailActivationEnabled = false,
     this.onLanguageChanged,
   });
 
@@ -88,6 +89,7 @@ class CustomerWorkspace extends StatefulWidget {
   final AccountHistoryApi? history;
   final BranchesApi? branches;
   final AssistantApi? assistant;
+  final bool emailActivationEnabled;
   final ValueChanged<NeneLanguage>? onLanguageChanged;
 
   @override
@@ -99,6 +101,7 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
   _Page _page = _Page.home;
   String? _customerId;
   String? _notice;
+  bool _createWithEmailActivation = false;
   BankAccount? _historyAccount;
   BankAccount? _confirmationAccount;
   bool _sendDemoMoney = false;
@@ -154,6 +157,9 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
     setState(() {
       // Sub-pages return to the tab they were opened from.
       if (_tabPages.contains(page)) _tabOrigin = page;
+      if (page == _Page.create && _page != page) {
+        _createWithEmailActivation = widget.emailActivationEnabled;
+      }
       _page = page;
       _notice = notice;
     });
@@ -399,12 +405,15 @@ class _CustomerWorkspaceState extends State<CustomerWorkspace> {
               ),
               _Page.create => CreateCustomerForm(
                 flow: _flow,
+                useEmailActivation: _createWithEmailActivation,
                 onCreated: (customer) {
                   _customerId = customer.id;
                   _go(
                     _Page.detail,
                     notice: context.tr(
-                      'Customer created. Share their sign-in details privately.',
+                      _createWithEmailActivation
+                          ? 'Customer created. Ask them to choose Activate account on the sign-in screen.'
+                          : 'Customer created. Share their sign-in details privately.',
                     ),
                   );
                 },
@@ -1544,9 +1553,11 @@ class CreateCustomerForm extends StatefulWidget {
     super.key,
     required this.flow,
     required this.onCreated,
+    this.useEmailActivation = false,
   });
   final CustomerFlowController flow;
   final ValueChanged<CustomerDetail> onCreated;
+  final bool useEmailActivation;
 
   @override
   State<CreateCustomerForm> createState() => _CreateCustomerFormState();
@@ -1571,7 +1582,7 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
         displayName: _name.text.trim(),
         phone: _nullable(_phone.text),
         address: _nullable(_address.text),
-        initialPassword: _password.text,
+        initialPassword: widget.useEmailActivation ? null : _password.text,
       );
     });
   }
@@ -1655,11 +1666,13 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
                   context.tr('Address'),
                   _nullable(_address.text) ?? context.tr('Not provided'),
                 ),
-                const Divider(),
-                _SummaryRow(
-                  context.tr('Initial password'),
-                  context.tr('Set · hidden'),
-                ),
+                if (!widget.useEmailActivation) ...[
+                  const Divider(),
+                  _SummaryRow(
+                    context.tr('Initial password'),
+                    context.tr('Set · hidden'),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1667,7 +1680,9 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
           _Note(
             Icons.privacy_tip_outlined,
             context.tr(
-              'Use test details. Share the sign-in privately, as Nene sends no invitation.',
+              widget.useEmailActivation
+                  ? 'The customer will request an activation code from the Nene sign-in screen.'
+                  : 'Use test details. Share the sign-in privately, as Nene sends no invitation.',
             ),
           ),
           if (widget.flow.creationError != null) ...[
@@ -1747,54 +1762,56 @@ class _CreateCustomerFormState extends State<CreateCustomerForm> {
                   title: context.tr('Contact'),
                   children: [_ContactFields(phone: _phone, address: _address)],
                 ),
-                const SizedBox(height: 16),
-                _FormCard(
-                  title: context.tr('Sign-in'),
-                  children: [
-                    TextFormField(
-                      controller: _password,
-                      obscureText: _hidePassword,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      keyboardType: TextInputType.visiblePassword,
-                      textInputAction: TextInputAction.done,
-                      maxLength: 128,
-                      decoration: InputDecoration(
-                        labelText: context.tr('Initial password'),
-                        helperText: context.tr('Use 12–128 characters.'),
-                        prefixIcon: const Icon(Icons.lock_outline_rounded),
-                        suffixIcon: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            NeneClearTextButton(controller: _password),
-                            IconButton(
-                              tooltip: _hidePassword
-                                  ? context.tr('Show password')
-                                  : context.tr('Hide password'),
-                              onPressed: () => setState(
-                                () => _hidePassword = !_hidePassword,
+                if (!widget.useEmailActivation) ...[
+                  const SizedBox(height: 16),
+                  _FormCard(
+                    title: context.tr('Sign-in'),
+                    children: [
+                      TextFormField(
+                        controller: _password,
+                        obscureText: _hidePassword,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        keyboardType: TextInputType.visiblePassword,
+                        textInputAction: TextInputAction.done,
+                        maxLength: 128,
+                        decoration: InputDecoration(
+                          labelText: context.tr('Initial password'),
+                          helperText: context.tr('Use 12–128 characters.'),
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              NeneClearTextButton(controller: _password),
+                              IconButton(
+                                tooltip: _hidePassword
+                                    ? context.tr('Show password')
+                                    : context.tr('Hide password'),
+                                onPressed: () => setState(
+                                  () => _hidePassword = !_hidePassword,
+                                ),
+                                icon: Icon(
+                                  _hidePassword
+                                      ? Icons.visibility
+                                      : Icons.visibility_off,
+                                ),
                               ),
-                              icon: Icon(
-                                _hidePassword
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
+                        validator: (value) =>
+                            value != null &&
+                                value.length >= 12 &&
+                                value.length <= 128 &&
+                                !_hasControl(value)
+                            ? null
+                            : context.tr(
+                                'Enter 12–128 characters without control characters.',
+                              ),
                       ),
-                      validator: (value) =>
-                          value != null &&
-                              value.length >= 12 &&
-                              value.length <= 128 &&
-                              !_hasControl(value)
-                          ? null
-                          : context.tr(
-                              'Enter 12–128 characters without control characters.',
-                            ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: _prepareReview,
@@ -2293,7 +2310,6 @@ class AccountCard extends StatelessWidget {
                 child: mortgage
                     ? _MortgageRepayment(
                         account,
-                        key: ValueKey(account.id),
                         labelStyle: muted,
                         amountStyle: amount,
                       )
@@ -2311,23 +2327,6 @@ class AccountCard extends StatelessWidget {
                       ),
               ),
             ),
-            if (mortgage) ...[
-              const SizedBox(height: 12),
-              if (account.nextDueOn != null)
-                Text(
-                  context.tr('Next due: {date}', {'date': account.nextDueOn!}),
-                ),
-              if (account.principalRemainingMinor != null)
-                Text(
-                  context.tr('Principal remaining: {amount}', {
-                    'amount': account.amountLabel(
-                      account.principalRemainingMinor!,
-                    ),
-                  }),
-                  style: muted,
-                ),
-              Text(context.tr('Repayments are view only.'), style: muted),
-            ],
             if (account.type == 'saving') ...[
               const SizedBox(height: 12),
               const Divider(),
@@ -2394,13 +2393,9 @@ class AccountCard extends StatelessWidget {
   }
 }
 
-/// Switches between the stored monthly amount and the backend-derived two-week
-/// equivalent (same yearly total over 26 payments). The toggle is hidden when
-/// the response has no two-week amount, e.g. from an older API.
-class _MortgageRepayment extends StatefulWidget {
+class _MortgageRepayment extends StatelessWidget {
   const _MortgageRepayment(
     this.account, {
-    super.key,
     required this.labelStyle,
     required this.amountStyle,
   });
@@ -2408,88 +2403,36 @@ class _MortgageRepayment extends StatefulWidget {
   final TextStyle labelStyle, amountStyle;
 
   @override
-  State<_MortgageRepayment> createState() => _MortgageRepaymentState();
-}
-
-class _MortgageRepaymentState extends State<_MortgageRepayment> {
-  static const _twoWeekOption = 'Every 2 weeks';
-  var _twoWeeks = false;
-
-  @override
   Widget build(BuildContext context) {
-    final account = widget.account;
-    final monthly = account.monthlyDueMinor;
-    final twoWeek = monthly == null ? null : account.biweeklyDueMinor;
-    final showTwoWeeks = _twoWeeks && twoWeek != null;
+    final biweekly = account.paymentInterval == 'biweekly';
+    final due = biweekly ? account.biweeklyDueMinor : account.monthlyDueMinor;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (twoWeek != null) ...[
-          LayoutBuilder(
-            builder: (context, constraints) =>
-                _toggle(context, constraints.maxWidth),
-          ),
-          const SizedBox(height: 12),
-        ],
+        Text(context.tr('Next payment day'), style: labelStyle),
+        const SizedBox(height: 2),
+        Text(
+          account.nextDueOn ?? context.tr('Payment date unavailable'),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontFeatures: neneTabularFigures),
+        ),
+        const SizedBox(height: 12),
         Text(
           context.tr(
-            showTwoWeeks ? 'Repayment every 2 weeks' : 'Monthly repayment',
+            biweekly ? 'Repayment every 2 weeks' : 'Monthly repayment',
           ),
-          style: widget.labelStyle,
+          style: labelStyle,
         ),
         const SizedBox(height: 2),
         Text(
-          monthly == null
+          due == null
               ? context.tr('Repayment schedule unavailable')
-              : account.amountLabel(showTwoWeeks ? twoWeek : monthly),
-          style: widget.amountStyle,
+              : account.amountLabel(due),
+          style: amountStyle,
         ),
-        if (showTwoWeeks) ...[
-          const SizedBox(height: 4),
-          Text(
-            context.tr('Same yearly total over 26 payments, rounded up.'),
-            style: widget.labelStyle,
-          ),
-        ],
       ],
     );
-  }
-
-  Widget _toggle(BuildContext context, double width) {
-    // Stack the segments when large text would not fit them side by side.
-    final label = TextPainter(
-      text: TextSpan(
-        text: context.tr(_twoWeekOption),
-        style: Theme.of(context).textTheme.labelLarge,
-      ),
-      textScaler: MediaQuery.textScalerOf(context),
-      textDirection: Directionality.of(context),
-      maxLines: 1,
-    )..layout();
-    final sideBySide = 2 * (label.width + 32) <= width;
-    label.dispose();
-    final toggle = SegmentedButton<bool>(
-      direction: sideBySide ? Axis.horizontal : Axis.vertical,
-      showSelectedIcon: false,
-      style: SegmentedButton.styleFrom(
-        foregroundColor: NeneColors.muted,
-        selectedForegroundColor: NeneColors.brandDeep,
-        selectedBackgroundColor: NeneColors.brandTint,
-        side: const BorderSide(color: NeneColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      segments: [
-        ButtonSegment(value: false, label: Text(context.tr('Monthly'))),
-        ButtonSegment(value: true, label: Text(context.tr(_twoWeekOption))),
-      ],
-      selected: {_twoWeeks},
-      onSelectionChanged: (selection) =>
-          setState(() => _twoWeeks = selection.single),
-    );
-    // Stacked segments use the full card width so labels keep clear margins.
-    return sideBySide
-        ? toggle
-        : SizedBox(width: double.infinity, child: toggle);
   }
 }
 

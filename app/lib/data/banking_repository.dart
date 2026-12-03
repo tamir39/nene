@@ -14,6 +14,7 @@ class BankAccount {
     this.principalRemainingMinor,
     this.monthlyDueMinor,
     this.biweeklyDueMinor,
+    this.paymentInterval,
     this.nextDueOn,
   });
 
@@ -41,6 +42,7 @@ class BankAccount {
       monthlyDueMinor: _amount(json['monthlyDueMinor']),
       // Backend-derived two-week equivalent; older responses omit it.
       biweeklyDueMinor: _amount(json['biweeklyDueMinor']),
+      paymentInterval: _paymentInterval(json['paymentInterval']),
       nextDueOn: optionalText(json, 'nextDueOn'),
     );
   }
@@ -57,6 +59,7 @@ class BankAccount {
       principalRemainingMinor,
       monthlyDueMinor,
       biweeklyDueMinor,
+      paymentInterval,
       nextDueOn;
   static int? _rate(Object? value) {
     if (value == null) return null;
@@ -70,6 +73,14 @@ class BankAccount {
     if (value == null) return null;
     if (value is! String || !RegExp(r'^\d+$').hasMatch(value)) {
       throw const FormatException('Invalid amount.');
+    }
+    return value;
+  }
+
+  static String? _paymentInterval(Object? value) {
+    if (value == null) return null;
+    if (value is! String || (value != 'monthly' && value != 'biweekly')) {
+      throw const FormatException('Invalid payment interval.');
     }
     return value;
   }
@@ -159,21 +170,21 @@ class CustomerDraft {
     required this.displayName,
     required this.phone,
     required this.address,
-    required this.initialPassword,
+    this.initialPassword,
   });
 
   final String email;
   final String displayName;
   final String? phone;
   final String? address;
-  final String initialPassword;
+  final String? initialPassword;
 
   Map<String, Object?> toJson() => {
     'email': email,
     'displayName': displayName,
     'phone': phone,
     'address': address,
-    'initialPassword': initialPassword,
+    if (initialPassword != null) 'initialPassword': initialPassword,
   };
 }
 

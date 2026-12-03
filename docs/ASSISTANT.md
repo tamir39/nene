@@ -49,7 +49,7 @@ Added 25 November 2026 so BR-14's chatbot can answer phrasing the rules do not c
 - the below-5,000,000 VND limit and why it exists;
 - 12-digit account numbers and fictional other banks;
 - simulated cash, and VNPay sandbox demo services;
-- officer-set savings rates, monthly and two-week mortgage views, and fictional offices near TDTU;
+- officer-set savings rates, the next mortgage payment day and amount for its saved interval, and fictional offices near TDTU;
 - who can edit which profile fields.
 
 The model is told to use only these facts and to say it does not know otherwise. The facts are static product information written in [assistant-model.service.ts](../backend/src/assistant/assistant-model.service.ts); they contain no customer data. Keep them in step with the product when behaviour changes.

@@ -8,6 +8,9 @@ export interface Environment {
   supabaseUrl: string;
   supabasePublishableKey: string;
   supabaseSecretKey?: string;
+  accountAccessMail?:
+    | { provider: 'resend'; apiKey: string; from: string }
+    | { provider: 'mailpit'; origin: string };
   localTransfersEnabled?: boolean;
   localCashEnabled?: boolean;
   localInterbankEnabled?: boolean;
@@ -138,6 +141,45 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     nodeEnv !== 'production' &&
     isLoopback(supabaseUrl.hostname) &&
     isLoopback(databaseUrl.hostname);
+  const accessEnabled = env.ACCOUNT_ACCESS_ENABLED?.trim();
+  if (accessEnabled && !['true', 'false'].includes(accessEnabled))
+    throw new Error('ACCOUNT_ACCESS_ENABLED must be true or false when set.');
+  let accountAccessMail: Environment['accountAccessMail'];
+  if (accessEnabled === 'true') {
+    required(env, 'SUPABASE_SECRET_KEY');
+    if (localServices) {
+      const mailpit = parseUrl(
+        required(env, 'LOCAL_MAILPIT_URL'),
+        'LOCAL_MAILPIT_URL',
+      );
+      if (
+        mailpit.protocol !== 'http:' ||
+        !isLoopback(mailpit.hostname) ||
+        mailpit.username ||
+        mailpit.password ||
+        mailpit.pathname !== '/' ||
+        mailpit.search ||
+        mailpit.hash
+      )
+        throw new Error('LOCAL_MAILPIT_URL must be a loopback HTTP origin.');
+      accountAccessMail = { provider: 'mailpit', origin: mailpit.origin };
+    } else if (hostedSandbox) {
+      const apiKey = required(env, 'RESEND_API_KEY');
+      const from = required(env, 'RESEND_FROM');
+      if (!/^[\x21-\x7e]{12,512}$/.test(apiKey))
+        throw new Error('RESEND_API_KEY must be a valid API key.');
+      if (
+        from.length > 254 ||
+        !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(from)
+      )
+        throw new Error('RESEND_FROM must be a single sender email address.');
+      accountAccessMail = { provider: 'resend', apiKey, from };
+    } else {
+      throw new Error(
+        'Account access email requires non-production loopback Auth and database, or DEMO_DEPLOYMENT=hosted-sandbox.',
+      );
+    }
+  }
   if (
     env.LOCAL_TRANSFERS_ENABLED &&
     !['true', 'false'].includes(env.LOCAL_TRANSFERS_ENABLED)
@@ -270,6 +312,7 @@ export function readEnvironment(env: NodeJS.ProcessEnv): Environment {
     ...(hostedSandbox ? { demoDeployment: 'hosted-sandbox' as const } : {}),
     ...(vnpaySandbox ? { vnpaySandbox } : {}),
     ...(assistantAi ? { assistantAi } : {}),
+    ...(accountAccessMail ? { accountAccessMail } : {}),
     faceMatchThreshold: Number(thresholdText),
     recoveryCodesEnabled,
     supabaseUrl: supabaseUrl.toString().replace(/\/$/, ''),

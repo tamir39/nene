@@ -14,6 +14,54 @@ const localEnvironment = {
 };
 
 void describe('environment boundaries', () => {
+  void it('keeps credentials staged until email access is explicitly enabled in a supported environment', () => {
+    const hosted = {
+      ...localEnvironment,
+      NODE_ENV: 'production',
+      DEMO_DEPLOYMENT: 'hosted-sandbox',
+      SUPABASE_URL: 'https://project-ref.supabase.co',
+      SUPABASE_SECRET_KEY: 'test-secret',
+      DATABASE_URL:
+        'postgresql://nene_api.project-ref:example@pooler.example/postgres',
+      DATABASE_SSL_MODE: 'verify-full',
+      RESEND_API_KEY: 'synthetic-resend-key',
+      RESEND_FROM: 'demo@example.com',
+    };
+    assert.equal(readEnvironment(hosted).accountAccessMail, undefined);
+    const enabled = { ...hosted, ACCOUNT_ACCESS_ENABLED: 'true' };
+    assert.deepEqual(readEnvironment(enabled).accountAccessMail, {
+      provider: 'resend',
+      apiKey: hosted.RESEND_API_KEY,
+      from: hosted.RESEND_FROM,
+    });
+    for (const override of [
+      { SUPABASE_SECRET_KEY: '' },
+      { RESEND_API_KEY: '' },
+      { RESEND_FROM: 'one@example.com,two@example.com' },
+      { DEMO_DEPLOYMENT: '' },
+    ])
+      assert.throws(() => readEnvironment({ ...enabled, ...override }));
+
+    const local = {
+      ...localEnvironment,
+      ACCOUNT_ACCESS_ENABLED: 'true',
+      SUPABASE_SECRET_KEY: 'test-secret',
+      LOCAL_MAILPIT_URL: 'http://127.0.0.1:45324',
+    };
+    assert.deepEqual(readEnvironment(local).accountAccessMail, {
+      provider: 'mailpit',
+      origin: local.LOCAL_MAILPIT_URL,
+    });
+    for (const url of [
+      'http://192.168.0.1:45324',
+      'http://127.0.0.1:45324/inbox',
+      'https://localhost:45324',
+    ])
+      assert.throws(
+        () => readEnvironment({ ...local, LOCAL_MAILPIT_URL: url }),
+        /LOCAL_MAILPIT_URL/,
+      );
+  });
   void it('defaults the face-match threshold to 0.40 and accepts only a bounded decimal', () => {
     assert.equal(readEnvironment(localEnvironment).faceMatchThreshold, 0.4);
     assert.equal(

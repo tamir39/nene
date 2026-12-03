@@ -13,7 +13,8 @@ The student project team that published Nene on Google Play. For questions or re
 
 | Data | When | Why |
 | --- | --- | --- |
-| Email address and password | A bank officer creates your sign-in | To sign you in. Passwords are handled by our authentication provider and are never visible to the team. |
+| Email address and password | A bank officer creates your sign-in, or you set or reset your password | To sign you in. Nene passes your password to Supabase Auth and does not retain it in the banking database. |
+| Account activation or password reset code | Only when you request a code and email account access is enabled | To verify access to the registered inbox. The code expires after 10 minutes. Nene stores a one-way digest to verify it. |
 | Name, phone number and address | Entered by a bank officer or by you | To show and edit your demo bank profile |
 | Reference face photo | Only if you choose to upload one in **Identity reference** | So a bank officer can review it before money features unlock in the demo, and so large transfers can be compared with it (next row). |
 | Selfie for a large transfer | Only for a transfer over 10,000,000 VND, or one that takes the day's transfers over 20,000,000 VND | A selfie taken for a large transfer is compared with your reference photo on our server and then discarded. Nene keeps only the result (match or no match), the similarity and anti-spoof scores, the time and which transfer review it belongs to, plus whether your phone reported a blink and a head turn. Nene never stores the selfie or any face template. This check is a demo safeguard, not certified biometrics or electronic identity verification (eKYC). |
@@ -30,6 +31,7 @@ Nene has **no advertising, no analytics and no tracking**, and never sells or sh
 | --- | --- | --- |
 | Supabase (Singapore region) | Database, sign-in and private file storage | Profile, demo banking data, authenticator setup, reference photos |
 | Render (Oregon and Singapore regions) | Runs the Nene server, including the face comparison for large transfers | All app requests while they are processed, including a large-transfer selfie, which is held in memory only for the comparison |
+| Resend | Delivers activation and password reset emails when email account access is enabled | Recipient email address and the message containing the one-time code |
 | VNPay sandbox | Test payment page for demo bills, top-ups and tickets | Order number and amount. Card details are entered on VNPay's page, never in Nene. |
 | FOSSGIS Valhalla routing service | Walking routes on the Offices map | The start point and the selected office's location |
 | OpenStreetMap tile servers | Map images on the Offices map | Your device's IP address and the map area being viewed |

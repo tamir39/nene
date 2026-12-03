@@ -58,6 +58,15 @@ try {
         "insert into bank.mortgage_schedule values($1,5000000,500000,'2026-12-01')",
         [accountIds[2]],
       );
+      await admin.query(
+        readFileSync(
+          new URL(
+            "../infrastructure/supabase/migrations/20261203000400_mortgage_payment_intervals.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
       const url = new URL(f.databaseUrl);
       url.username = "nene_api";
       url.password = password;
@@ -84,10 +93,10 @@ try {
         result.accounts.find((a) => a.type === "saving").monthlyProfitMinor,
         "50000",
       );
-      assert.equal(
-        result.accounts.find((a) => a.type === "mortgage").monthlyDueMinor,
-        "500000",
-      );
+      const legacyMortgage = result.accounts.find((a) => a.type === "mortgage");
+      assert.equal(legacyMortgage.monthlyDueMinor, "500000");
+      assert.equal(legacyMortgage.nextDueOn, "2026-12-01");
+      assert.equal(legacyMortgage.paymentInterval, null);
       assert.equal((await accounts.ownAccounts(other)).accounts.length, 0);
       stage = "concurrent policy edits";
       const settled = await Promise.allSettled([

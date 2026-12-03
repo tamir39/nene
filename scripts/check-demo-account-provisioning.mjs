@@ -6,6 +6,7 @@ import { withIsolatedAuthFixture } from "./lib/isolated-auth-fixture.mjs";
 import { DatabaseService } from "../backend/dist/database/database.service.js";
 import { CustomersService } from "../backend/dist/customers/customers.service.js";
 import { DemoAccountController } from "../backend/dist/accounts/demo-account.controller.js";
+import { firstMortgageDueOn } from "../backend/dist/accounts/account-information.js";
 const require = createRequire(
   new URL("../backend/package.json", import.meta.url),
 );
@@ -31,6 +32,7 @@ try {
         "20261020000100_customer_accounts.sql",
         "20261103000200_account_information.sql",
         "20261103000300_demo_account_provisioning.sql",
+        "20261203000400_mortgage_payment_intervals.sql",
       ])
         await admin.query(
           readFileSync(
@@ -79,6 +81,13 @@ try {
         termMonths: 3,
         firstDueOn: "2026-12-01",
       };
+      const intervalMortgage = {
+        ...saving,
+        type: "mortgage",
+        principalMinor: "1000000",
+        termMonths: 3,
+        paymentInterval: "biweekly",
+      };
       stage = "saving and replay";
       const key = randomUUID(),
         first = await controller.create(req, customer.id, key, saving);
@@ -102,15 +111,32 @@ try {
         (e) => e.getStatus() === 409,
       );
       stage = "concurrent mortgage";
-      const settled = await Promise.allSettled([
-        controller.create(req, customer.id, randomUUID(), mortgage),
-        controller.create(req, customer.id, randomUUID(), mortgage),
-      ]);
+      const mortgageKeys = [randomUUID(), randomUUID()];
+      const settled = await Promise.allSettled(
+        mortgageKeys.map((id) =>
+          controller.create(req, customer.id, id, mortgage),
+        ),
+      );
       assert.equal(settled.filter((x) => x.status === "fulfilled").length, 1);
       assert.equal(
         settled.find((x) => x.status === "rejected").reason.getStatus(),
         409,
       );
+      const winner = settled.findIndex((x) => x.status === "fulfilled");
+      assert.deepEqual(
+        await controller.create(
+          req,
+          customer.id,
+          mortgageKeys[winner],
+          mortgage,
+        ),
+        settled[winner].value,
+      );
+      const storedLegacy = await admin.query(
+        "select payload from bank.demo_account_requests where officer_id=$1 and request_id=$2",
+        [officer.id, mortgageKeys[winner]],
+      );
+      assert.deepEqual(storedLegacy.rows[0].payload, mortgage);
       stage = "same-key concurrency";
       const same = randomUUID();
       const pair = await Promise.all([
@@ -150,6 +176,7 @@ try {
       assert.equal(loan.monthlyDueMinor, "333333");
       assert.equal(loan.principalRemainingMinor, "1000000");
       assert.equal(loan.nextDueOn, "2026-12-01");
+      assert.equal(loan.paymentInterval, "monthly");
       assert.equal((await service.ownAccounts(other)).accounts.length, 1);
       assert.equal(
         (await service.detail(officer, customer.id)).accounts.length,
@@ -161,7 +188,7 @@ try {
       );
       const rollbackKey = randomUUID();
       await assert.rejects(
-        controller.create(req, other.id, rollbackKey, mortgage),
+        controller.create(req, other.id, rollbackKey, intervalMortgage),
       );
       assert.equal(
         (
@@ -183,7 +210,37 @@ try {
       await admin.query(
         "drop trigger fixture_failure on bank.demo_account_requests;drop function bank.reject_fixture_request()",
       );
-      await controller.create(req, other.id, rollbackKey, mortgage);
+      const before = new Date();
+      const intervalReply = await controller.create(
+        req,
+        other.id,
+        rollbackKey,
+        intervalMortgage,
+      );
+      const after = new Date();
+      const selectedLoan = (await service.ownAccounts(other)).accounts.find(
+        (x) => x.type === "mortgage",
+      );
+      assert.equal(selectedLoan.paymentInterval, "biweekly");
+      assert.equal(selectedLoan.biweeklyDueMinor, "153846");
+      assert.ok(
+        [before, after].some(
+          (timestamp) =>
+            firstMortgageDueOn(timestamp, "biweekly") ===
+            selectedLoan.nextDueOn,
+        ),
+      );
+      assert.deepEqual(
+        await controller.create(req, other.id, rollbackKey, intervalMortgage),
+        intervalReply,
+      );
+      await assert.rejects(
+        controller.create(req, other.id, rollbackKey, {
+          ...intervalMortgage,
+          paymentInterval: "monthly",
+        }),
+        (e) => e.getStatus() === 409,
+      );
       stage = "least privilege";
       await assert.rejects(
         db.query("update bank.banking_accounts set balance_minor=1", []),
@@ -240,6 +297,8 @@ try {
             "officer detail",
             "zero saving estimate",
             "integer mortgage rounding",
+            "legacy mortgage date and payload replay",
+            "stored interval, due date and changed interval conflict",
             "transaction rollback and retry",
             "balance writes denied",
             "schedule updates denied",

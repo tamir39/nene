@@ -1,3 +1,5 @@
+import type { MortgagePaymentInterval } from '../accounts/account-information.js';
+
 export interface Account {
   id: string;
   accountNumber: string;
@@ -12,6 +14,7 @@ export interface Account {
   principalRemainingMinor?: string | null;
   monthlyDueMinor?: string | null;
   biweeklyDueMinor?: string | null;
+  paymentInterval?: MortgagePaymentInterval | null;
   nextDueOn?: string | null;
 }
 
@@ -35,7 +38,7 @@ export interface ContactInput {
 export interface CreateCustomerInput extends ContactInput {
   email: string;
   displayName: string;
-  initialPassword: string;
+  initialPassword?: string;
 }
 
 export interface EditCustomerInput extends ContactInput {

@@ -1,3 +1,4 @@
+import 'data/account_activation_repository.dart';
 import 'data/assistant_api.dart';
 import 'data/branches_api.dart';
 import 'data/savings_policy_api.dart';
@@ -16,6 +17,7 @@ import 'data/identity_repository.dart';
 import 'data/reference_photo_source.dart';
 import 'l10n/nene_language.dart';
 import 'session_controller.dart';
+import 'ui/account_activation_screen.dart';
 import 'ui/customer_workspace.dart';
 import 'ui/language_dialog.dart';
 import 'ui/nene_brand.dart';
@@ -36,6 +38,7 @@ class NeneApp extends StatefulWidget {
     this.history,
     this.branches,
     this.assistant,
+    this.accountAccess,
     this.languagePreference,
     this.onDispose,
   }) : assert((controller == null) == (banking == null));
@@ -51,6 +54,7 @@ class NeneApp extends StatefulWidget {
   final AccountHistoryApi? history;
   final BranchesApi? branches;
   final AssistantApi? assistant;
+  final AccountAccessRepository? accountAccess;
   final NeneLanguagePreference? languagePreference;
   final VoidCallback? onDispose;
 
@@ -60,13 +64,42 @@ class NeneApp extends StatefulWidget {
 
 class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
   NeneLanguage? _language;
+  bool _accountAccessEnabled = false;
+  int _accountAccessCheck = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_restoreLanguage());
+    unawaited(_checkAccountAccess());
     unawaited(widget.controller?.loadProfile());
+  }
+
+  @override
+  void didUpdateWidget(NeneApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.accountAccess != widget.accountAccess) {
+      _accountAccessEnabled = false;
+      unawaited(_checkAccountAccess());
+    }
+  }
+
+  Future<void> _checkAccountAccess() async {
+    final check = ++_accountAccessCheck;
+    final repository = widget.accountAccess;
+    if (repository == null) return;
+    bool enabled;
+    try {
+      enabled = await repository.isEnabled();
+    } catch (_) {
+      enabled = false;
+    }
+    if (mounted &&
+        check == _accountAccessCheck &&
+        _accountAccessEnabled != enabled) {
+      setState(() => _accountAccessEnabled = enabled);
+    }
   }
 
   Future<void> _restoreLanguage() async {
@@ -84,6 +117,7 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      unawaited(_checkAccountAccess());
       unawaited(widget.controller?.resume());
     } else {
       widget.controller?.pause();
@@ -101,6 +135,7 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
+    final accountAccess = _accountAccessEnabled ? widget.accountAccess : null;
     return MaterialApp(
       title: 'Nene',
       debugShowCheckedModeBanner: false,
@@ -118,12 +153,14 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
                 SessionStatus.signedOut => SignInScreen(
                   controller: controller,
                   onLanguageChanged: _setLanguage,
+                  accountAccess: accountAccess,
                 ),
                 SessionStatus.loading =>
                   controller.isSigningIn
                       ? SignInScreen(
                           controller: controller,
                           onLanguageChanged: _setLanguage,
+                          accountAccess: accountAccess,
                           isLoading: true,
                         )
                       : const _SessionLoading(),
@@ -140,6 +177,7 @@ class _NeneAppState extends State<NeneApp> with WidgetsBindingObserver {
                   history: widget.history,
                   branches: widget.branches,
                   assistant: widget.assistant,
+                  emailActivationEnabled: accountAccess != null,
                   onLanguageChanged: _setLanguage,
                 ),
                 SessionStatus.unavailable => _ProfileUnavailable(
@@ -228,10 +266,12 @@ class SignInScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.onLanguageChanged,
+    this.accountAccess,
     this.isLoading = false,
   });
   final SessionController controller;
   final ValueChanged<NeneLanguage>? onLanguageChanged;
+  final AccountAccessRepository? accountAccess;
   final bool isLoading;
 
   @override
@@ -245,9 +285,25 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _hidePassword = true;
 
   void _submit() {
-    if (!_form.currentState!.validate()) return;
+    if (widget.isLoading || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     unawaited(widget.controller.signIn(_email.text, _password.text));
+  }
+
+  void _openAccountAccess(AccountAccessPurpose purpose) {
+    final repository = widget.accountAccess;
+    if (repository == null || widget.isLoading) return;
+    FocusScope.of(context).unfocus();
+    final email = _email.text.trim();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AccountActivationScreen(
+          repository: repository,
+          purpose: purpose,
+          initialEmail: email,
+        ),
+      ),
+    );
   }
 
   @override
@@ -373,6 +429,30 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                   const SizedBox(height: 26),
                   form,
+                  if (widget.accountAccess != null) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: widget.isLoading
+                              ? null
+                              : () => _openAccountAccess(
+                                  AccountAccessPurpose.reset,
+                                ),
+                          child: Text(context.tr('Forgot password?')),
+                        ),
+                        TextButton(
+                          onPressed: widget.isLoading
+                              ? null
+                              : () => _openAccountAccess(
+                                  AccountAccessPurpose.activate,
+                                ),
+                          child: Text(context.tr('Activate account')),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 26),
                   const Divider(),
                   const SizedBox(height: 16),
