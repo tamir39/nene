@@ -5,14 +5,15 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Reserved example domains model ordinary email suffixes without using real identities.
 insert into auth.users (id, email) values
- ('f1000000-0000-4000-8000-000000000001', 'face-sender@example.invalid'),
- ('f1000000-0000-4000-8000-000000000002', 'face-recipient@example.invalid'),
+ ('f1000000-0000-4000-8000-000000000001', 'face-sender@example.com'),
+ ('f1000000-0000-4000-8000-000000000002', 'face-recipient@example.org'),
  ('f1000000-0000-4000-8000-000000000003', 'face-officer@example.invalid'),
  ('f1000000-0000-4000-8000-000000000004', 'face-other@example.invalid');
 insert into bank.user_profiles (id, display_name, role, email) values
- ('f1000000-0000-4000-8000-000000000001', 'Face sender', 'customer', 'face-sender@example.invalid'),
- ('f1000000-0000-4000-8000-000000000002', 'Face recipient', 'customer', 'face-recipient@example.invalid'),
+ ('f1000000-0000-4000-8000-000000000001', 'Face sender', 'customer', 'face-sender@example.com'),
+ ('f1000000-0000-4000-8000-000000000002', 'Face recipient', 'customer', 'face-recipient@example.org'),
  ('f1000000-0000-4000-8000-000000000003', 'Face officer', 'officer', 'face-officer@example.invalid'),
  ('f1000000-0000-4000-8000-000000000004', 'Face other', 'customer', 'face-other@example.invalid');
 insert into bank.banking_accounts (id, owner_id, type, currency, balance_minor, is_demo) values
@@ -66,7 +67,8 @@ select ok(has_function_privilege('nene_api', 'bank.post_local_transfer(uuid,uuid
   and has_function_privilege('nene_api', 'bank.transfer_face_check_required(uuid,bigint)', 'EXECUTE'),
   'The API can call the rule and the posting functions');
 select ok((select bool_and(not has_function_privilege(r, 'bank.transfer_face_check_required(uuid,bigint)', 'EXECUTE')
-  and not has_function_privilege(r, 'bank.post_local_transfer(uuid,uuid,uuid,text,uuid,uuid,bigint,uuid,integer,integer,uuid,uuid)', 'EXECUTE'))
+  and not has_function_privilege(r, 'bank.post_local_transfer(uuid,uuid,uuid,text,uuid,uuid,bigint,uuid,integer,integer,uuid,uuid)', 'EXECUTE')
+  and not has_function_privilege(r, 'bank.post_local_interbank(uuid,uuid,uuid,text,uuid,uuid,text,text,text,text,bigint,uuid,integer,integer,uuid,uuid)', 'EXECUTE'))
   from unnest(array['anon', 'authenticated', 'service_role']) r), 'Client roles cannot call the rule or posting');
 
 -- Amount bands with no posted transfers today
@@ -131,9 +133,11 @@ select lives_ok($$select bank.post_local_transfer('f1900000-0000-4000-8000-00000
   'f1400000-0000-4000-8000-000000000001', 'digest-f1900000-0000-4000-8000-000000000001', 'f1100000-0000-4000-8000-000000000001',
   'f1100000-0000-4000-8000-000000000002', 12000000, 'f1200000-0000-4000-8000-000000000001', 1, 1,
   'f1300000-0000-4000-8000-000000000001', 'f1700000-0000-4000-8000-000000000001')$$,
-  'A matched, unused check bound to the same review posts the transfer');
+  'A matched, unused check posts a same-bank transfer between demo customers with ordinary email domains');
 select is((select balance_minor from bank.banking_accounts where id = 'f1100000-0000-4000-8000-000000000001'), 88000000::bigint,
   'The sender is debited once');
+select is((select balance_minor from bank.banking_accounts where id = 'f1100000-0000-4000-8000-000000000002'), 12000000::bigint,
+  'The eligible recipient with an ordinary email domain is credited');
 select ok((select used_at is not null from bank.face_checks where id = 'f1700000-0000-4000-8000-000000000001'),
   'Posting marks the face check used in the same transaction');
 select is((select state from bank.transaction_confirmations where id = 'f1900000-0000-4000-8000-000000000001'), 'posted',
@@ -188,7 +192,7 @@ select lives_ok($$select bank.post_local_interbank('f1900000-0000-4000-8000-0000
   'f1400000-0000-4000-8000-000000000001', 'digest-f1900000-0000-4000-8000-000000000004', 'f1100000-0000-4000-8000-000000000001',
   '99000000-0000-4000-8000-000000000001', 'DEMO_A', 'Demo Bank A', '990000000001', 'Demo recipient A', 1000,
   'f1200000-0000-4000-8000-000000000001', 1, 1, 'f1300000-0000-4000-8000-000000000001', 'f1700000-0000-4000-8000-000000000004')$$,
-  'A matched other-bank check posts the transfer');
+  'A matched Other bank check posts from a demo customer with an ordinary email domain to a fictional recipient');
 reset role;
 select is((select balance_minor from bank.banking_accounts where id = 'f1100000-0000-4000-8000-000000000001'), 79999000::bigint,
   'The sender balance reflects all three postings');

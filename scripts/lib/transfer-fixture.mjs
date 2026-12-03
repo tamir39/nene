@@ -64,8 +64,8 @@ export async function withTransfers(work) {
         assert.equal(response.status, 200);
         return response.json();
       };
-      async function customer() {
-        const email = `transfer-${randomUUID()}@example.invalid`,
+      async function customer(emailDomain = "example.invalid") {
+        const email = `transfer-${randomUUID()}@${emailDomain}`,
           password = randomBytes(24).toString("base64url");
         const user = await call(
           "/admin/users",

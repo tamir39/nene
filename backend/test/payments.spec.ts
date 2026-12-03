@@ -26,9 +26,13 @@ const config = {
 };
 const jwt = (id = customer, sid = session) =>
   `x.${Buffer.from(JSON.stringify({ sub: id, session_id: sid, aal: 'aal2' })).toString('base64url')}.x`;
-const request = (id = customer, sid = session) =>
+const request = (
+  id = customer,
+  sid = session,
+  email = 'customer@example.invalid',
+) =>
   ({
-    user: { id, role: 'customer' },
+    user: { id, role: 'customer', email },
     headers: { authorization: `Bearer ${jwt(id, sid)}` },
     socket: { remoteAddress: '127.0.0.1' },
   }) as unknown as AuthenticatedRequest;
@@ -45,6 +49,7 @@ function fixture() {
   let attempt: Data | undefined, payment: Data | undefined;
   let ready = true,
     eligible = true,
+    preparedChecking = true,
     reference = true,
     verifyCalls = 0,
     providerCalls = 0;
@@ -65,8 +70,18 @@ function fixture() {
           state: ready ? 'ready' : 'restricted',
         },
       ];
-    if (sql.startsWith('select id from bank.user_profiles'))
-      return eligible ? [{ id: customer }] : [];
+    if (sql.startsWith('select p.id from bank.user_profiles')) {
+      assert.deepEqual(values, [customer]);
+      assert.match(sql, /p\.role = 'customer' and p\.status = 'active'/);
+      assert.match(sql, /a\.owner_id = p\.id/);
+      assert.match(
+        sql,
+        /a\.type = 'checking' and a\.currency = 'VND' and a\.status = 'active' and a\.is_demo/,
+      );
+      assert.doesNotMatch(sql, /email/i);
+      assert.match(sql, /for share of p$/);
+      return eligible && preparedChecking ? [{ id: customer }] : [];
+    }
     if (sql.startsWith('select i.id'))
       return reference
         ? [{ id: challenge, version: 1, revision: 1, evidence_id: factor }]
@@ -242,6 +257,9 @@ function fixture() {
     denyProfile: () => {
       eligible = false;
     },
+    denyChecking: () => {
+      preparedChecking = false;
+    },
     denyReference: () => {
       reference = false;
     },
@@ -333,9 +351,10 @@ void test('disabled/production checkout and officers fail closed before financia
   await rejectStatus(f.service.recent(officer), 403);
   assert.deepEqual(f.writes, []);
 });
-void test('review requires accepted reference, synthetic profile and ready authenticator', async () => {
+void test('review requires accepted reference, active demo checking and ready authenticator', async () => {
   for (const [change, status] of [
     ['denyProfile', 403],
+    ['denyChecking', 403],
     ['denyReference', 400],
     ['restrict', 409],
   ] as const) {
@@ -346,6 +365,26 @@ void test('review requires accepted reference, synthetic profile and ready authe
       status,
     );
     assert.equal(f.payment, undefined);
+  }
+});
+void test('a staff email with demo checking can authorize bills, top-ups and movies', async () => {
+  for (const serviceId of ['electricity', 'phone', 'movie_matinee_v1']) {
+    const f = fixture();
+    const staff = request(customer, session, 'staff@example.com');
+    const review = await f.service.review(staff, { serviceId });
+    const result = await f.service.confirm(staff, {
+      reviewToken: review.reviewToken,
+      code: '123456',
+    });
+    assert.equal(result.order?.service.id, serviceId);
+    assert.equal(result.order?.state, 'awaiting_payment');
+    assert.equal(f.verifyCalls, 1);
+    assert.equal(
+      f.queries.filter((sql) =>
+        sql.startsWith('select p.id from bank.user_profiles'),
+      ).length,
+      3,
+    );
   }
 });
 void test('signed review rejects mutation, changed customer/session, extras and recovery codes', async () => {

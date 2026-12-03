@@ -230,7 +230,7 @@ void main() {
   test(
     'definite pre-provider rejection retains session while ambiguous failure clears it',
     () async {
-      for (final status in [409, 503]) {
+      for (final status in [401, 403, 409, 503]) {
         final api = await createApi(
           (req) async => req.url.path.endsWith('/review')
               ? json(review())
@@ -240,13 +240,61 @@ void main() {
         await expectLater(
           api.confirm(prepared, '123456'),
           throwsA(
-            status == 409
+            status == 403 || status == 409
                 ? isA<SessionMutationRejected>()
                 : isA<SessionCoordinationException>(),
           ),
         );
-        expect(api.security.owner.session == null, status == 503);
+        expect(
+          api.security.owner.session == null,
+          status == 401 || status == 503,
+        );
       }
+    },
+  );
+  test(
+    'unavailable or malformed payment reads retain a signed-in session',
+    () async {
+      final api = await createApi((req) async {
+        expect(req.headers['authorization'], 'Bearer test');
+        if (req.url.path.endsWith('/configuration')) return json({}, 503);
+        if (req.url.path.endsWith('/payments/')) {
+          return http.Response('invalid json', 200);
+        }
+        if (req.url.path.endsWith('/review')) return json({}, 403);
+        if (req.url.path.endsWith('/preview')) return json({});
+        throw http.ClientException('Transport unavailable');
+      });
+      for (final operation in [
+        api.configuration,
+        api.recent,
+        () => api.review('electricity'),
+        () => api.review('phone'),
+        () => api.preview('movie_matinee_v1'),
+        () => api.status('payment-request'),
+      ]) {
+        await expectLater(
+          operation(),
+          throwsA(
+            anyOf(
+              isA<SessionCoordinationException>(),
+              isA<SessionMutationRejected>(),
+            ),
+          ),
+        );
+        expect(api.security.owner.session?.pair.accessToken, 'test');
+      }
+    },
+  );
+  test(
+    'an explicit 401 from a payment read clears the expired session',
+    () async {
+      final api = await createApi((_) async => json({}, 401));
+      await expectLater(
+        api.recent(),
+        throwsA(isA<SessionCoordinationException>()),
+      );
+      expect(api.security.owner.session, isNull);
     },
   );
   test(
@@ -326,10 +374,35 @@ void main() {
     },
   );
   testWidgets(
+    'opening payments survives an unavailable catalog and can be refreshed',
+    (tester) async {
+      var configurationCalls = 0;
+      final api = await createApi((req) async {
+        if (req.url.path.endsWith('/configuration')) {
+          if (++configurationCalls == 1) return json({}, 503);
+          return json(configuration());
+        }
+        return json({'orders': <Map<String, dynamic>>[]});
+      });
+      await showScreen(tester, api);
+      expect(
+        find.textContaining('Payments could not be loaded.'),
+        findsOneWidget,
+      );
+      expect(api.security.owner.session?.pair.accessToken, 'test');
+      await tap(tester, 'Refresh services & payments');
+      expect(find.text('Review electricity bill'), findsOneWidget);
+      expect(find.text('Review phone top-up'), findsOneWidget);
+      expect(api.security.owner.session?.pair.accessToken, 'test');
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
     'explicit review, authenticator and launch remain separate; callback status is not fulfillment',
     (tester) async {
       final posts = <String>[];
       var opened = 0;
+      var statusChecks = 0;
       final api = await createApi((req) async {
         if (req.url.path.endsWith('/configuration')) {
           return json(configuration());
@@ -341,6 +414,7 @@ void main() {
         if (req.url.path.endsWith('/review')) return json(review());
         if (req.url.path.endsWith('/confirm')) return json(confirm());
         expect(req.headers['authorization'], 'Bearer new-access');
+        if (++statusChecks == 1) return json({}, 503);
         return json({
           'requestId': 'payment-request',
           'state': 'paid',
@@ -370,6 +444,9 @@ void main() {
       await tap(tester, 'Open VNPay');
       expect(opened, 1);
       expect(find.text('Test payment complete'), findsNothing);
+      await tap(tester, 'Check payment status');
+      expect(find.text('Waiting for payment'), findsOneWidget);
+      expect(api.security.owner.session?.pair.accessToken, 'new-access');
       await tap(tester, 'Check payment status');
       expect(find.text('Test payment complete'), findsOneWidget);
       expect(find.text('Check payment status'), findsNothing);

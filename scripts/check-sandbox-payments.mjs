@@ -42,7 +42,7 @@ try {
   await withTransfers(async (f) => {
     const env = { ...f.env, vnpaySandbox: config };
     const service = new PaymentsService(f.db, f.security, env);
-    const a = await f.customer();
+    const a = await f.customer("example.test");
     const b = await f.customer();
     const input = { serviceId: "electricity" };
     stage = "credential-free preview has no financial or security effects";

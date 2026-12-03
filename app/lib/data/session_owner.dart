@@ -61,6 +61,11 @@ class SessionCoordinationException implements Exception {
   const SessionCoordinationException();
 }
 
+/// An authoritative 401 for the credentials used by the current request.
+class SessionAuthenticationRequired extends SessionCoordinationException {
+  const SessionAuthenticationRequired();
+}
+
 /// Only for an explicit authoritative rejection that guarantees no rotation.
 class SessionMutationRejected implements Exception {
   const SessionMutationRejected();
@@ -138,6 +143,7 @@ class SessionOwner {
     int generation,
     Future<void> Function() work, {
     Duration? timeout,
+    bool retainSessionOnFailure = false,
   }) {
     final result = Completer<void>();
     _tail = _tail.then((_) async {
@@ -148,8 +154,13 @@ class SessionOwner {
         result.complete();
       } on SessionMutationRejected catch (error, stackTrace) {
         result.completeError(error, stackTrace);
-      } catch (_) {
-        if (!_disposed && generation == _generation) _clear();
+      } catch (error) {
+        if ((!retainSessionOnFailure ||
+                error is SessionAuthenticationRequired) &&
+            !_disposed &&
+            generation == _generation) {
+          _clear();
+        }
         result.completeError(const SessionCoordinationException());
       }
     });
@@ -229,7 +240,11 @@ class SessionOwner {
 
   /// Serialize non-rotating security requests with refresh, and discard late
   /// secrets/results after logout or a different sign-in.
-  Future<T> execute<T>(Future<T> Function(OwnedSession) perform) async {
+  Future<T> execute<T>(
+    Future<T> Function(OwnedSession) perform, {
+    // Only use this for endpoints that cannot rotate or replace credentials.
+    bool retainSessionOnFailure = false,
+  }) async {
     final origin = _session;
     if (_disposed || origin == null) throw const SessionCoordinationException();
     final generation = _generation;
@@ -237,7 +252,7 @@ class SessionOwner {
     await _enqueue(generation, () async {
       result = await perform(_owned(generation, origin));
       _owned(generation, origin);
-    });
+    }, retainSessionOnFailure: retainSessionOnFailure);
     return result;
   }
 

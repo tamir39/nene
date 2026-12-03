@@ -39,6 +39,10 @@ Build `1.0.12+13` uses the same Oregon API and Supabase project. Apply the accou
 
 Account email delivery is off by default. On Render Free, configure a verified Resend sender in `RESEND_FROM` and a sending-only key in `RESEND_API_KEY`, then opt in with `ACCOUNT_ACCESS_ENABLED=true`. Check activation and password reset with controlled test inboxes before distributing with email enabled. While delivery is off, officers can continue provisioning with an initial password. The existing Singapore VNPay callback serves both builds.
 
+## Oregon API for Android build 14
+
+Build `1.0.13+14` uses the same Oregon API. Apply `20261203000800_demo_transfer_all_emails.sql` before deploying the matching API. Active customers can use prepared demo VND checking accounts for same-bank transfers, Other bank transfers and VNPay sandbox checkout regardless of email domain. The existing reference, authenticator, and transfer limit checks still apply. Build 14 keeps a valid session when a payment screen encounters a routine error.
+
 ## Setup checklist
 
 Never paste passwords or keys into chat, commits or screenshots.

@@ -8,7 +8,7 @@ Implemented 7 November 2026 for **BR-04/08/09**, PDF page 2, Business 2–4. The
 
 An active synthetic customer chooses **Other-bank demo transfer** on a prepared VND checking account, selects a fictional bank and test recipient, enters an amount, reviews the destination and confirms with a fresh authenticator code. The chatbot's other-bank link opens this same form without choosing a recipient or sending anything.
 
-- The source must belong to the customer, be active, explicitly marked as demo, and have sufficient existing funds. Only synthetic `@example.invalid` customer profiles qualify.
+- The source must belong to an active customer and be an active VND checking account marked as a demo account with sufficient funds. Customers can use any email domain.
 - The catalogue contains **Demo Bank A / Demo recipient A / 990000000001** and **Demo Bank B / Demo recipient B / 990000000002**. These are fictional external recipient records, separate from Nene banking accounts. Both start at zero; they are not a source of funds.
 - Positive whole VND amounts below **5,000,000 VND**, with a zero demo fee. High-value posting stays blocked while actual identity comparison is unresolved.
 - The sender needs an unchanged, unexpired officer-accepted reference and a ready authenticator. A fresh TOTP check is bound to the signed operation, source, recipient, bank and recipient names, amount, policy, customer, Auth session, factor and security revision. Recovery codes and an already elevated session do not replace it.
