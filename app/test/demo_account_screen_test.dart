@@ -216,6 +216,12 @@ void main() {
           ),
         ),
       );
+      expect(
+        find.text(
+          'Add one test account of each type per active customer. Savings starts at 0 VND.',
+        ),
+        findsOneWidget,
+      );
       await tapVisible(tester, find.text('Mortgage').last);
       final fields = find.byType(TextField);
       for (final (index, value) in [
@@ -244,7 +250,9 @@ void main() {
       expect(body['paymentInterval'], 'biweekly');
       expect(body, isNot(contains('firstDueOn')));
       expect(
-        find.textContaining('This account could not be added'),
+        find.text(
+          'This account could not be added. Choose Check customer to review the customer’s status and accounts.',
+        ),
         findsOneWidget,
       );
       expect(

@@ -48,15 +48,15 @@ try {
       const officer = { id: randomUUID(), role: "officer" },
         customer = { id: randomUUID(), role: "customer" },
         other = { id: randomUUID(), role: "customer" },
-        outside = { id: randomUUID(), role: "customer" };
-      for (const user of [officer, customer, other, outside]) {
+        disabledCustomer = { id: randomUUID(), role: "customer" };
+      for (const user of [officer, customer, other, disabledCustomer]) {
         await admin.query("insert into auth.users(id) values($1)", [user.id]);
         await admin.query(
           "insert into bank.user_profiles(id,display_name,role,email) values($1,'Synthetic fixture',$2,$3)",
           [
             user.id,
             user.role,
-            user.id + (user === outside ? "@example.com" : "@example.invalid"),
+            user.id + (user === customer ? "@example.com" : "@example.invalid"),
           ],
         );
       }
@@ -144,23 +144,29 @@ try {
         controller.create(req, other.id, same, saving),
       ]);
       assert.deepEqual(pair[0], pair[1]);
-      stage = "synthetic boundary";
-      await assert.rejects(
-        controller.create(req, outside.id, randomUUID(), saving),
-        (e) => e.getStatus() === 403,
-      );
+      stage = "active customer required";
       await assert.rejects(
         controller.create(req, randomUUID(), randomUUID(), saving),
         (e) => e.getStatus() === 404,
       );
       await admin.query(
         "update bank.user_profiles set status='disabled' where id=$1",
-        [outside.id],
+        [disabledCustomer.id],
       );
       await assert.rejects(
-        controller.create(req, outside.id, randomUUID(), saving),
+        controller.create(req, disabledCustomer.id, randomUUID(), saving),
         (e) => e.getStatus() === 404,
       );
+      stage = "database demo account uniqueness";
+      for (const type of [saving.type, mortgage.type]) {
+        await assert.rejects(
+          admin.query(
+            "insert into bank.banking_accounts(id,owner_id,type,currency,is_demo) values($1,$2,$3,'VND',true)",
+            [randomUUID(), customer.id, type],
+          ),
+          (e) => e.code === "23505" && e.constraint === "one_demo_account_type",
+        );
+      }
       stage = "read models and ownership";
       const service = new CustomersService(db, {}),
         result = await service.ownAccounts(customer);
@@ -291,7 +297,8 @@ try {
             "new-key duplicate rejected",
             "concurrent mortgage one winner",
             "same-key concurrent replay",
-            "synthetic-only",
+            "ordinary email can open savings and mortgage",
+            "database uniqueness for both demo account types",
             "missing/disabled customer denied",
             "owner isolation",
             "officer detail",
